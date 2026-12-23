@@ -86,8 +86,8 @@
       sc.onerror = function () { note.textContent = "Google sign in could not load. You can still enter as a guest."; };
       document.head.appendChild(sc);
     } else {
-      var fb = $("#g-fallback"); fb.hidden = false;
-      fb.onclick = function () { note.textContent = "Google sign in is not switched on for this copy yet. Enter as a guest, or see config.js to add a client ID."; };
+      // Google sign in is off until a client ID is set in config.js. Visitors just see the guest button.
+      note.textContent = "";
     }
   }
 
@@ -103,7 +103,7 @@
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", about: "Sources and method" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", about: "Sources and method" }[v] || "Live threat intelligence");
   }
   addEventListener("hashchange", route);
 
@@ -135,7 +135,7 @@
     var latestKev = D.kev.filter(function (k) { return k.days != null; }).sort(function (a, b) { return a.days - b.days || b.prio - a.prio; }).slice(0, 7);
 
     view.innerHTML =
-      '<section class="hero"><div><div class="date"><span class="pulse"></span>Briefing for ' + esc(date) + "</div>" +
+      '<section class="hero"><div>' +
       "<h1><em>" + fmt(fresh7) + "</em> newly exploited " + (fresh7 === 1 ? "vulnerability" : "vulnerabilities") + " this week, and " + fmt(n24) + " stories in the last day.</h1>" +
       '<p class="lede">' + lede.join(" ") + '</p><div class="row"><a class="btn pri" href="#/feed">Open the threat feed</a><a class="btn" href="#/vulns">See what to patch first</a><a class="btn" href="#/actors">Browse threat actors</a></div></div>' +
       '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Last 7 days. Salmon news, blue research, red advisories, pink exploited vulnerabilities.</div></div></section>' +
@@ -180,21 +180,24 @@
 
   /* ---------- FEED ---------- */
   function feed() {
-    var items = D.news.items || [], st = { g: "all", s: "all", q: "", n: 40 };
+    var items = D.news.items || [], st = { g: "all", s: "all", q: "", n: 40, co: "", ind: "" };
+    function opts(key) { var c = {}; items.forEach(function (n) { (n[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return Object.keys(c).sort(function (x, y) { return c[y] - c[x]; }).map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + " (" + c[x] + ")</option>"; }).join(""); }
     view.innerHTML = '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every three hours.</p></div>' +
-      '<div class="filters"><input type="search" id="f-q" placeholder="Filter stories"><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
+      '<div class="filters"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
     function draw() {
       var groups = ["all", "News", "Threat intel", "Advisories"];
       $("#f-g").innerHTML = groups.map(function (g) { return '<button class="pill' + (st.g === g ? " on" : "") + '" data-g="' + g + '">' + (g === "all" ? "Everything" : g) + "</button>"; }).join("");
       var srcs = (D.news.sources || []).filter(function (s) { return s.count && (st.g === "all" || s.group === st.g); });
       $("#f-s").innerHTML = '<button class="pill' + (st.s === "all" ? " on" : "") + '" data-s="all">All sources</button>' + srcs.map(function (s) { return '<button class="pill' + (st.s === s.id ? " on" : "") + '" data-s="' + s.id + '">' + esc(s.name) + " " + s.count + "</button>"; }).join("");
       var q = st.q.toLowerCase();
-      var list = items.filter(function (n) { var m = IDX.src[n.s] || {}; return (st.g === "all" || m.group === st.g) && (st.s === "all" || n.s === st.s) && (!q || (n.t + " " + n.x + " " + n.c.join(" ")).toLowerCase().indexOf(q) >= 0); });
+      var list = items.filter(function (n) { var m = IDX.src[n.s] || {}; return (st.g === "all" || m.group === st.g) && (st.s === "all" || n.s === st.s) && (!st.co || (n.co || []).indexOf(st.co) >= 0) && (!st.ind || (n["in"] || []).indexOf(st.ind) >= 0) && (!q || (n.t + " " + n.x + " " + n.c.join(" ")).toLowerCase().indexOf(q) >= 0); });
       $("#f-list").innerHTML = list.slice(0, st.n).map(function (n) { return story(n, { full: true }); }).join("") || '<div class="empty">No stories match. Clear the filter to see everything.</div>';
       $("#f-more").style.display = list.length > st.n ? "" : "none";
     }
     draw();
     $("#f-q").oninput = function () { st.q = this.value; st.n = 40; draw(); };
+    $("#f-co").onchange = function () { st.co = this.value; st.n = 40; draw(); };
+    $("#f-in").onchange = function () { st.ind = this.value; st.n = 40; draw(); };
     $("#f-more").onclick = function () { st.n += 40; draw(); };
     view.onclick = function (e) { var b = e.target.closest("[data-g],[data-s]"); if (!b) return; if (b.dataset.g) { st.g = b.dataset.g; st.s = "all"; } else st.s = b.dataset.s; st.n = 40; draw(); };
   }
@@ -400,26 +403,43 @@
 
   var VIEWS = {
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
+    lookup: function (arg) { Lookup.render(arg, { D: D, IDX: IDX, view: view }); },
     coverage: function () { Coverage.render({ D: D, IDX: IDX, view: view, toast: toast, download: download }); }
   };
 
   /* ---------- search ---------- */
   var q = $("#q"), res = $("#results"), sel = -1;
+  function row(k, t, h, s, extra) { return '<a href="' + esc(h) + '"' + (extra || "") + '><span class="k">' + esc(k) + "</span><span>" + esc(t) + "</span><small>" + esc(s || "") + "</small></a>"; }
+  function suggestions() {
+    var ta = D.actors.slice().sort(function (x, y) { return (IDX.actorNews[y.id] || []).length - (IDX.actorNews[x.id] || []).length; }).slice(0, 4);
+    var tc = D.kev.filter(function (k) { return k.days != null; }).sort(function (x, y) { return x.days - y.days || y.prio - x.prio; }).slice(0, 3);
+    var ti = D.iocs.slice(0, 3);
+    return '<div class="sug">Search anything. Try an IP address, a domain, a CVE, a port, a group name, or words like <i>Australia healthcare</i>.</div>' +
+      ta.map(function (a) { return row("Trending actor", a.name, "#/actors/" + a.id, (IDX.actorNews[a.id] || []).length + " stories"); }).join("") +
+      tc.map(function (v) { return row("New exploited", v.id, "#/vulns/" + v.id, v.vendor); }).join("") +
+      ti.map(function (i) { return row("Hot indicator", i.t === "url" ? i.v.replace(/^http/i, "hxxp") : i.v, "#/lookup/" + encodeURIComponent(i.v), i.b); }).join("");
+  }
+  q.addEventListener("focus", function () { if (!q.value.trim()) { res.innerHTML = suggestions(); res.hidden = false; sel = -1; } });
   q.addEventListener("input", function () {
-    var t = q.value.trim().toLowerCase(); sel = -1;
+    var raw = q.value.trim(), t = raw.toLowerCase(); sel = -1;
+    if (!raw) { res.innerHTML = suggestions(); res.hidden = false; return; }
     if (t.length < 2) { res.hidden = true; return; }
-    var out = [];
-    for (var i = 0; i < IDX.search.length && out.length < 14; i++) if (IDX.search[i].x.indexOf(t) >= 0) out.push(IDX.search[i]);
-    if (out.length < 14) { for (var j = 0; j < D.iocs.length && out.length < 14; j++) if (D.iocs[j].v.indexOf(t) >= 0) out.push({ k: "Indicator", t: D.iocs[j].v, h: "#/iocs", s: D.iocs[j].b, ioc: D.iocs[j].t + "|" + D.iocs[j].v }); }
-    res.innerHTML = out.length ? out.map(function (r) { return '<a href="' + esc(r.ext ? safeUrl(r.h) : r.h) + '"' + (r.ext ? ' target="_blank" rel="noopener noreferrer"' : "") + (r.ioc ? ' data-ioc="' + esc(r.ioc) + '"' : "") + '><span class="k">' + esc(r.k) + "</span><span>" + esc(r.t) + "</span><small>" + esc(r.s || "") + "</small></a>"; }).join("") : '<div class="empty">No matches.</div>';
+    var out = [], c = window.Lookup ? Lookup.classify(raw) : { type: "text" };
+    var pre = "";
+    if (/^(ip|domain|url|port|cidr)$/.test(c.type)) pre = row("Look up", c.type === "ip" ? c.v + (c.port ? " port " + c.port : "") : c.v, "#/lookup/" + encodeURIComponent(raw), c.type === "ip" ? "ports, owner, reputation" : c.type === "port" ? "what it is and who uses it" : "reputation, DNS");
+    for (var i = 0; i < IDX.search.length && out.length < 12; i++) if (IDX.search[i].x.indexOf(t) >= 0) out.push(IDX.search[i]);
+    if (out.length < 12) { for (var j = 0; j < D.iocs.length && out.length < 12; j++) if (D.iocs[j].v.indexOf(t) >= 0) out.push({ k: "Indicator", t: D.iocs[j].v, h: "#/iocs", s: D.iocs[j].b, ioc: D.iocs[j].t + "|" + D.iocs[j].v }); }
+    var all = c.type === "text" || out.length ? row("All results", "See everything for \u201c" + raw + "\u201d", "#/lookup/" + encodeURIComponent(raw), "actors, CVEs, news") : "";
+    res.innerHTML = (pre + out.map(function (r) { return row(r.k, r.t, r.ext ? safeUrl(r.h) : r.h, r.s, (r.ext ? ' target="_blank" rel="noopener noreferrer"' : "") + (r.ioc ? ' data-ioc="' + esc(r.ioc) + '"' : "")); }).join("") + all) || '<div class="empty">No matches.</div>';
     res.hidden = false;
   });
   q.addEventListener("keydown", function (e) {
     var a = $$("a", res); if (e.key === "Escape") { res.hidden = true; q.blur(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + a.length) % a.length; a.forEach(function (x, i) { x.classList.toggle("sel", i === sel); }); }
+    if (e.key === "Enter" && !a.length && q.value.trim()) { location.hash = "#/lookup/" + encodeURIComponent(q.value.trim()); res.hidden = true; return; }
     if (e.key === "Enter" && a.length) { var t = a[sel < 0 ? 0 : sel]; if (t.target === "_blank") window.open(t.href, "_blank", "noopener"); else t.click(); }
   });
-  document.addEventListener("click", function (e) { if (!e.target.closest(".search")) res.hidden = true; });
+  document.addEventListener("click", function (e) { if (!e.target.closest(".search") || e.target.closest("#results a")) res.hidden = true; });
   addEventListener("keydown", function (e) { if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && USER) { e.preventDefault(); q.focus(); } if (e.key === "Escape") closeDrawer(); });
 
   /* ---------- global delegation ---------- */
@@ -437,6 +457,7 @@
     var cp = t.closest("[data-copy]"); if (cp) { var txt = cp.parentNode.querySelector("pre").textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied"); }, function () { toast("Select the text and copy it"); }); return; }
     var tb = t.closest("[data-tabs] button"); if (tb) { var box = tb.closest("[data-tabs]"); $$("button", box).forEach(function (b) { b.classList.toggle("on", b === tb); }); var par = box.parentNode; $$("[data-pane]", par).forEach(function (p) { p.hidden = p.dataset.pane !== tb.dataset.t; }); return; }
     if (t.closest("#menu")) $("#side").classList.toggle("open");
+    if (t.closest("#collapse")) { var c = document.body.classList.toggle("mini"); try { localStorage.setItem("kryptik_mini", c ? "1" : ""); } catch (x) { } }
   });
   document.addEventListener("click", function (e) { var a = e.target.closest("a[href^='#/']"); if (a && !$("#drawer").hidden && !a.closest(".results")) { closeDrawer(true); } });
 
@@ -447,6 +468,9 @@
     if (!r[0]) { document.body.insertAdjacentHTML("beforeend", '<p style="position:fixed;z-index:99;left:0;right:0;top:40%;text-align:center">KRYPTIK could not load its data. Check your connection and reload.</p>'); return; }
     setD(r);
     index(); initLogin();
+    $("#today").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    try { if (localStorage.getItem("kryptik_mini")) document.body.classList.add("mini"); } catch (x) { }
+    $$("#nav a").forEach(function (l) { l.title = l.textContent; });
     var rb = $("#refresh");
     function age() { rb.title = "Data from " + ago(D.summary.generated) + ". Click to refresh."; }
     age(); setInterval(age, 60000);
@@ -455,5 +479,30 @@
       fetchAll().then(function (r) { if (r[0]) { setD(r); index(); route(); age(); toast("Refreshed. Data from " + ago(D.summary.generated)); } else toast("Could not refresh"); }).then(function () { rb.classList.remove("spin"); });
     };
     var u = loadUser(); if (u) { USER = u; enter(u, true); }
+    startLive();
   });
+
+  /* ---------- live news: the server checks every ten minutes, this page checks every minute ---------- */
+  var LIVE_URL = "https://raw.githubusercontent.com/areeebs/kryptik/live/news.json";
+  function startLive() {
+    var busy = false;
+    function poll() {
+      if (busy || document.hidden || !USER) return; busy = true;
+      fetch(LIVE_URL + "?m=" + Math.floor(Date.now() / 60000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || !Array.isArray(j.items) || !j.generated || j.generated <= (D.news.generated || "")) return;
+        var have = {}; (D.news.items || []).forEach(function (n) { have[n.id] = 1; });
+        var fresh = j.items.filter(function (n) { return !have[n.id]; });
+        D.news = j; index();
+        var lt = $("#live-dot"); if (lt) lt.title = "Live. New stories checked " + new Date().toLocaleTimeString();
+        if (!fresh.length) return;
+        var idle = window.scrollY < 120 && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $("#drawer").hidden;
+        var msg = fresh.length + " new " + (fresh.length > 1 ? "stories" : "story");
+        if (idle && (cur === "overview" || cur === "feed")) { route(); toast(msg + ": " + fresh[0].t.slice(0, 70)); }
+        else toast(msg + ". Press refresh to see " + (fresh.length > 1 ? "them" : "it") + ".");
+      }).catch(function () { }).then(function () { busy = false; });
+    }
+    setInterval(poll, 60000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
+    setTimeout(poll, 4000);
+  }
 })();

@@ -260,6 +260,24 @@ def parse_date(s):
         return None
 
 
+def build_lookup(per_feed: dict) -> dict:
+    """Every raw indicator from every feed, so any IP typed into the search box can be checked,
+    not only the top scored ones. Compact: one list per feed."""
+    ips, cidr, urls, levels = {}, [], [], {}
+    for fid, rows in per_feed.items():
+        for r in rows:
+            if r["type"] == "ip":
+                ips.setdefault(fid, []).append(r["value"])
+                if fid == "ipsum":
+                    levels[r["value"]] = (r.get("meta") or {}).get("lists")
+            elif r["type"] == "cidr" and ":" not in r["value"]:
+                cidr.append(r["value"])
+            elif r["type"] == "url":
+                urls.append(r["value"])
+    return {"ip": ips, "cidr": cidr, "url": urls, "ipsum_level": levels,
+            "kinds": {k: {"name": v["name"], "kind": v["kind"]} for k, v in FEEDS.items()}}
+
+
 def score_iocs(per_feed: dict, history: dict, today: dt.date):
     """Merge feeds, apply history based aging and return (exported, new_history)."""
     merged = {}
@@ -604,6 +622,7 @@ def main():
 
     iocs, new_hist = score_iocs(per_feed, history, TODAY)
     write_json(OUT / "iocs.json", iocs)
+    write_json(OUT / "lookup.json", build_lookup(per_feed))
     write_json(HIST_PATH, new_hist)
     export_counts = write_exports(iocs)
 

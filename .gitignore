@@ -5,3 +5,4 @@ data/history.json
 __pycache__/
 .claude/
 .DS_Store
+live/
