@@ -7,12 +7,13 @@
 <meta name="description" content="KRYPTIK is an open threat intelligence platform. Live news, exploited vulnerabilities, threat actor reports, scored indicators and ready to run hunts.">
 <meta property="og:title" content="KRYPTIK | Live threat intelligence">
 <meta property="og:description" content="Live news, exploited vulnerabilities, threat actor reports, scored indicators and ready to run hunts.">
-<meta name="theme-color" content="#04070d">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%2304070d' d='M0 0h64v64H0z'/%3E%3Cpath fill='%23ff5446' d='M14 10h9v18l17-18h11L33 31l19 23H40L23 34v20h-9z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#060306">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23060306'/%3E%3Cpath fill='%23ff2e3f' d='M5 3h11l-3 42H2zM19 26 38 3h9L26 31zM21 31l26 15H33L16 37z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="locked">
+<div id="prog" aria-hidden="true"></div>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="vig" aria-hidden="true"></div>
 
@@ -41,9 +42,11 @@
   <aside class="side" id="side">
     <a class="brand" href="#/overview" aria-label="KRYPTIK home">
       <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-        <path class="l-hex" d="M24 2 43 13v22L24 46 5 35V13z"/>
-        <path class="l-k" d="M16 12h5v9.5L30.5 12H37L26.6 23.2 37.5 36H31L21 24.4V36h-5z"/>
-        <circle class="l-dot" cx="38" cy="10" r="2.6"/>
+        <defs><linearGradient id="kg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a66"/><stop offset="1" stop-color="#a30f22"/></linearGradient></defs>
+        <path class="l-k" d="M5 3h11l-3.2 42H1.8z"/>
+        <path class="l-k" d="M19 26 38 3h9L26 31z"/>
+        <path class="l-k" d="M21 31l26 15H33.5L16 37z"/>
+        <path class="l-b" d="M40 9l7-6-2 9z"/>
       </svg>
       <span class="wm">KRYPTIK</span>
     </a>
@@ -54,10 +57,10 @@
       <a href="#/vulns" data-r="vulns"><i>⚠</i>Vulnerabilities</a>
       <a href="#/iocs" data-r="iocs"><i>◈</i>Indicators</a>
       <a href="#/matrix" data-r="matrix"><i>▦</i>ATT&amp;CK matrix</a>
+      <a href="#/coverage" data-r="coverage"><i>◩</i>My coverage</a>
       <a href="#/hunts" data-r="hunts"><i>⌕</i>Hunt library</a>
-      <a href="#/about" data-r="about"><i>ⓘ</i>Sources and method</a>
     </nav>
-    <div class="side-foot">MITRE ATT&amp;CK® is a registered trademark of The MITRE Corporation.<br><a href="https://github.com/areeebs/kryptik" rel="noopener">Source on GitHub</a></div>
+    <div class="side-foot">MITRE ATT&amp;CK® is a registered trademark of The MITRE Corporation.<br><a href="#/about">About</a> · <a href="https://github.com/areeebs/kryptik" rel="noopener">GitHub</a></div>
   </aside>
   <div class="main-col">
     <header class="top">
@@ -79,6 +82,7 @@
 <script src="config.js"></script>
 <script src="js/bg.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/coverage.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
