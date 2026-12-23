@@ -4,7 +4,7 @@
 // (APIs and services, Credentials), add your site address as an authorised JavaScript
 // origin, and paste the client ID below. A client ID is not a secret.
 window.KRYPTIK = {
-  googleClientId: "",
+  googleClientId: "229265626655-00nbnorb9u6uei532v8sfkc5n306rfi9.apps.googleusercontent.com",
   // Daily email. Create a free Buttondown newsletter, then put its username here.
   newsletter: "",
   repo: "areeebs/kryptik"
