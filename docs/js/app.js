@@ -24,7 +24,7 @@
 
   function story(n, o) {
     o = o || {}; var m = IDX.src[n.s] || {};
-    var tags = n.c.slice(0, 3).map(function (c) { return pill(c, IDX.kev[c] ? "red" : "yel", "#/vulns/" + c); }).join("") +
+    var tags = pill("Make a rule", "blu", "#/rules/story/" + n.id) + n.c.slice(0, 3).map(function (c) { return pill(c, IDX.kev[c] ? "red" : "yel", "#/vulns/" + c); }).join("") +
       n.a.slice(0, 2).map(function (a) { return IDX.actor[a] ? pill(IDX.actor[a].name, "blu", "#/actors/" + a) : ""; }).join("");
     return '<div class="story">' + srcBadge(n.s) + '<div style="min-width:0"><a href="' + esc(safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer"><div class="st-t">' + esc(n.t) + "</div></a>" +
       '<div class="st-m"><span>' + esc(m.name || n.s) + "</span><span>" + ago(n.d) + "</span>" + (tags ? '<span class="tags">' + tags + "</span>" : "") + "</div>" +
@@ -108,7 +108,7 @@
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", risk: "Forecast and risk", patch: "Patch Tuesday", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", risk: "Forecast and risk", osint: "OSINT", rules: "Rule builder", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
   }
   addEventListener("hashchange", route);
 
@@ -408,7 +408,8 @@
 
   var VIEWS = {
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
-    patch: function () { Patch.render({ D: D, view: view }); },
+    rules: function (arg) { Rules.render(arg, { D: D, view: view }); },
+    osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
     myfeed: function () { MyFeed.render({ D: D, view: view }); },
     risk: function () { Risk.render({ D: D, IDX: IDX, view: view }); },
     integrate: function () { Integrate.render({ D: D, view: view }); },
@@ -479,6 +480,7 @@
     };
     var u = loadUser(); if (u) { USER = u; enter(u, true); }
     startLive();
+    setTimeout(function () { if (window.Osint) Osint.watchTick(); }, 9000);
   });
 
   /* ---------- live news: the server checks every ten minutes, this page checks every minute ---------- */

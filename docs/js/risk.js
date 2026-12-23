@@ -127,15 +127,96 @@
         '<p class="muted" style="margin-top:10px">Recent activity (up to 3.5): stories in the last 14 days and how recently MITRE updated the profile. Capability (up to 3.5): techniques and tools on record. Exploitation (up to 3): exploited vulnerabilities linked to the group, with extra weight for ransomware use. It ranks groups by what is publicly known, it does not predict who will attack you.</p></div>';
     }
 
-    function geoCard() {
-      function tally(key) { var c = {}; news.forEach(function (n) { (n[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return Object.keys(c).map(function (k) { return [k, c[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 10); }
-      function bars(list) { var m = list.length ? list[0][1] : 1; return list.map(function (r) { return '<a class="rule" style="text-decoration:none;color:inherit" href="#/lookup/' + encodeURIComponent(r[0]) + '"><b style="min-width:170px">' + esc(r[0]) + '</b><span style="flex:1;height:10px;background:rgba(255,255,255,.06)"><span style="display:block;height:100%;width:' + (r[1] / m * 100) + '%;background:#ff2e3f"></span></span><span class="muted" style="width:36px;text-align:right">' + r[1] + "</span></a>"; }).join(""); }
-      return '<div class="grid g2 mt"><div class="card"><header><h2>Countries in the news</h2><span class="muted">stories in the last two weeks</span></header>' + bars(tally("co")) + '</div><div class="card"><header><h2>Industries in the news</h2><span class="muted">stories in the last two weeks</span></header>' + bars(tally("in")) + '</div></div><p class="muted mt">Counts come from country and industry words in story titles and summaries. They show what is being reported, not where attackers will strike next.</p>';
+    var NEWS_CO = {}, NEWS_IN = {};
+    news.forEach(function (n) { (n.co || []).forEach(function (x) { NEWS_CO[x] = (NEWS_CO[x] || 0) + 1; }); (n["in"] || []).forEach(function (x) { NEWS_IN[x] = (NEWS_IN[x] || 0) + 1; }); });
+    function top(o, k) { return Object.keys(o).sort(function (x, y) { return o[y] - o[x]; }).slice(0, k); }
+    var COS = top(NEWS_CO, 8), INS = top(NEWS_IN, 8);
+    st.co = ""; st["in"] = "";
+
+    /* Threat pressure: one number for how hot things are right now */
+    function pressure() {
+      var comps = [], last30 = D.kev.filter(function (k) { return k.days != null && k.days <= 30; }).length, avg = mean(sr.y.slice(-12)) || 1;
+      comps.push(["Exploitation tempo", Math.min(100, 50 * last30 / avg), last30 + " added in 30 days, against " + Math.round(avg) + " a month on average"]);
+      var rec = D.kev.filter(function (k) { return k.days != null && k.days <= 90; }), rs = rec.filter(function (k) { return k.ransom; }).length;
+      comps.push(["Ransomware link", Math.min(100, rs / Math.max(1, rec.length) * 400), rs + " of " + rec.length + " recent additions tied to ransomware"]);
+      var n24 = news.filter(function (n) { return now - Date.parse(n.d) < 864e5; }).length, per = news.length / 14;
+      comps.push(["News heat", Math.min(100, 50 * n24 / Math.max(1, per)), n24 + " stories today, against " + per.toFixed(0) + " a day on average"]);
+      var tot = Math.round(mean(comps.map(function (c) { return c[1]; })));
+      var lab = tot < 25 ? "Calm" : tot < 45 ? "Low" : tot < 65 ? "Elevated" : tot < 80 ? "High" : "Severe";
+      return { tot: tot, lab: lab, comps: comps };
+    }
+    function gauge(p) {
+      var cx = 150, cy = 140, rr = 112, bands = [[0, 25, "#3f8cff"], [25, 45, "#6aa2ff"], [45, 65, "#f2b230"], [65, 80, "#ff7a3d"], [80, 100, "#ff2e3f"]];
+      function pt(v, rad) { var a = Math.PI - Math.PI * v / 100; return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
+      var s = '<svg viewBox="0 0 300 170" style="width:100%;max-width:340px" role="img" aria-label="Threat pressure ' + p.tot + ' out of 100, ' + p.lab + '">';
+      bands.forEach(function (b) { var s1 = pt(b[0], rr), s2 = pt(b[1], rr); s += '<path d="M' + s1[0] + " " + s1[1] + " A" + rr + " " + rr + " 0 0 1 " + s2[0] + " " + s2[1] + '" stroke="' + b[2] + '" stroke-width="16" fill="none" opacity=".9"/>'; });
+      var nd = pt(p.tot, rr - 22); s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + nd[0] + '" y2="' + nd[1] + '" stroke="#f3e9ec" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="7" fill="#f3e9ec"/>';
+      return s + '<text x="' + cx + '" y="' + (cy - 38) + '" text-anchor="middle" fill="#fff" font-size="44" font-weight="800">' + p.tot + "</text></svg>";
+    }
+    function pressureCard() {
+      var p = pressure();
+      return '<div class="card"><header><h2>Threat pressure today</h2><span class="muted">our own index, 0 to 100</span></header><div class="det"><div style="text-align:center;flex:0 0 auto">' + gauge(p) + '<div style="font:800 22px var(--disp);letter-spacing:.1em;text-transform:uppercase">' + p.lab + "</div></div><div style=\"flex:1;min-width:260px\">" +
+        p.comps.map(function (c) { return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><b>' + c[0] + '</b><span class="muted">' + Math.round(c[1]) + '</span></div><div style="height:8px;background:rgba(255,255,255,.07)"><div style="height:100%;width:' + c[1] + '%;background:#ff2e3f"></div></div><div class="muted" style="font-size:13px;margin-top:3px">' + esc(c[2]) + "</div></div>"; }).join("") + '<p class="muted">Pressure is the average of three signals: how fast CISA is adding exploited bugs against the usual pace, how many of them are tied to ransomware, and how busy the news is. It describes the world today, not your own network.</p></div></div></div>';
     }
 
-    function draw() { ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>Which threat groups carry the most risk right now, and how many exploited vulnerabilities to expect next.</p></div>' + '<div id="fc">' + forecastCard() + "</div>" + riskCard() + geoCard(); }
+    /* Adversary constellation: every group as a star */
+    function constellation() {
+      var W = 880, H = 420, pl = 50, pb = 40, pt = 16, pr = 20, stars = scored.slice(0, 45);
+      function X(v) { return pl + v / 3.5 * (W - pl - pr); }
+      function Y(v) { return H - pb - v / 3.5 * (H - pb - pt); }
+      var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Threat groups plotted by capability and recent activity" style="width:100%;height:auto">';
+      for (var g = 0; g <= 3; g++) { s += '<line x1="' + X(g * 3.5 / 3) + '" x2="' + X(g * 3.5 / 3) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="rgba(255,90,100,.1)"/><line y1="' + Y(g * 3.5 / 3) + '" y2="' + Y(g * 3.5 / 3) + '" x1="' + pl + '" x2="' + (W - pr) + '" stroke="rgba(255,90,100,.1)"/>'; }
+      s += '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#8f8087" font-size="12">Capability: techniques and tools on record →</text><text transform="rotate(-90)" x="' + (-H / 2) + '" y="14" text-anchor="middle" fill="#8f8087" font-size="12">Recent activity →</text>';
+      stars.forEach(function (st2, i) {
+        var t = Math.min(1, st2.total / 8), col = "rgb(" + Math.round(63 + 192 * t) + "," + Math.round(140 - 94 * t) + "," + Math.round(255 - 192 * t) + ")", rad = 5 + st2.f[2] * 3.2, cx = X(st2.f[1]) + ((i * 37) % 9 - 4), cy = Y(st2.f[0]) + ((i * 53) % 9 - 4);
+        s += '<a href="#/actors/' + esc(st2.a.id) + '"><circle cx="' + cx + '" cy="' + cy + '" r="' + rad + '" fill="' + col + '" fill-opacity=".55" stroke="' + col + '"><title>' + esc(st2.a.name) + ": risk " + st2.total.toFixed(1) + "</title></circle>" + (i < 9 ? '<text x="' + (cx + rad + 4) + '" y="' + (cy + 4) + '" fill="#e8dfe2" font-size="12">' + esc(st2.a.name) + "</text>" : "") + "</a>";
+      });
+      return s + "</svg>";
+    }
+    function constellationCard() {
+      return '<div class="card mt"><header><h2>Adversary constellation</h2><span class="muted">size shows exploited vulnerabilities, colour shows overall risk</span></header>' + constellation() + '<p class="muted">Top right is the most dangerous corner: capable groups that are active right now. Click a star to open the group.</p></div>';
+    }
+
+    /* Where it is hitting: country by industry heatmap, plus a focused view */
+    function cell(c, i) { var n = news.filter(function (s) { return (s.co || []).indexOf(c) >= 0 && (s["in"] || []).indexOf(i) >= 0; }).length; return n; }
+    function heatCard() {
+      var mx = 1, grid = COS.map(function (c) { return INS.map(function (i) { var n = cell(c, i); if (n > mx) mx = n; return n; }); });
+      return '<div class="card mt"><header><h2>Where it is hitting</h2><span class="muted">stories by country and industry, last two weeks. Click a square.</span></header><div style="overflow:auto"><table style="border-collapse:separate;border-spacing:3px;width:100%"><tr><td></td>' + INS.map(function (i) { return '<td style="font-size:12px;color:var(--dim);text-align:center;padding:4px;max-width:90px">' + esc(i) + "</td>"; }).join("") + "</tr>" +
+        COS.map(function (c, ci) { return '<tr><td style="font-size:13px;color:var(--ink);white-space:nowrap;padding-right:8px">' + esc(c) + "</td>" + INS.map(function (i, ii) { var n = grid[ci][ii]; return '<td><button type="button" data-co="' + esc(c) + '" data-in="' + esc(i) + '" title="' + esc(c + ", " + i + ": " + n + " stories") + '" style="width:100%;height:34px;border:0;background:rgba(255,46,63,' + (n ? (.12 + .78 * n / mx).toFixed(2) : .03) + ');color:#fff;font-weight:700;cursor:pointer">' + (n || "") + "</button></td>"; }).join("") + "</tr>"; }).join("") + "</table></div></div>";
+    }
+    function focusCard() {
+      var co = st.co, ind = st["in"];
+      var sel = '<div class="filters"><select id="rk-co"><option value="">Any country</option>' + Object.keys(NEWS_CO).sort().map(function (x) { return "<option" + (co === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + '</select><select id="rk-in"><option value="">Any industry</option>' + Object.keys(NEWS_IN).sort().map(function (x) { return "<option" + (ind === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select></div>";
+      if (!co && !ind) return '<div class="card mt"><header><h2>Risk by country and industry</h2></header>' + sel + '<p class="muted">Pick a country, an industry, or both, such as Australia and Healthcare. You can also click a square above.</p></div>';
+      var m = news.filter(function (s) { return (!co || (s.co || []).indexOf(co) >= 0) && (!ind || (s["in"] || []).indexOf(ind) >= 0); });
+      var days = []; for (var d = 13; d >= 0; d--) days.push(0);
+      m.forEach(function (s) { var k = Math.floor((now - Date.parse(s.d)) / 864e5); if (k >= 0 && k < 14) days[13 - k]++; });
+      var mxd = Math.max.apply(null, days.concat([1])), share = m.length / Math.max(1, news.length), lvl = m.length === 0 ? "No coverage" : share > .2 ? "High" : share > .08 ? "Elevated" : "Low";
+      var spark = '<svg viewBox="0 0 280 50" style="width:100%;max-width:300px">' + days.map(function (v, i) { return '<rect x="' + (i * 20 + 2) + '" y="' + (46 - v / mxd * 42) + '" width="16" height="' + Math.max(2, v / mxd * 42) + '" fill="#ff2e3f" opacity=".85"><title>' + v + " stories</title></rect>"; }).join("") + "</svg>";
+      var act = {}; m.forEach(function (s) { (s.a || []).forEach(function (x) { act[x] = (act[x] || 0) + 1; }); });
+      var seen = Object.keys(act).sort(function (x, y) { return act[y] - act[x]; }).slice(0, 6).map(function (id) { return scored.filter(function (q) { return q.a.id === id; })[0]; }).filter(Boolean);
+      var kw = ind ? ind.toLowerCase().split(/ and |,/)[0].split(" ")[0] : "";
+      var target = kw ? scored.filter(function (q) { return (q.a.industries || []).some(function (x) { return String(x[0]).toLowerCase().indexOf(kw) >= 0; }); }).slice(0, 6) : [];
+      var cves = {}; m.forEach(function (s) { (s.c || []).forEach(function (c) { cves[c] = 1; }); });
+      var cl = Object.keys(cves).slice(0, 12);
+      function actors(list) { return list.length ? list.map(function (q) { return '<a class="pill" href="#/actors/' + esc(q.a.id) + '">' + esc(q.a.name) + " " + q.total.toFixed(1) + "</a>"; }).join(" ") : '<span class="muted">None on record.</span>'; }
+      return '<div class="card mt"><header><h2>Risk for ' + esc([co, ind].filter(Boolean).join(", ")) + '</h2><span class="muted">from two weeks of news and ATT&amp;CK profiles</span></header>' + sel + '<div class="det" style="margin:14px 0"><div class="big">' + m.length + '<small> stories</small></div><div style="flex:1;min-width:240px"><b style="font-size:18px">' + lvl + ' attention</b><div class="muted">' + Math.round(share * 100) + " percent of all stories mention this. Last 14 days:</div>" + spark + "</div></div>" +
+        '<h4 style="margin:12px 0 6px">Groups seen in these stories</h4><div class="tags">' + actors(seen) + "</div>" +
+        (ind ? '<h4 style="margin:14px 0 6px">Groups whose profiles list ' + esc(ind) + "-like targets</h4><div class=\"tags\">" + actors(target) + "</div>" : "") +
+        (cl.length ? '<h4 style="margin:14px 0 6px">Vulnerabilities named in these stories</h4><div class="tags">' + cl.map(function (c) { return '<a class="pill" href="#/vulns/' + esc(c) + '">' + esc(c) + (kevById[c] ? " exploited" : "") + "</a>"; }).join(" ") + "</div>" : "") +
+        '<h4 style="margin:14px 0 6px">Stories</h4>' + m.slice(0, 8).map(function (s) { return '<div class="rule"><b><a href="' + esc(s.u) + '" target="_blank" rel="noopener noreferrer">' + esc(s.t) + '</a></b><span class="muted">' + esc(s.d.slice(0, 10)) + "</span></div>"; }).join("") + (m.length ? "" : '<p class="muted">No stories in the last two weeks match both.</p>') + "</div>";
+    }
+
+    function draw() {
+      ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>How hot the threat world is today, what to expect next, which groups matter and where the attacks are landing.</p></div>' + pressureCard() + '<div id="fc" class="mt">' + forecastCard() + "</div>" + constellationCard() + riskCard() + heatCard() + '<div id="rk-focus">' + focusCard() + "</div>";
+    }
     draw();
-    ctx.view.onclick = function (e) { var b = e.target.closest("[data-h]"); if (b) { st.h = +b.getAttribute("data-h"); document.getElementById("fc").innerHTML = forecastCard(); } };
+    function redrawFocus() { document.getElementById("rk-focus").innerHTML = focusCard(); }
+    ctx.view.onclick = function (e) {
+      var b = e.target.closest("[data-h]"); if (b) { st.h = +b.getAttribute("data-h"); document.getElementById("fc").innerHTML = forecastCard(); return; }
+      var c = e.target.closest("[data-co]"); if (c) { st.co = c.getAttribute("data-co"); st["in"] = c.getAttribute("data-in"); redrawFocus(); document.getElementById("rk-focus").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    };
+    ctx.view.onchange = function (e) { if (e.target.id === "rk-co") { st.co = e.target.value; redrawFocus(); } else if (e.target.id === "rk-in") { st["in"] = e.target.value; redrawFocus(); } };
   }
   G.Risk = { render: render, scoreActor: scoreActor, hwBest: hwBest, hwForecast: hwForecast, series: series };
   if (typeof module !== "undefined") module.exports = G.Risk;

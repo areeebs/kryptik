@@ -1,0 +1,228 @@
+/* KRYPTIK OSINT: domain exposure report, brand watch, secret finder and a daily watch.
+   Everything runs in your browser against free public sources. There is no KRYPTIK server. */
+(function () {
+  "use strict";
+  var G = typeof window !== "undefined" ? window : {}, C = G.Charts || { esc: function (s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); } }, esc = C.esc;
+  var WKEY = "kryptik_watch";
+
+  /* ---------- helpers ---------- */
+  function cleanDomain(s) {
+    s = String(s || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[\/?#].*$/, "").replace(/:\d+$/, "").replace(/^www\./, "").replace(/\.$/, "");
+    return /^([a-z0-9-]{1,63}\.)+[a-z]{2,}$/.test(s) ? s : "";
+  }
+  function timed(url, ms) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 15000);
+    return fetch(url, { signal: ctl.signal }).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function dns(name, type) {
+    return timed("https://dns.google/resolve?name=" + encodeURIComponent(name) + "&type=" + type, 9000).then(function (r) { return r.json(); }).then(function (j) { return (j.Answer || []).filter(function (a) { return a.type === ({ A: 1, AAAA: 28, MX: 15, NS: 2, TXT: 16, CAA: 257 })[type]; }).map(function (a) { return String(a.data).replace(/^"|"$/g, "").replace(/" "/g, ""); }); }).catch(function () { return null; });
+  }
+  var HIBP = null;
+  function breaches() { return HIBP || (HIBP = timed("https://haveibeenpwned.com/api/v3/breaches", 20000).then(function (r) { return r.json(); }).catch(function () { return null; })); }
+  function breachesFor(list, d) { return (list || []).filter(function (b) { var bd = (b.Domain || "").toLowerCase(); return bd && (bd === d || d.endsWith("." + bd) || bd.endsWith("." + d)); }); }
+  function subdomains(d) {
+    return timed("https://crt.sh/?q=%25." + encodeURIComponent(d) + "&output=json", 25000).then(function (r) { return r.json(); }).then(function (j) {
+      var s = {}; j.forEach(function (c) { String(c.name_value).split("\n").forEach(function (n) { n = n.trim().toLowerCase(); if (n && n.indexOf("*") < 0 && (n === d || n.endsWith("." + d))) s[n] = 1; }); });
+      return Object.keys(s).sort();
+    }).catch(function () { return null; });
+  }
+  function rdap(d) {
+    return timed("https://rdap.org/domain/" + encodeURIComponent(d), 15000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var ev = {}; (j.events || []).forEach(function (e) { ev[e.eventAction] = e.eventDate; });
+      var reg = ""; (j.entities || []).forEach(function (e) { if ((e.roles || []).indexOf("registrar") >= 0 && e.vcardArray) (e.vcardArray[1] || []).forEach(function (v) { if (v[0] === "fn") reg = v[3]; }); });
+      return { created: ev.registration, expires: ev.expiration, registrar: reg };
+    }).catch(function () { return null; });
+  }
+  function ports(ip) { return timed("https://internetdb.shodan.io/" + ip, 9000).then(function (r) { return r.status === 404 ? { ports: [], vulns: [] } : r.json(); }).catch(function () { return null; }); }
+  function daysTo(iso) { return iso ? (Date.parse(iso) - Date.now()) / 864e5 : null; }
+  function pool(items, n, fn) {
+    var i = 0, out = new Array(items.length);
+    return new Promise(function (res) {
+      var running = 0, done = 0;
+      if (!items.length) return res(out);
+      function next() { while (running < n && i < items.length) { (function (k) { running++; fn(items[k]).then(function (v) { out[k] = v; }, function () { out[k] = null; }).then(function () { running--; done++; if (done === items.length) res(out); else next(); }); })(i++); } }
+      next();
+    });
+  }
+
+  /* ---------- lookalike generator (pure) ---------- */
+  var HOMO = { o: ["0"], l: ["1", "i"], i: ["l", "1"], a: ["4"], e: ["3"], s: ["5"], m: ["rn"], w: ["vv"], d: ["cl"] };
+  var TLDS = ["com", "net", "org", "co", "io", "app", "online", "xyz", "support", "info", "biz"];
+  var AFFIX = ["login", "secure", "support", "portal", "verify", "account", "help", "mail"];
+  function lookalikes(domain, cap) {
+    var p = domain.split("."), label = p[0], tld = p.slice(1).join("."), set = {}, out = [];
+    function add(l, t) { var d = l + "." + (t || tld); if (l && /^[a-z0-9-]+$/.test(l) && l[0] !== "-" && l[l.length - 1] !== "-" && d !== domain && !set[d]) { set[d] = 1; out.push(d); } }
+    for (var i = 0; i < label.length; i++) {
+      add(label.slice(0, i) + label.slice(i + 1));
+      add(label.slice(0, i) + label[i] + label.slice(i));
+      if (i < label.length - 1) add(label.slice(0, i) + label[i + 1] + label[i] + label.slice(i + 2));
+      (HOMO[label[i]] || []).forEach(function (h) { add(label.slice(0, i) + h + label.slice(i + 1)); });
+      if (i > 0) add(label.slice(0, i) + "-" + label.slice(i));
+    }
+    TLDS.forEach(function (t) { if (t !== tld) add(label, t); });
+    AFFIX.forEach(function (a) { add(label + "-" + a); add(a + "-" + label); add(label + a); });
+    return out.slice(0, cap || 160);
+  }
+
+  /* ---------- secret finder (pure) ---------- */
+  var RULES = [
+    ["AWS access key ID", /\b(AKIA|ASIA)[0-9A-Z]{16}\b/g, "Deactivate it in IAM and create a new one. Check CloudTrail for use of this key."],
+    ["GitHub token", /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g, "Revoke it in GitHub settings, then check the audit log."],
+    ["GitHub fine-grained token", /\bgithub_pat_[A-Za-z0-9_]{50,}\b/g, "Revoke it in GitHub settings."],
+    ["Google API key", /\bAIza[0-9A-Za-z_\-]{35}\b/g, "Delete or restrict the key in Google Cloud and create a new one."],
+    ["Slack token", /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g, "Revoke it in the Slack admin page."],
+    ["Stripe live key", /\b[sr]k_live_[0-9a-zA-Z]{20,}\b/g, "Roll the key in the Stripe dashboard right away."],
+    ["Anthropic API key", /\bsk-ant-[A-Za-z0-9_\-]{20,}\b/g, "Delete the key in the Anthropic console and create a new one."],
+    ["OpenAI API key", /\bsk-(proj-)?[A-Za-z0-9_\-]{32,}\b/g, "Delete the key in the OpenAI dashboard and create a new one."],
+    ["SendGrid key", /\bSG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}\b/g, "Delete the key in SendGrid and create a new one."],
+    ["npm token", /\bnpm_[A-Za-z0-9]{36}\b/g, "Revoke the token on npmjs.com."],
+    ["Private key block", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g, "Treat the key as stolen. Generate a new pair and replace the old public key everywhere."],
+    ["JSON Web Token", /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "Expire the session or rotate the signing secret if it is a live token."],
+    ["Discord webhook", /https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_\-]+/g, "Delete the webhook and create a new one."],
+    ["Slack webhook", /https:\/\/hooks\.slack\.com\/services\/T[A-Za-z0-9]+\/B[A-Za-z0-9]+\/[A-Za-z0-9]+/g, "Revoke the webhook in Slack."],
+    ["Telegram bot token", /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/g, "Revoke it with BotFather."],
+    ["Azure storage key", /AccountKey=[A-Za-z0-9+\/=]{40,}/g, "Regenerate the storage account key."],
+    ["Password in text", /\b(?:password|passwd|pwd|secret)\s*[:=]\s*["']?([^\s"'`;,]{6,})/gi, "Change the password and move it to a secrets manager."]
+  ];
+  function mask(v) { v = String(v); return v.length <= 8 ? "****" : v.slice(0, 4) + "…" + "*".repeat(6) + v.slice(-2); }
+  function scan(text) {
+    var found = [], lines = String(text).split("\n");
+    lines.forEach(function (ln, idx) {
+      RULES.forEach(function (r) { r[1].lastIndex = 0; var m; while ((m = r[1].exec(ln))) { found.push({ type: r[0], line: idx + 1, value: m[0], shown: mask(m[1] && r[0] === "Password in text" ? m[1] : m[0]), fix: r[2] }); if (m.index === r[1].lastIndex) r[1].lastIndex++; } });
+    });
+    return found;
+  }
+  function redact(text, found) { var t = String(text); found.map(function (f) { return f.value; }).sort(function (a, b) { return b.length - a.length; }).forEach(function (v) { t = t.split(v).join("[REDACTED]"); }); return t; }
+
+  /* ---------- exposure report ---------- */
+  var RISKY = { 21: "FTP", 23: "Telnet", 135: "RPC", 139: "NetBIOS", 445: "SMB", 1433: "SQL Server", 3306: "MySQL", 3389: "Remote Desktop", 5432: "PostgreSQL", 5900: "VNC", 6379: "Redis", 9200: "Elasticsearch", 11211: "Memcached", 27017: "MongoDB", 2375: "Docker API" };
+  function grade(s) { return s >= 90 ? "A" : s >= 80 ? "B" : s >= 65 ? "C" : s >= 50 ? "D" : "F"; }
+  function report(d, el, onDone) {
+    var F = [], score = 100;
+    function find(sev, title, fix, pts) { F.push({ sev: sev, title: title, fix: fix }); score -= pts || 0; }
+    el.innerHTML = '<div class="card"><p class="muted">Checking ' + esc(d) + '. DNS, mail protection, certificates, registration, open ports and breach history. This takes about 20 seconds.</p></div>';
+    var sel = ["google", "selector1", "selector2", "default", "k1", "s1", "mail", "dkim"];
+    return Promise.all([dns(d, "A"), dns(d, "AAAA"), dns(d, "MX"), dns(d, "NS"), dns(d, "TXT"), dns(d, "CAA"), dns("_dmarc." + d, "TXT"), Promise.all(sel.map(function (s) { return dns(s + "._domainkey." + d, "TXT"); })), subdomains(d), rdap(d), breaches()]).then(function (r) {
+      var A = r[0] || [], MX = r[2] || [], NS = r[3] || [], TXT = r[4] || [], CAA = r[5] || [], DM = (r[6] || []).filter(function (t) { return /^v=DMARC1/i.test(t); })[0], DK = sel.filter(function (s, i) { return r[7][i] && r[7][i].length; }), SUBS = r[8], RD = r[9], BR = breachesFor(r[10], d);
+      var SPF = TXT.filter(function (t) { return /^v=spf1/i.test(t); })[0];
+      if (!A.length && !MX.length) find("high", "The domain does not resolve", "Check the name is spelled right and still registered.", 0);
+      if (MX.length) {
+        if (!SPF) find("high", "No SPF record", "Publish a TXT record such as v=spf1 include:your-mail-provider -all so others cannot send as you.", 15);
+        else if (/\+all/.test(SPF)) find("high", "SPF allows anyone (+all)", "Change +all to -all or ~all and list your real senders.", 15);
+        else if (/\?all/.test(SPF)) find("medium", "SPF does not enforce (?all)", "Use -all or ~all.", 6);
+        else if (/~all/.test(SPF)) find("low", "SPF uses soft fail (~all)", "Move to -all once your senders are all listed.", 2);
+        if (!DM) find("high", "No DMARC record", "Add a TXT record at _dmarc with v=DMARC1; p=quarantine; rua=mailto:you@yourdomain, then move to p=reject.", 20);
+        else if (/p=none/i.test(DM)) find("medium", "DMARC only monitors (p=none)", "Review the reports, then move to p=quarantine and p=reject.", 10);
+        else if (/p=quarantine/i.test(DM)) find("low", "DMARC quarantines but does not reject", "Move to p=reject when reports look clean.", 3);
+        if (!DK.length) find("low", "No common DKIM selector found", "This only checks eight common names. Confirm DKIM is on with your mail provider.", 0);
+      } else find("info", "No mail servers (MX)", "Fine if the domain sends no email. If so, publish v=spf1 -all and DMARC p=reject to stop spoofing.", 0);
+      if (!CAA.length) find("low", "No CAA record", "Add a CAA record to limit which certificate authorities can issue for the domain.", 3);
+      if (RD) {
+        var left = daysTo(RD.expires), age = -daysTo(RD.created);
+        if (left != null && left < 30) find("high", "Domain expires in " + Math.max(0, Math.round(left)) + " days", "Renew it now and turn on auto renew. Expired domains get taken over.", 10);
+        else if (left != null && left < 90) find("medium", "Domain expires in " + Math.round(left) + " days", "Renew it and turn on auto renew.", 3);
+        if (age != null && age < 90) find("info", "Domain is only " + Math.round(age) + " days old", "New domains deserve extra caution from visitors.", 0);
+      }
+      if (BR.length) find("high", BR.length + " known breach" + (BR.length > 1 ? "es" : "") + " involving this domain", "Make sure affected users reset passwords and have multi-factor on. Details are below.", Math.min(15, BR.length * 5));
+      var res = { d: d, A: A, MX: MX, NS: NS, SPF: SPF, DM: DM, SUBS: SUBS, RD: RD, BR: BR, F: F, ips: A.slice(0, 3) };
+      return Promise.all(res.ips.map(ports)).then(function (pp) {
+        res.pp = pp;
+        pp.forEach(function (p, i) { if (!p) return; (p.ports || []).forEach(function (n) { if (RISKY[n]) find("high", RISKY[n] + " (port " + n + ") is open to the internet on " + res.ips[i], "Close it at the firewall or put it behind a VPN.", 10); });
+          if ((p.vulns || []).length) find("high", p.vulns.length + " known vulnerabilit" + (p.vulns.length > 1 ? "ies" : "y") + " listed for " + res.ips[i], "Patch or update the software behind that address. See " + p.vulns.slice(0, 3).join(", ") + ".", 10); });
+        res.score = Math.max(0, Math.min(100, score)); res.grade = grade(res.score); return res;
+      });
+    }).then(function (res) { draw(res, el); if (onDone) onDone(res); return res; });
+  }
+  var SEVC = { high: "critical", medium: "medium", low: "low", info: "low" };
+  function draw(r, el) {
+    var order = { high: 0, medium: 1, low: 2, info: 3 }, F = r.F.slice().sort(function (a, b) { return order[a.sev] - order[b.sev]; });
+    var pb = (r.pp || []).map(function (p, i) { return '<div class="rule"><b class="mono">' + esc(r.ips[i]) + '</b><span class="muted">' + (p ? ((p.ports || []).length ? esc((p.ports || []).join(", ")) : "no open ports on record") : "not available") + "</span></div>"; }).join("");
+    el.innerHTML = '<div class="card" id="rep"><div class="det"><div class="big' + (r.score < 65 ? " bad" : "") + '">' + r.grade + '<small> ' + r.score + ' / 100</small></div><div style="flex:1;min-width:240px"><b style="font-size:20px">' + esc(r.d) + '</b><div class="muted" style="margin-top:6px">Exposure grade from public checks only. It does not replace a penetration test.</div></div><button class="btn" data-os="print" type="button">Print or save as PDF</button><button class="btn pri" data-os="watch" data-d="' + esc(r.d) + '" type="button">Watch this domain</button></div></div>' +
+      '<div class="card mt"><header><h2>Findings</h2><span class="muted">' + F.length + "</span></header>" + (F.length ? F.map(function (f) { return '<div class="rule"><b>' + esc(f.title) + '</b><span class="sev ' + SEVC[f.sev] + '">' + f.sev + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(f.fix) + "</span></div>"; }).join("") : '<div class="empty">Nothing found.</div>') + "</div>" +
+      '<div class="grid g2 mt"><div class="card"><header><h2>Mail and DNS</h2></header><div class="rule"><b>Mail servers</b><span class="muted">' + esc((r.MX.join(", ") || "none").slice(0, 160)) + '</span></div><div class="rule"><b>SPF</b><span class="muted" style="word-break:break-all">' + esc(r.SPF || "missing") + '</span></div><div class="rule"><b>DMARC</b><span class="muted" style="word-break:break-all">' + esc(r.DM || "missing") + '</span></div><div class="rule"><b>Name servers</b><span class="muted">' + esc(r.NS.join(", ") || "unknown") + '</span></div></div>' +
+      '<div class="card"><header><h2>Registration</h2></header>' + (r.RD ? '<div class="rule"><b>Registrar</b><span class="muted">' + esc(r.RD.registrar || "unknown") + '</span></div><div class="rule"><b>Created</b><span class="muted">' + esc((r.RD.created || "").slice(0, 10)) + '</span></div><div class="rule"><b>Expires</b><span class="muted">' + esc((r.RD.expires || "").slice(0, 10)) + "</span></div>" : '<p class="muted">Registration data was not available for this domain ending.</p>') + "</div></div>" +
+      '<div class="grid g2 mt"><div class="card"><header><h2>Open ports</h2><span class="muted">Shodan InternetDB</span></header>' + (pb || '<p class="muted">No addresses to check.</p>') + '</div><div class="card"><header><h2>Breach history</h2><span class="muted">Have I Been Pwned catalogue</span></header>' + (r.BR.length ? r.BR.map(function (b) { return '<div class="rule"><b>' + esc(b.Title) + '</b><span class="muted">' + esc((b.BreachDate || "").slice(0, 7)) + ", " + Number(b.PwnCount).toLocaleString() + ' accounts</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc((b.DataClasses || []).join(", ")) + "</span></div>"; }).join("") : '<p class="muted">This domain is not named in any breach HIBP has catalogued. Breaches of other services can still expose your users.</p>') + "</div></div>" +
+      '<div class="card mt"><header><h2>Subdomains from certificates</h2><span class="muted">' + (r.SUBS ? r.SUBS.length + " found" : "not available") + '</span></header>' + (r.SUBS && r.SUBS.length ? '<div class="tags">' + r.SUBS.slice(0, 80).map(function (s) { return '<a class="pill" href="#/lookup/' + esc(s) + '">' + esc(s) + "</a>"; }).join("") + "</div>" : '<p class="muted">' + (r.SUBS ? "None on public certificates." : "The certificate search did not answer. Try again in a minute.") + "</p>") + "</div>";
+  }
+
+  /* ---------- brand watch ---------- */
+  function brand(d, el, onDone) {
+    var cand = lookalikes(d, 160), found = [];
+    el.innerHTML = '<div class="card"><p class="muted" id="bw-p">Checking ' + cand.length + " look-alike names for " + esc(d) + "…</p></div>";
+    return pool(cand, 10, function (c) { return dns(c, "A").then(function (a) { return a && a.length ? dns(c, "MX").then(function (m) { return { d: c, ip: a[0], mx: !!(m && m.length) }; }) : null; }); }).then(function (res) {
+      found = res.filter(Boolean).sort(function (a, b) { return (b.mx - a.mx) || a.d.localeCompare(b.d); });
+      el.innerHTML = '<div class="card"><header><h2>' + found.length + " look-alike domain" + (found.length === 1 ? "" : "s") + " registered</h2><span class=\"muted\">" + cand.length + " names checked</span></header>" +
+        (found.length ? found.map(function (f) { return '<div class="rule"><b class="mono">' + esc(f.d) + '</b>' + (f.mx ? '<span class="sev high">can send mail</span>' : "") + '<span class="muted">' + esc(f.ip) + '</span><span style="order:5;display:flex;gap:8px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://urlscan.io/domain/' + esc(f.d) + '">urlscan</a><a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.virustotal.com/gui/domain/' + esc(f.d) + '">VirusTotal</a><a class="btn" href="#/lookup/' + esc(f.d) + '">Look up</a></span></div>'; }).join("") : '<div class="empty">None of the names checked are registered.</div>') +
+        '<p class="muted" style="margin-top:10px">Registered does not mean malicious. Many are parked or owned by the brand. Look-alikes that can send mail deserve a closer look first. It tests common typos, look-alike characters, other endings and words such as login and support.</p></div>';
+      if (onDone) onDone(found); return found;
+    });
+  }
+
+  /* ---------- daily watch (saved in this browser) ---------- */
+  function wload() { try { return JSON.parse(localStorage.getItem(WKEY) || "null") || { d: [], ev: [], seen: 0 }; } catch (e) { return { d: [], ev: [], seen: 0 }; } }
+  function wsave(w) { try { localStorage.setItem(WKEY, JSON.stringify(w)); } catch (e) { } }
+  function checkOne(item) {
+    return Promise.all([breaches(), subdomains(item.d), pool(lookalikes(item.d, 60), 8, function (c) { return dns(c, "A").then(function (a) { return a && a.length ? c : null; }); })]).then(function (r) {
+      var ev = [], now = new Date().toISOString().slice(0, 10), b = breachesFor(r[0], item.d).map(function (x) { return x.Name; }), subs = r[1], look = (r[2] || []).filter(Boolean);
+      if (item.base) {
+        b.filter(function (n) { return item.b.indexOf(n) < 0; }).forEach(function (n) { ev.push({ t: now, d: item.d, m: "New breach in the catalogue naming this domain: " + n }); });
+        if (subs && item.s) { var ns = subs.filter(function (s) { return item.s.indexOf(s) < 0; }); if (ns.length) ev.push({ t: now, d: item.d, m: ns.length + " new subdomain" + (ns.length > 1 ? "s" : "") + " on public certificates: " + ns.slice(0, 5).join(", ") }); }
+        look.filter(function (l) { return item.l.indexOf(l) < 0; }).forEach(function (l) { ev.push({ t: now, d: item.d, m: "New look-alike domain registered: " + l }); });
+      }
+      item.b = b; if (subs) item.s = subs; item.l = look; item.base = true; item.at = Date.now(); return ev;
+    });
+  }
+  function tick(force) {
+    var w = wload(), due = w.d.filter(function (i) { return force || !i.at || Date.now() - i.at > 6 * 36e5; });
+    if (!due.length) return Promise.resolve(0);
+    return due.reduce(function (p, it) { return p.then(function (n) { return checkOne(it).then(function (ev) { w.ev = ev.concat(w.ev).slice(0, 100); return n + ev.length; }); }); }, Promise.resolve(0)).then(function (n) { wsave(w); badge(); return n; });
+  }
+  function badge() { var w = wload(), n = Math.max(0, w.ev.length - (w.seen || 0)), a = document.querySelector('#nav a[data-r="osint"]'); if (!a) return; var b = a.querySelector(".bdg"); if (n) { if (!b) { b = document.createElement("span"); b.className = "bdg"; a.appendChild(b); } b.textContent = n; } else if (b) b.remove(); }
+  function watchCard() {
+    var w = wload();
+    return '<div class="card"><header><h2>Daily watch</h2><span class="muted">saved in this browser</span></header><form id="wf" class="sub"><label class="sr" for="wd">Domain</label><input id="wd" placeholder="yourcompany.com" required><button class="btn pri" type="submit">Watch domain</button></form>' +
+      '<p class="muted" style="margin:0 0 10px">Every time you open KRYPTIK it rechecks your domains, at most every 6 hours, for new breaches naming them, new subdomains and new look-alike domains. Email alerts would need a server, so alerts show here and as a number on the OSINT menu item.</p>' +
+      (w.d.length ? w.d.map(function (i) { return '<div class="rule"><b class="mono">' + esc(i.d) + '</b><span class="muted">' + (i.at ? "checked " + Math.max(1, Math.round((Date.now() - i.at) / 6e4)) + " min ago" : "waiting for first check") + '</span><span style="order:5;display:flex;gap:8px"><a class="btn" href="#/osint/report/' + esc(i.d) + '">Report</a><button class="btn" data-os="unwatch" data-d="' + esc(i.d) + '" type="button">Stop</button></span></div>'; }).join("") : '<p class="muted">No domains yet.</p>') +
+      '<div style="display:flex;gap:10px;margin:12px 0"><button class="btn" data-os="check" type="button">Check now</button><button class="btn" data-os="read" type="button">Mark alerts as read</button></div><h3 style="margin:14px 0 6px">Alerts</h3>' +
+      (w.ev.length ? w.ev.slice(0, 30).map(function (e, i) { return '<div class="rule"><b>' + esc(e.m) + '</b><span class="muted">' + esc(e.d) + ", " + esc(e.t) + (i < w.ev.length - (w.seen || 0) ? ' <span class="sev critical">new</span>' : "") + "</span></div>"; }).join("") : '<p class="muted">Nothing changed yet. The first check sets the baseline.</p>') + "</div>";
+  }
+
+  /* ---------- page ---------- */
+  function render(arg, ctx) {
+    var parts = String(arg || "").split("/"), tab = ["report", "brand", "secrets", "watch"].indexOf(parts[0]) >= 0 ? parts[0] : "report", pre = decodeURIComponent(parts[1] || "");
+    var TABS = [["report", "Domain exposure report"], ["brand", "Brand watch"], ["secrets", "Secret finder"], ["watch", "Daily watch"]];
+    ctx.view.innerHTML = '<div class="ph"><h1>OSINT</h1><p>Find what is exposed about a domain or brand from free public sources, and check text for leaked secrets. Everything runs in your browser.</p></div>' +
+      '<div class="tags" style="margin-bottom:14px">' + TABS.map(function (t) { return '<a class="pill' + (t[0] === tab ? " on" : "") + '" href="#/osint/' + t[0] + '">' + t[1] + "</a>"; }).join("") + '</div><div id="os-body"></div><div id="os-out" class="mt"></div>';
+    var body = document.getElementById("os-body"), out = document.getElementById("os-out");
+    function form(label, btn, note) { body.innerHTML = '<div class="card"><form id="osf" class="sub"><label class="sr" for="osd">' + label + '</label><input id="osd" placeholder="' + label + '" value="' + esc(pre) + '" required><button class="btn pri" type="submit">' + btn + '</button></form><p class="muted">' + note + "</p></div>"; }
+    var last = null;
+    if (tab === "report") { form("yourcompany.com", "Run report", "Only look at domains you own or have permission to assess. It uses public DNS, certificate logs, registration data, Shodan InternetDB and the Have I Been Pwned breach catalogue. The domain name is sent to those services."); }
+    else if (tab === "brand") { form("yourcompany.com", "Find look-alikes", "Enter your own brand domain. The generated names are sent to Google's public DNS to see which are registered."); }
+    else if (tab === "secrets") {
+      body.innerHTML = '<div class="card"><label class="sr" for="oss">Text to scan</label><textarea id="oss" rows="9" style="width:100%" placeholder="Paste code, a config file, a log or a message"></textarea><div style="display:flex;gap:10px;margin-top:10px"><button class="btn pri" data-os="scan" type="button">Scan for secrets</button><button class="btn" data-os="redact" type="button">Copy redacted version</button></div><p class="muted" style="margin-top:8px">Nothing you paste leaves your browser. It looks for cloud keys, tokens, private keys, webhooks and passwords in text. It cannot prove a key is live or catch every format.</p></div>';
+    } else { body.innerHTML = watchCard(); }
+    var f = document.getElementById("osf");
+    if (f) f.onsubmit = function (e) {
+      e.preventDefault(); var d = cleanDomain(document.getElementById("osd").value);
+      if (!d) { out.innerHTML = '<div class="card"><div class="empty">Enter a domain like example.com.</div></div>'; return; }
+      location.hash = "#/osint/" + tab + "/" + d; };
+    if (pre && (tab === "report" || tab === "brand")) { var d0 = cleanDomain(pre); if (d0) (tab === "report" ? report(d0, out, function (r) { last = r; }) : brand(d0, out)); }
+    if (tab === "watch") { var wf = document.getElementById("wf"); wf.onsubmit = function (e) { e.preventDefault(); var d = cleanDomain(document.getElementById("wd").value), w = wload(); if (!d) return; if (!w.d.some(function (i) { return i.d === d; })) w.d.push({ d: d, b: [], s: null, l: [], base: false }); wsave(w); tick(true).then(function () { body.innerHTML = watchCard(); body.querySelector("#wf").onsubmit = wf.onsubmit; }); body.innerHTML = '<div class="card"><p class="muted">Checking ' + esc(d) + "…</p></div>"; }; }
+    ctx.view.onclick = function (e) {
+      var b = e.target.closest("[data-os]"); if (!b) return; var a = b.getAttribute("data-os"), d = b.getAttribute("data-d");
+      if (a === "print") window.print();
+      else if (a === "watch") { var w = wload(); if (!w.d.some(function (i) { return i.d === d; })) { w.d.push({ d: d, b: [], s: null, l: [], base: false }); wsave(w); } location.hash = "#/osint/watch"; }
+      else if (a === "unwatch") { var w2 = wload(); w2.d = w2.d.filter(function (i) { return i.d !== d; }); wsave(w2); body.innerHTML = watchCard(); }
+      else if (a === "check") { b.textContent = "Checking…"; tick(true).then(function () { render("watch", ctx); }); }
+      else if (a === "read") { var w3 = wload(); w3.seen = w3.ev.length; wsave(w3); badge(); render("watch", ctx); }
+      else if (a === "scan" || a === "redact") {
+        var txt = document.getElementById("oss").value, fnd = scan(txt);
+        if (a === "redact") { var rd = redact(txt, fnd); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(rd) : Promise.reject()).then(function () { b.textContent = "Copied"; }, function () { prompt("Copy the redacted text", rd); }); return; }
+        out.innerHTML = '<div class="card"><header><h2>' + (fnd.length ? fnd.length + " possible secret" + (fnd.length > 1 ? "s" : "") + " found" : "Nothing found") + "</h2></header>" + (fnd.length ? fnd.map(function (x) { return '<div class="rule"><b>' + esc(x.type) + '</b><span class="muted">line ' + x.line + '</span><span class="mono" style="order:3;flex:1 1 100%">' + esc(x.shown) + '</span><span class="muted" style="order:4;flex:1 1 100%;font-weight:400">' + esc(x.fix) + "</span></div>"; }).join("") + '<p class="muted" style="margin-top:8px">If a real secret was shared anywhere, treat it as exposed and rotate it, even after deleting the text.</p>' : '<div class="empty">No known secret patterns in that text. That is not proof it is clean.</div>') + "</div>";
+      }
+    };
+    if (tab === "watch") { var w4 = wload(); w4.seen = w4.ev.length; wsave(w4); setTimeout(badge, 0); }
+  }
+  G.Osint = { render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
+  if (typeof module !== "undefined") module.exports = G.Osint;
+})();

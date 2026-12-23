@@ -224,7 +224,7 @@
   /* ---------- domain and URL ---------- */
   function domainPage(c, ctx) {
     var D = ctx.D, host = c.host || c.v, view = ctx.view;
-    view.innerHTML = head(c.type === "url" ? "URL" : "Domain", c.type === "url" ? c.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : host, null) + '<div id="lk-verdict"></div><div class="mt" id="lk-ext"></div><div class="grid g2 mt"><div id="lk-dns">' + card("Where it points", '<p class="muted">Asking Cloudflare DNS…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-logs"></div>';
+    view.innerHTML = head(c.type === "url" ? "URL" : "Domain", c.type === "url" ? c.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : host, null) + '<div id="lk-verdict"></div><div class="mt" id="lk-ext"></div><div class="grid g2 mt"><div id="lk-dns">' + card("Where it points", '<p class="muted">Asking Google DNS…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-logs"></div>';
     $("lk-ext").innerHTML = '<div class="card"><header><h2>Check it elsewhere</h2><span class="muted">opens another site</span></header><div class="filters">' + CHECKS.domain(encodeURIComponent(host)).map(function (l) { return ext(l[1], l[0]); }).join("") + "</div></div>";
     mountLogs($("lk-logs"), "domain", host);
     loadLookup().then(function (L) {
@@ -234,10 +234,10 @@
       $("lk-verdict").innerHTML = '<div class="card"><div class="det"><div class="big' + (bad ? " bad" : "") + '">' + (bad ? 1 : 0) + '<small> / 1</small></div><div style="flex:1;min-width:260px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:20px">' + (bad ? "Malicious" : "No detections") + "</b>" + (bad ? '<span class="sev high">high severity</span>' : "") + '</div><div class="muted" style="margin-top:6px">' +
         (bad ? "Flagged by OpenPhish, a community feed of live phishing pages: " + (exact ? "this exact URL is listed." : onHost.length + " phishing URL" + (onHost.length > 1 ? "s are" : " is") + " on this host.") : "KRYPTIK checks one domain source, the OpenPhish phishing feed, and it does not list this. That does not make it safe. Use the buttons above for a full reputation check.") + "</div></div></div></div>";
     });
-    getJson("https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(host) + "&type=A").then(function (d) {
+    getJson("https://dns.google/resolve?name=" + encodeURIComponent(host) + "&type=A").then(function (d) {
       var el = $("lk-dns"); if (!el) return;
       var ips = ((d && d.Answer) || []).filter(function (a) { return a.type === 1 && isIPv4(a.data); }).map(function (a) { return a.data; });
-      el.innerHTML = card("Where it points", ips.length ? '<div class="tags">' + ips.map(function (i) { return '<a class="pill" href="#/lookup/' + esc(i) + '">' + esc(i) + "</a>"; }).join("") + '</div><p class="muted" style="margin-top:10px">Open an address to see its open ports and detections.</p>' : '<p class="muted">' + (d && d._err ? "DNS lookup failed." : "No address records. The domain may not exist or may have been taken down.") + "</p>", "Cloudflare DNS");
+      el.innerHTML = card("Where it points", ips.length ? '<div class="tags">' + ips.map(function (i) { return '<a class="pill" href="#/lookup/' + esc(i) + '">' + esc(i) + "</a>"; }).join("") + '</div><p class="muted" style="margin-top:10px">Open an address to see its open ports and detections.</p>' : '<p class="muted">' + (d && d._err ? "DNS lookup failed." : "No address records. The domain may not exist or may have been taken down.") + "</p>", "Google DNS");
     });
     $("lk-news").innerHTML = card("In the news", newsList(mentions(D, host)));
   }
