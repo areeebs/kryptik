@@ -138,6 +138,41 @@ def build_actor_matcher(actors):
     return re.compile(rf"(?<![\w-])({pat})(?![\w-])", re.I), lookup
 
 
+COUNTRIES = {
+    "United States": r"United States|U\.S\.|\bUS\b|\bUSA\b|American", "United Kingdom": r"United Kingdom|\bUK\b|Britain|British|England",
+    "Australia": r"Australia|Australian", "Canada": r"Canada|Canadian", "India": r"\bIndia\b|Indian", "China": r"China|Chinese|Beijing",
+    "Russia": r"Russia|Russian|Moscow", "Ukraine": r"Ukraine|Ukrainian", "Iran": r"\bIran\b|Iranian", "North Korea": r"North Korea|DPRK|Pyongyang",
+    "Israel": r"Israel|Israeli", "Germany": r"Germany|German\b", "France": r"France|French", "Japan": r"Japan|Japanese", "South Korea": r"South Korea|Korean",
+    "Brazil": r"Brazil|Brazilian", "Singapore": r"Singapore", "Netherlands": r"Netherlands|Dutch", "Italy": r"\bItaly\b|Italian", "Spain": r"\bSpain\b|Spanish",
+    "Poland": r"Poland|Polish", "Taiwan": r"Taiwan", "Turkey": r"Turkey|Turkish|T\u00fcrkiye", "Saudi Arabia": r"Saudi", "United Arab Emirates": r"\bUAE\b|Emirates|Dubai",
+    "Pakistan": r"Pakistan", "Vietnam": r"Vietnam", "Indonesia": r"Indonesia", "Mexico": r"Mexico|Mexican", "South Africa": r"South Africa", "Nigeria": r"Nigeria",
+    "Sweden": r"Sweden|Swedish", "Switzerland": r"Switzerland|Swiss", "Ireland": r"Ireland|Irish", "New Zealand": r"New Zealand", "Egypt": r"Egypt",
+}
+INDUSTRIES = {
+    "Healthcare": r"healthcare|hospital|medical|patient|pharma|clinic|health system|health insur",
+    "Financial services": r"bank|financ|insurance|fintech|payment|credit card|crypto|brokerage",
+    "Government": r"government|ministry|federal|municipal|city of|county|state agency|parliament|public sector",
+    "Defense and aerospace": r"defen[cs]e|military|aerospace|army|navy|air force|nato",
+    "Energy and utilities": r"energy|oil and gas|power grid|utility|utilities|pipeline|electric",
+    "Education": r"universit|school|college|education|student",
+    "Telecommunications": r"telecom|telco|mobile carrier|isp\b|broadband",
+    "Technology": r"software vendor|saas|cloud provider|tech compan|developer|open[- ]source",
+    "Retail and e-commerce": r"retail|e-?commerce|shopping|merchant|store",
+    "Manufacturing": r"manufactur|industrial|factory|automotive|supply chain",
+    "Transportation and logistics": r"airline|airport|shipping|logistics|railway|transport|port authority",
+    "Media and entertainment": r"media|broadcast|newspaper|gaming|game studio|streaming",
+    "Critical infrastructure": r"critical infrastructure|ics\b|scada|operational technology|water system",
+}
+_CO = {k: re.compile(v) for k, v in COUNTRIES.items()}
+_IN = {k: re.compile(v, re.I) for k, v in INDUSTRIES.items()}
+
+
+def tag_geo_sector(text):
+    co = [k for k, r in _CO.items() if r.search(text)]
+    ind = [k for k, r in _IN.items() if r.search(text)]
+    return co[:4], ind[:3]
+
+
 def collect(actors, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     cutoff = now - dt.timedelta(days=MAX_AGE_DAYS)
@@ -171,7 +206,7 @@ def collect(actors, now=None):
                     "id": hashlib.sha1(key.encode()).hexdigest()[:10], "s": src["id"],
                     "t": clean_text(p["title"], 200), "u": p["link"],
                     "d": p["date"].replace(microsecond=0).isoformat(),
-                    "x": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 210)), "c": cves, "a": actors_found[:3],
+                    "x": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 210)), "c": cves, "a": actors_found[:3], "co": tag_geo_sector(p["title"] + ". " + p["summary"])[0], "in": tag_geo_sector(p["title"] + ". " + p["summary"])[1],
                 })
                 kept += 1
             entry.update(ok=True, count=kept)
