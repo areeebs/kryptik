@@ -1,0 +1,7 @@
+# Generated on every run by the workflow, never committed
+docs/data/
+docs/exports/
+data/history.json
+__pycache__/
+.claude/
+.DS_Store

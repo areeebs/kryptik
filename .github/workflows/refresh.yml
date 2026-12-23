@@ -1,0 +1,67 @@
+name: Refresh feeds and deploy
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Restore indicator history
+        run: |
+          git fetch origin data || true
+          mkdir -p data
+          git show origin/data:history.json > data/history.json 2>/dev/null || echo '{}' > data/history.json
+
+      - name: Pull feeds and build data
+        run: python pipeline/build.py
+
+      - name: Save indicator history
+        run: |
+          set -e
+          rm -rf /tmp/hist && mkdir /tmp/hist
+          cp data/history.json /tmp/hist/history.json
+          cd /tmp/hist
+          git init -q -b data
+          git config user.name "intel-to-hunt[bot]"
+          git config user.email "intel-to-hunt@users.noreply.github.com"
+          git add history.json
+          git commit -q -m "Indicator history $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
