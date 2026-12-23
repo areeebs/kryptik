@@ -134,7 +134,7 @@
       if (edge || Math.random() < .035) pts.push([x, y, edge ? 1 : 0]);
     }
     WB = document.createElement("canvas"); WB.width = w * DPR; WB.height = h * DPR; var bg2 = WB.getContext("2d"); bg2.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var scU = size / 250, gr = bg2.createLinearGradient(0, cy0 - 130 * scU, 0, cy0 + 130 * scU); gr.addColorStop(0, "rgba(255,225,225,.96)"); gr.addColorStop(.5, "rgba(255,70,84,.9)"); gr.addColorStop(1, "rgba(150,10,28,.92)");
+    var scU = size / 250, gr = bg2.createLinearGradient(0, cy0 - 130 * scU, 0, cy0 + 130 * scU); gr.addColorStop(0, "rgba(255,92,104,.97)"); gr.addColorStop(.5, "rgba(214,24,44,.96)"); gr.addColorStop(1, "rgba(104,5,18,.97)");
     bg2.translate(w / 2, cy0 + 8 * scU); bg2.scale(scU, scU); bg2.fillStyle = gr; bg2.textAlign = "center"; bg2.textBaseline = "middle"; bg2.shadowColor = "rgba(255,46,63,.55)"; bg2.shadowBlur = 34; bg2.font = "800 250px 'Barlow Condensed','Arial Narrow',sans-serif"; if (bg2.letterSpacing !== undefined) bg2.letterSpacing = "14px"; bg2.fillText("KRYPTIK", 0, 0);
     var sc = size / 250 * 1.0, step = pts.length > (w < 700 ? 6000 : 16000) ? Math.ceil(pts.length / (w < 700 ? 6000 : 16000)) : 1;
     for (var i = 0; i < pts.length; i += step) {
