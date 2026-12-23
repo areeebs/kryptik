@@ -67,7 +67,7 @@
     if (window.KBG) setTimeout(KBG.rescroll, 50);
   }
   function drawMe() {
-    var u = USER || {}, g = u.provider === "google", ini = (u.name || "G").trim().charAt(0).toUpperCase();
+    var u = USER || {}, g = u.provider === "google" || u.provider === "local", ini = (u.name || "G").trim().charAt(0).toUpperCase();
     var first = (u.name || "").trim().split(/\s+/)[0];
     $("#me").innerHTML = (g ? '<div class="av" data-tip="' + esc(u.name || "") + (u.email ? " (" + esc(u.email) + ")" : "") + '">' + (u.picture && /^https:\/\//.test(u.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : esc(ini)) + '</div><span class="nm">' + esc(first) + "</span>" : "") + '<button class="out" id="signout">' + (g ? "Sign out" : "Sign in") + "</button>";
     $("#signout").onclick = function () { try { localStorage.removeItem("kryptik_user"); } catch (e) { } if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); USER = null; $("#app").hidden = true; document.body.classList.add("locked"); if (window.KBG) KBG.show(); history.replaceState(null, "", "#/overview"); };
@@ -75,7 +75,11 @@
   function initLogin() {
     var s = D.summary, c = s.counts || {};
     $("#lg-live").innerHTML = ["<span><b>" + fmt(c.kev || 0) + "</b> exploited vulnerabilities</span>", "<span><b>" + fmt(c.iocs || 0) + "</b> scored indicators</span>", "<span><b>" + fmt(s.news_total || 0) + "</b> stories this fortnight</span>", "<span><b>" + fmt(c.actors || 0) + "</b> threat actors</span>"].join("");
+    var s1 = $("#lg-step1"), s2 = $("#lg-step2");
+    $("#enterk").onclick = function () { s1.hidden = true; s2.hidden = false; setTimeout(function () { var n = $("#lg-name"); if (n) n.focus(); }, 60); };
+    $("#lg-back").onclick = function () { s2.hidden = true; s1.hidden = false; };
     $("#guest").onclick = function () { enter({ name: "Guest", provider: "guest" }); };
+    $("#lg-form").onsubmit = function (e) { e.preventDefault(); var nm = $("#lg-name").value.trim().slice(0, 40); if (nm) enter({ name: nm, provider: "local" }); };
     var note = $("#g-note");
     if (CFG.googleClientId) {
       var sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
@@ -411,24 +415,15 @@
   /* ---------- search ---------- */
   var q = $("#q"), res = $("#results"), sel = -1;
   function row(k, t, h, s, extra) { return '<a href="' + esc(h) + '"' + (extra || "") + '><span class="k">' + esc(k) + "</span><span>" + esc(t) + "</span><small>" + esc(s || "") + "</small></a>"; }
-  function suggestions() {
-    var ta = D.actors.slice().sort(function (x, y) { return (IDX.actorNews[y.id] || []).length - (IDX.actorNews[x.id] || []).length; }).slice(0, 4);
-    var tc = D.kev.filter(function (k) { return k.days != null; }).sort(function (x, y) { return x.days - y.days || y.prio - x.prio; }).slice(0, 3);
-    var ti = D.iocs.slice(0, 3);
-    return '<div class="sug">Search anything. Try an IP address, a domain, a CVE, a port, a group name, or words like <i>Australia healthcare</i>.</div>' +
-      ta.map(function (a) { return row("Trending actor", a.name, "#/actors/" + a.id, (IDX.actorNews[a.id] || []).length + " stories"); }).join("") +
-      tc.map(function (v) { return row("New exploited", v.id, "#/vulns/" + v.id, v.vendor); }).join("") +
-      ti.map(function (i) { return row("Hot indicator", i.t === "url" ? i.v.replace(/^http/i, "hxxp") : i.v, "#/lookup/" + encodeURIComponent(i.v), i.b); }).join("");
-  }
-  q.addEventListener("focus", function () { if (!q.value.trim()) { res.innerHTML = suggestions(); res.hidden = false; sel = -1; } });
   q.addEventListener("input", function () {
     var raw = q.value.trim(), t = raw.toLowerCase(); sel = -1;
-    if (!raw) { res.innerHTML = suggestions(); res.hidden = false; return; }
+    if (!raw) { res.hidden = true; return; }
     if (t.length < 2) { res.hidden = true; return; }
     var out = [], c = window.Lookup ? Lookup.classify(raw) : { type: "text" };
     var pre = "";
     if (/^(ip|domain|url|port|cidr)$/.test(c.type)) pre = row("Look up", c.type === "ip" ? c.v + (c.port ? " port " + c.port : "") : c.v, "#/lookup/" + encodeURIComponent(raw), c.type === "ip" ? "ports, owner, reputation" : c.type === "port" ? "what it is and who uses it" : "reputation, DNS");
-    for (var i = 0; i < IDX.search.length && out.length < 12; i++) if (IDX.search[i].x.indexOf(t) >= 0) out.push(IDX.search[i]);
+    var tn = t.replace(/\s+/g, "");
+    for (var i = 0; i < IDX.search.length && out.length < 12; i++) { var xx = IDX.search[i].x; if (xx.indexOf(t) >= 0 || xx.replace(/\s+/g, "").indexOf(tn) >= 0) out.push(IDX.search[i]); }
     if (out.length < 12) { for (var j = 0; j < D.iocs.length && out.length < 12; j++) if (D.iocs[j].v.indexOf(t) >= 0) out.push({ k: "Indicator", t: D.iocs[j].v, h: "#/iocs", s: D.iocs[j].b, ioc: D.iocs[j].t + "|" + D.iocs[j].v }); }
     var all = c.type === "text" || out.length ? row("All results", "See everything for \u201c" + raw + "\u201d", "#/lookup/" + encodeURIComponent(raw), "actors, CVEs, news") : "";
     res.innerHTML = (pre + out.map(function (r) { return row(r.k, r.t, r.ext ? safeUrl(r.h) : r.h, r.s, (r.ext ? ' target="_blank" rel="noopener noreferrer"' : "") + (r.ioc ? ' data-ioc="' + esc(r.ioc) + '"' : "")); }).join("") + all) || '<div class="empty">No matches.</div>';
