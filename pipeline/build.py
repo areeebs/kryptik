@@ -29,6 +29,7 @@ import community  # noqa: E402
 import enrich  # noqa: E402
 import hunts  # noqa: E402
 import news as newsmod  # noqa: E402
+import digest as digestmod
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data"
@@ -820,6 +821,10 @@ def main():
         if m == 0:
             y, m = y - 1, 12
     summary["kev_by_month"] = [[mm, kev_month.get(mm, 0)] for mm in reversed(months)]
+    try:
+        summary["exports"].update(digestmod.write_all(ROOT / "docs", news_items, kev, iocs, news_status, actors, now))
+    except Exception as e:  # noqa: BLE001
+        print(f"  digest failed: {e}", file=sys.stderr)
     write_json(OUT / "summary.json", summary, compact=False)
     print(f"Done: {len(iocs)} IOCs, {len(kev)} KEV, {len(actors)} actors, {len(techs)} techniques")
 

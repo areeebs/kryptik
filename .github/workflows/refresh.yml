@@ -36,6 +36,11 @@ jobs:
       - name: Pull feeds and build data
         run: python pipeline/build.py
 
+      - name: Send the daily email
+        env:
+          BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
+        run: python pipeline/send_digest.py
+
       - name: Save indicator history
         run: |
           set -e
