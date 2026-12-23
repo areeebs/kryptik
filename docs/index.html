@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intel to Hunt: threat intelligence turned into hunts</title>
+<meta name="description" content="Open threat intelligence platform: scored and aged IOCs, exploited vulnerabilities with EPSS, ATT&CK threat actors and ready to run Sentinel KQL and Google SecOps YARA-L hunts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234cc9f0'/%3E%3Cpath d='M9 22V10l14 12V10' stroke='%2306101a' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">I</div><div>Intel to Hunt<small>THREAT INTELLIGENCE</small></div></div>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+    <div class="foot">
+      Built from public sources. MITRE ATT&amp;CK&reg; is a registered trademark of The MITRE Corporation.<br>
+      <a href="https://github.com/areeebs/intel-to-hunt" target="_blank" rel="noopener">Source on GitHub</a>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="gsearch" type="search" placeholder="Search actors, techniques, CVEs or indicators   ( / )" autocomplete="off" aria-label="Global search">
+        <div class="results" id="gresults"></div>
+      </div>
+      <span class="pill" id="fresh"><span class="dot"></span><span>loading</span></span>
+    </header>
+    <main class="view" id="view"><div class="loading">Loading intelligence…</div></main>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Details"></aside>
+<div class="toast" id="toast"></div>
+<script src="js/app.js"></script>
+</body>
+</html>
