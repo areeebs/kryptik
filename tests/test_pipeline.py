@@ -7,7 +7,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import build  # noqa: E402
+import community  # noqa: E402
+import enrich  # noqa: E402
 import hunts  # noqa: E402
+import news  # noqa: E402
 
 TODAY = dt.date(2026, 12, 23)
 
@@ -137,6 +140,106 @@ class HuntTemplates(unittest.TestCase):
         known = set(build.TACTIC_ORDER) | {"stealth", "defense-impairment"}
         for tid, h in hunts.HUNTS.items():
             self.assertIn(h["tactic"], known, tid)
+
+
+RSS = b"""<?xml version="1.0"?><rss version="2.0"><channel>
+<item><title>APT29 exploits CVE-2024-1234 in the wild</title><link>https://example.com/a</link>
+<pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate><description>&lt;p&gt;Details &amp;amp; more&lt;/p&gt;</description></item>
+<item><title>No link here</title></item></channel></rss>"""
+
+
+class News(unittest.TestCase):
+    def test_parse_rss(self):
+        items = news.parse_feed(RSS)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["link"], "https://example.com/a")
+        self.assertEqual(items[0]["date"].year, 2026)
+
+    def test_entities_are_refused(self):
+        evil = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><rss><channel/></rss>'
+        with self.assertRaises(ValueError):
+            news.parse_feed(evil)
+
+    def test_html_page_is_refused(self):
+        with self.assertRaises(ValueError):
+            news.parse_feed(b"<!doctype html><html><body>nope</body></html>")
+
+    def test_clean_text_strips_html(self):
+        self.assertEqual(news.clean_text("<p>Hi &amp; bye</p>", 50), "Hi & bye")
+
+    def test_actor_matcher_maps_aliases(self):
+        rx, lookup = news.build_actor_matcher([{"id": "G1", "name": "APT29", "aliases": ["Cozy Bear"]}])
+        self.assertEqual({lookup[m.lower()] for m in rx.findall("Cozy Bear and APT29 again")}, {"G1"})
+
+
+SIGMA = """title: Suspicious thing
+level: high
+status: stable
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.T1059
+logsource:
+    product: windows
+    category: process_creation
+"""
+SENT = """id: x
+name: Rule one
+severity: High
+kind: Scheduled
+relevantTechniques:
+  - T1190
+  - T1078.004
+query: |
+  Foo
+"""
+
+
+class Community(unittest.TestCase):
+    def test_sigma_parse(self):
+        r = community.parse_sigma(SIGMA, "rules/windows/x.yml")
+        self.assertEqual(r["ids"], ["T1059", "T1059.001"])
+        self.assertEqual(r["l"], "high")
+        self.assertEqual(r["p"], "windows / process_creation")
+        self.assertTrue(r["u"].startswith("https://github.com/SigmaHQ/sigma/blob/master/rules/"))
+
+    def test_sigma_without_technique_is_skipped(self):
+        self.assertIsNone(community.parse_sigma("title: x\ntags:\n  - attack.execution\n", "r.yml"))
+
+    def test_sentinel_parse(self):
+        r = community.parse_sentinel(SENT, "Solutions/A/Analytic Rules/r.yaml")
+        self.assertEqual(r["ids"], ["T1078.004", "T1190"])
+        self.assertIn("%20", r["u"])
+
+    def test_index_sorts_by_severity(self):
+        a = {"t": "low one", "l": "low", "p": "", "u": "u1", "ids": ["T1"]}
+        b = {"t": "crit one", "l": "critical", "p": "", "u": "u2", "ids": ["T1"]}
+        by, tot = community.index([a, b], [])
+        self.assertEqual(by["T1"]["sigma"][0]["t"], "crit one")
+        self.assertEqual(tot["sigma_rules"], 2)
+
+
+class Enrich(unittest.TestCase):
+    def test_actor_profile(self):
+        inds, origin, motives = enrich.actor_profile(
+            "A Russian group that targets government and financial institutions for espionage.")
+        names = [i[0] for i in inds]
+        self.assertIn("Government", names)
+        self.assertIn("Financial services", names)
+        self.assertEqual(origin, "Russia")
+        self.assertIn("Espionage", motives)
+
+    def test_cves_are_found_once(self):
+        self.assertEqual(enrich.find_cves("cve-2021-1 CVE-2021-44228 and CVE-2021-44228"), ["CVE-2021-44228"])
+
+    def test_classify_and_guidance(self):
+        vt, tech = enrich.classify_vuln("Foo Remote Code Execution Vulnerability", "")
+        self.assertEqual((vt, tech), ("Remote code execution", "T1190"))
+        steps, hid = enrich.patch_guidance({"vendor": "Fortinet", "product": "FortiOS", "ransom": True,
+                                            "due": "2026-01-01", "action": "Apply updates."}, vt, tech, {"T1190": {}})
+        self.assertEqual(hid, "T1190")
+        self.assertTrue(any("ransomware" in s for s in steps))
+        self.assertTrue(any("internet facing" in s for s in steps))
 
 
 if __name__ == "__main__":

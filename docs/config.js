@@ -1,0 +1,9 @@
+// KRYPTIK settings. This file is public on purpose.
+//
+// To switch on "Continue with Google", create an OAuth Web client ID in Google Cloud
+// (APIs and services, Credentials), add your site address as an authorised JavaScript
+// origin, and paste the client ID below. A client ID is not a secret.
+window.KRYPTIK = {
+  googleClientId: "",
+  repo: "areeebs/kryptik"
+};
