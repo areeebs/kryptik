@@ -97,35 +97,99 @@
   function kqlFor(ip) { return "// Any connection to or from " + ip + "\nDeviceNetworkEvents\n| where RemoteIP == \"" + ip + "\" or LocalIP == \"" + ip + "\"\n| summarize Connections=count(), First=min(Timestamp), Last=max(Timestamp) by DeviceName, RemotePort, InitiatingProcessFileName\n| order by Connections desc"; }
   function pre(t) { return '<pre class="code"><code>' + esc(t) + "</code></pre>"; }
 
+  /* ---------- log queries in the platform the analyst uses ---------- */
+  var LANGS = [
+    ["kql-xdr", "Microsoft Defender XDR (KQL)"], ["kql-sent", "Microsoft Sentinel (KQL)"],
+    ["secops", "Google SecOps (UDM search)"], ["yaral", "Google SecOps (YARA-L rule)"],
+    ["spl", "Splunk (SPL)"], ["cs", "CrowdStrike Falcon (LogScale)"], ["qradar", "IBM QRadar (AQL)"],
+    ["xql", "Palo Alto Cortex XDR (XQL)"], ["elastic", "Elastic (ES|QL)"], ["forti", "FortiSIEM (filter)"]
+  ];
+  function logQuery(lang, kind, v) {
+    var ip = kind === "ip", q = '"' + v + '"';
+    switch (lang) {
+      case "kql-xdr": return ip ? "DeviceNetworkEvents\n| where RemoteIP == " + q + " or LocalIP == " + q + "\n| summarize Connections=count(), First=min(Timestamp), Last=max(Timestamp) by DeviceName, RemotePort, InitiatingProcessFileName\n| order by Connections desc" :
+        "DeviceNetworkEvents\n| where RemoteUrl has " + q + "\n| summarize Connections=count(), First=min(Timestamp), Last=max(Timestamp) by DeviceName, RemoteUrl, InitiatingProcessFileName\n| order by Connections desc";
+      case "kql-sent": return ip ? "CommonSecurityLog\n| where SourceIP == " + q + " or DestinationIP == " + q + "\n| summarize Events=count(), First=min(TimeGenerated), Last=max(TimeGenerated) by DeviceVendor, Activity, DestinationPort, DeviceAction\n| order by Events desc" :
+        "DnsEvents\n| where Name has " + q + "\n| summarize Queries=count(), First=min(TimeGenerated), Last=max(TimeGenerated) by Computer, ClientIP, Name, IPAddresses\n| order by Queries desc";
+      case "secops": return ip ? "principal.ip = " + q + " OR target.ip = " + q : "network.dns.questions.name = " + q + " OR target.hostname = " + q;
+      case "yaral": return "rule kryptik_" + (ip ? "ip" : "domain") + "_match {\n  meta:\n    author = \"KRYPTIK\"\n    description = \"Activity involving " + v + "\"\n    severity = \"HIGH\"\n  events:\n" +
+        (ip ? "    $e.principal.ip = " + q + " or $e.target.ip = " + q : "    $e.network.dns.questions.name = " + q + " or $e.target.hostname = " + q) + "\n  condition:\n    $e\n}";
+      case "spl": return ip ? "index=* (src=" + q + " OR dest=" + q + " OR src_ip=" + q + " OR dest_ip=" + q + ")\n| stats count earliest(_time) as first latest(_time) as last by index, sourcetype, src, dest, dest_port, action\n| convert ctime(first) ctime(last)\n| sort - count" :
+        "index=* (query=" + q + " OR url_domain=" + q + " OR dest_host=" + q + ")\n| stats count earliest(_time) as first latest(_time) as last by index, sourcetype, src, query, url_domain\n| convert ctime(first) ctime(last)\n| sort - count";
+      case "cs": return ip ? "#event_simpleName=NetworkConnectIP4 RemoteAddressIP4=" + v + "\n| groupBy([ComputerName, ImageFileName, RemotePort], function=[count(), min(@timestamp, as=first), max(@timestamp, as=last)])\n| sort(_count, order=desc)" :
+        "#event_simpleName=DnsRequest DomainName=" + v + "\n| groupBy([ComputerName, ImageFileName], function=[count(), min(@timestamp, as=first), max(@timestamp, as=last)])\n| sort(_count, order=desc)";
+      case "qradar": return ip ? "SELECT DATEFORMAT(starttime, 'YYYY-MM-dd HH:mm:ss') AS Time, sourceip, destinationip, destinationport, LOGSOURCENAME(logsourceid) AS LogSource, QIDNAME(qid) AS Event\nFROM events\nWHERE sourceip = '" + v + "' OR destinationip = '" + v + "'\nLAST 7 DAYS" :
+        "SELECT DATEFORMAT(starttime, 'YYYY-MM-dd HH:mm:ss') AS Time, sourceip, LOGSOURCENAME(logsourceid) AS LogSource, QIDNAME(qid) AS Event\nFROM events\nWHERE UTF8(payload) ILIKE '%" + v + "%'\nLAST 7 DAYS";
+      case "xql": return ip ? "dataset = xdr_data\n| filter action_remote_ip = " + q + " or action_local_ip = " + q + "\n| comp count() as events, min(_time) as first, max(_time) as last by agent_hostname, actor_process_image_name, action_remote_port\n| sort desc events" :
+        "dataset = xdr_data\n| filter dns_query_name = " + q + " or action_external_hostname = " + q + "\n| comp count() as events, min(_time) as first, max(_time) as last by agent_hostname, actor_process_image_name\n| sort desc events";
+      case "elastic": return ip ? "FROM logs-*, filebeat-*\n| WHERE source.ip == TO_IP(" + q + ") OR destination.ip == TO_IP(" + q + ")\n| STATS events = COUNT(*), first = MIN(@timestamp), last = MAX(@timestamp) BY host.name, destination.port, event.action\n| SORT events DESC" :
+        "FROM logs-*, filebeat-*\n| WHERE dns.question.name == " + q + " OR url.domain == " + q + "\n| STATS events = COUNT(*), first = MIN(@timestamp), last = MAX(@timestamp) BY host.name, process.name\n| SORT events DESC";
+      case "forti": return ip ? "srcIpAddr = " + q + " OR destIpAddr = " + q : "destName = " + q + " OR hostName = " + q;
+    }
+    return "";
+  }
+  function mountLogs(el, kind, v) {
+    var cur = ""; try { cur = localStorage.getItem("kryptik_lang") || ""; } catch (e) { }
+    if (!LANGS.some(function (l) { return l[0] === cur; })) cur = LANGS[0][0];
+    el.innerHTML = '<div class="card"><header><h2>Find it in your logs</h2><span class="muted">pick your platform</span></header><div class="filters"><select id="lg-lang" aria-label="Query language">' +
+      LANGS.map(function (l) { return '<option value="' + l[0] + '">' + esc(l[1]) + "</option>"; }).join("") +
+      '</select><button class="btn" id="lg-copy" type="button">Copy query</button></div><pre class="code"><code id="lg-code"></code></pre><p class="muted" style="margin-top:8px">Field names follow each product\'s standard schema. Rename them if your logs differ.</p></div>';
+    var sel = el.querySelector("#lg-lang"), code = el.querySelector("#lg-code");
+    function draw() { code.textContent = logQuery(sel.value, kind, v); }
+    sel.value = cur;
+    sel.onchange = function () { try { localStorage.setItem("kryptik_lang", sel.value); } catch (e) { } draw(); };
+    el.querySelector("#lg-copy").onclick = function () {
+      var t = code.textContent, b = this;
+      function done() { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy query"; }, 1500); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { fallback(t); done(); });
+      else { fallback(t); done(); }
+    };
+    function fallback(t) { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) { } ta.remove(); }
+    draw();
+  }
+
   /* ---------- IP ---------- */
+  var RANK = { critical: 4, high: 3, medium: 2, low: 1 }, NAMES = ["none", "low", "medium", "high", "critical"];
+  function ipDetections(ip, v4, L, scored) {
+    var m = (scored && scored.m) || {};
+    return Object.keys(L.kinds).map(function (f) {
+      var k = L.kinds[f], r = { f: f, name: k.name, kind: k.kind, flag: false, sev: "", detail: "" }, set = L.sets[f];
+      if (f === "feodo" && set && set[ip]) { r.flag = true; r.sev = "critical"; r.detail = "Botnet command and control server" + (m.malware ? ", " + m.malware : "") + (m.port ? ", port " + m.port : ""); }
+      else if (f === "spamhaus_drop" && v4) { var d = L.cidr.filter(function (cd) { return inCidr(ip, cd); }); if (d.length) { r.flag = true; r.sev = "high"; r.detail = "Inside " + d[0] + ", a hijacked or criminal netblock"; } }
+      else if (f === "openphish") { var u = L.urls.filter(function (x) { try { return new URL(x).hostname === ip; } catch (e) { return false; } }); if (u.length) { r.flag = true; r.sev = "high"; r.detail = u.length + " phishing URL" + (u.length > 1 ? "s" : "") + " hosted on this address"; } }
+      else if (f === "ipsum" && set && set[ip]) { var lv = L.level[ip] || 3; r.flag = true; r.sev = lv >= 6 ? "high" : "medium"; r.detail = "Listed on " + lv + " public blocklists, usually scanning, brute force or malware"; }
+      else if (f === "et_compromised" && set && set[ip]) { r.flag = true; r.sev = "high"; r.detail = "Listed as a compromised host"; }
+      else if (f === "blocklist_de" && set && set[ip]) { r.flag = true; r.sev = "low"; r.detail = "Reported for attacks such as SSH, mail or web brute force"; }
+      return r;
+    });
+  }
   function ipPage(c, ctx) {
     var D = ctx.D, ip = c.v, view = ctx.view, v4 = isIPv4(ip);
     var scored = D.iocs.filter(function (i) { return i.t === "ip" && i.v === ip; })[0];
-    view.innerHTML = head("IP address", ip, c) + '<div id="lk-verdict"></div><div class="grid g2 mt"><div id="lk-feeds"></div><div id="lk-net">' + card("Network", '<p class="muted">Looking up owner and location…</p>') + '</div></div><div class="grid g2 mt"><div id="lk-ports">' + card("Open ports", '<p class="muted">Asking Shodan InternetDB…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-more"></div>';
+    view.innerHTML = head("IP address", ip, c) + '<div id="lk-verdict"></div><div class="mt" id="lk-ext"></div><div class="grid g2 mt"><div id="lk-feeds"></div><div id="lk-net">' + card("Network", '<p class="muted">Looking up owner and location…</p>') + '</div></div><div class="grid g2 mt"><div id="lk-ports">' + card("Open ports", '<p class="muted">Asking Shodan InternetDB…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-more"></div><div class="mt" id="lk-logs"></div>';
+    $("lk-ext").innerHTML = '<div class="card"><header><h2>Check it elsewhere</h2><span class="muted">opens another site. These hold more history than KRYPTIK</span></header><div class="filters">' + CHECKS.ip(encodeURIComponent(ip)).map(function (l) { return ext(l[1], l[0]); }).join("") + "</div></div>";
+    mountLogs($("lk-logs"), "ip", ip);
 
     loadLookup().then(function (L) {
-      var hits = [];
-      Object.keys(L.sets).forEach(function (f) { if (L.sets[f][ip]) hits.push({ f: f, level: f === "ipsum" ? L.level[ip] : null }); });
-      var drop = v4 ? L.cidr.filter(function (cd) { return inCidr(ip, cd); }) : [];
-      if (drop.length) hits.push({ f: "spamhaus_drop", cidr: drop[0] });
-      var strong = hits.some(function (h) { return h.f === "feodo" || h.f === "spamhaus_drop"; });
-      var score = scored ? scored.s : 0;
-      var verdict = (strong || score >= 75 || hits.length >= 3) ? "malicious" : hits.length ? "suspicious" : "clean";
-      var label = { malicious: "Malicious", suspicious: "Suspicious", clean: "Not listed" }[verdict];
-      var why = hits.map(function (h) { return reason(h, scored, L); });
-      var color = { malicious: "critical", suspicious: "medium", clean: "low" }[verdict];
-      $("lk-verdict").innerHTML = '<div class="card"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="sev ' + color + '" style="font-size:15px;padding:8px 14px">' + label + '</span><div style="flex:1;min-width:240px"><b style="font-size:17px">' +
-        (hits.length ? "Listed on " + hits.length + " of " + Object.keys(L.kinds).length + " feeds KRYPTIK reads" : "Not on any of the " + Object.keys(L.kinds).length + " feeds KRYPTIK reads") + "</b>" +
-        '<div class="muted" style="margin-top:4px">' + (hits.length ? esc(why.join(" ")) : "That does not make it safe. These are public blocklists, so a new or targeted address will not be on them. Check the open ports and network owner below, then the outside services.") + "</div></div>" +
+      var rows = ipDetections(ip, v4, L, scored), flagged = rows.filter(function (r) { return r.flag; }), n = flagged.length;
+      var rank = Math.max(0, scored ? RANK[scored.b] || 0 : 0);
+      flagged.forEach(function (r) { rank = Math.max(rank, RANK[r.sev]); });
+      if (n >= 3) rank = Math.max(rank, 3);
+      var label = rank >= 3 ? "Malicious" : n ? "Suspicious" : "No detections";
+      var sevName = NAMES[rank], pill = rank ? sevName : "low";
+      var where = flagged.map(function (r) { return r.name; });
+      $("lk-verdict").innerHTML = '<div class="card"><div class="det"><div class="big' + (n ? " bad" : "") + '">' + n + '<small> / ' + rows.length + '</small></div><div style="flex:1;min-width:260px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:20px">' + label + "</b>" +
+        (rank ? '<span class="sev ' + pill + '">' + sevName + " severity</span>" : "") + '</div><div class="muted" style="margin-top:6px">' +
+        (n ? "Flagged by " + esc(where.join(", ")) + (scored ? ". Score " + esc(scored.s) + ", first seen " + esc(scored.f) + ", last seen " + esc(scored.l) + "." : ".") :
+          "None of the " + rows.length + " sources KRYPTIK checks lists this address. That does not make it safe. KRYPTIK reads free public blocklists only, so a new, quiet or targeted address can be missing. VirusTotal and AbuseIPDB hold more history, so use the buttons below.") + "</div></div>" +
         (scored ? '<a class="btn pri" href="#/iocs" data-ioc="ip|' + esc(ip) + '">Open score and hunt queries</a>' : "") + "</div></div>";
-      $("lk-feeds").innerHTML = card("Feed by feed", Object.keys(L.kinds).map(function (f) {
-        var h = hits.filter(function (x) { return x.f === f; })[0];
-        return '<div class="rule"><b>' + esc(L.kinds[f].name) + '</b><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(L.kinds[f].kind) + "</span>" + (h ? '<span class="sev critical">listed</span>' : '<span class="muted">not listed</span>') + "</div>";
-      }).join("") + (scored ? kv([["Score", esc(scored.s) + " " + sev(scored.b)], ["First seen", esc(scored.f)], ["Last seen", esc(scored.l)], ["Malware family", esc((scored.m || {}).malware || "")], ["Botnet port", esc((scored.m || {}).port || "")]]) : ""));
+      $("lk-feeds").innerHTML = card("Detections", rows.map(function (r) {
+        return '<div class="rule"><b>' + esc(r.name) + "</b>" + (r.flag ? '<span class="sev ' + r.sev + '">' + r.sev + "</span>" : '<span class="muted">clean</span>') +
+          '<span class="' + (r.flag ? "flag" : "muted") + '" style="flex:1 1 100%;order:3;font-weight:' + (r.flag ? 600 : 400) + '">' + esc(r.flag ? r.detail : r.kind) + "</span></div>";
+      }).join(""), "free public blocklists");
     });
 
-    var geo = v4 || true ? getJson("https://ipwho.is/" + encodeURIComponent(ip)) : null;
-    geo.then(function (g) {
+    getJson("https://ipwho.is/" + encodeURIComponent(ip)).then(function (g) {
       var el = $("lk-net"); if (!el) return;
       if (!g || g._err || g.success === false) { el.innerHTML = card("Network", '<p class="muted">Owner and location could not be loaded right now.</p>'); return; }
       var cn = g.connection || {};
@@ -134,8 +198,8 @@
 
     getJson("https://internetdb.shodan.io/" + encodeURIComponent(ip)).then(function (s) {
       var el = $("lk-ports"); if (!el) return;
-      if (!s || s._err) { el.innerHTML = card("Open ports", '<p class="muted">Shodan InternetDB did not answer. Try again, or open Shodan below.</p>'); return; }
-      if (s._none) { el.innerHTML = card("Open ports", '<p>Shodan has no scan data for this address.</p><p class="muted">That does not mean nothing is open. It only means Shodan has not recorded a service here. Try Censys or Shodan directly below.</p>', "Shodan InternetDB"); return; }
+      if (!s || s._err) { el.innerHTML = card("Open ports", '<p class="muted">Shodan InternetDB did not answer. Try again, or open Shodan above.</p>'); return; }
+      if (s._none) { el.innerHTML = card("Open ports", '<p>Shodan has no scan data for this address.</p><p class="muted">That does not mean nothing is open. It only means Shodan has not recorded a service here. Try Censys or Shodan directly above.</p>', "Shodan InternetDB"); return; }
       var ports = (s.ports || []).filter(function (p) { return typeof p === "number"; }).sort(function (a, b) { return a - b; });
       var body = '<div class="tags" style="margin-bottom:12px">' + ports.map(function (p) { var k = PORTS[p]; return '<a class="pill' + (c.port === p ? " on" : "") + '" href="#/lookup/' + p + '">' + p + (k ? " " + esc(k[0]) : "") + "</a>"; }).join("") + "</div>";
       body += ports.filter(function (p) { return PORTS[p]; }).map(function (p) { var k = PORTS[p]; return '<div class="rule"><b>' + p + " " + esc(k[0]) + '</b><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(k[1]) + "</span></div>"; }).join("");
@@ -150,22 +214,7 @@
       }
     });
 
-    var nl = mentions(D, ip);
-    $("lk-news").innerHTML = card("In the news", newsList(nl));
-    var more = $("lk-more");
-    more.insertAdjacentHTML("beforeend", '<div class="grid g2 mt"><div class="card"><header><h2>Find it in your logs</h2><span class="muted">Microsoft Sentinel KQL</span></header>' + pre(kqlFor(ip)) + '</div><div class="card"><header><h2>Check it elsewhere</h2><span class="muted">opens another site</span></header><div class="filters">' + CHECKS.ip(encodeURIComponent(ip)).map(function (l) { return ext(l[1], l[0]); }).join("") + "</div></div></div>");
-  }
-  function reason(h, scored, L) {
-    var m = scored && scored.m || {};
-    switch (h.f) {
-      case "feodo": return "Feodo Tracker lists it as a botnet command and control server" + (m.malware ? " (" + m.malware + ")" : "") + ".";
-      case "spamhaus_drop": return "It sits inside " + (h.cidr || "a netblock") + ", which Spamhaus DROP lists as hijacked or run by criminals.";
-      case "openphish": return "OpenPhish lists it for phishing.";
-      case "ipsum": return "IPsum has it on " + (h.level || "several") + " public blocklists, usually scanning, brute force or malware.";
-      case "et_compromised": return "Emerging Threats lists it as a compromised host.";
-      case "blocklist_de": return "blocklist.de received attack reports from it, such as SSH, mail or web brute force.";
-    }
-    return "";
+    $("lk-news").innerHTML = card("In the news", newsList(mentions(D, ip)));
   }
   function $(id) { return document.getElementById(id); }
   function head(kind, value, c) {
@@ -175,21 +224,22 @@
   /* ---------- domain and URL ---------- */
   function domainPage(c, ctx) {
     var D = ctx.D, host = c.host || c.v, view = ctx.view;
-    view.innerHTML = head(c.type === "url" ? "URL" : "Domain", c.type === "url" ? c.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : host, null) + '<div id="lk-verdict"></div><div class="grid g2 mt"><div id="lk-dns">' + card("Where it points", '<p class="muted">Asking Cloudflare DNS…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-more"></div>';
+    view.innerHTML = head(c.type === "url" ? "URL" : "Domain", c.type === "url" ? c.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : host, null) + '<div id="lk-verdict"></div><div class="mt" id="lk-ext"></div><div class="grid g2 mt"><div id="lk-dns">' + card("Where it points", '<p class="muted">Asking Cloudflare DNS…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-logs"></div>';
+    $("lk-ext").innerHTML = '<div class="card"><header><h2>Check it elsewhere</h2><span class="muted">opens another site</span></header><div class="filters">' + CHECKS.domain(encodeURIComponent(host)).map(function (l) { return ext(l[1], l[0]); }).join("") + "</div></div>";
+    mountLogs($("lk-logs"), "domain", host);
     loadLookup().then(function (L) {
       var exact = L.urls.filter(function (u) { return c.type === "url" && u.toLowerCase() === c.v.toLowerCase(); }).length;
       var onHost = L.urls.filter(function (u) { try { return new URL(u).hostname.toLowerCase() === host; } catch (e) { return false; } });
       var bad = exact || onHost.length;
-      $("lk-verdict").innerHTML = '<div class="card"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="sev ' + (bad ? "critical" : "low") + '" style="font-size:15px;padding:8px 14px">' + (bad ? "Malicious" : "Not listed") + '</span><div style="flex:1;min-width:240px"><b style="font-size:17px">' +
-        (bad ? "OpenPhish lists " + (exact ? "this exact URL" : onHost.length + " phishing URL" + (onHost.length > 1 ? "s" : "") + " on this host") : "Not on the phishing feed KRYPTIK reads") + '</b><div class="muted" style="margin-top:4px">' + (bad ? "OpenPhish is a community feed of live phishing pages." : "KRYPTIK only reads one URL feed (OpenPhish), so use the outside services below for a proper reputation check.") + "</div></div></div></div>";
+      $("lk-verdict").innerHTML = '<div class="card"><div class="det"><div class="big' + (bad ? " bad" : "") + '">' + (bad ? 1 : 0) + '<small> / 1</small></div><div style="flex:1;min-width:260px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:20px">' + (bad ? "Malicious" : "No detections") + "</b>" + (bad ? '<span class="sev high">high severity</span>' : "") + '</div><div class="muted" style="margin-top:6px">' +
+        (bad ? "Flagged by OpenPhish, a community feed of live phishing pages: " + (exact ? "this exact URL is listed." : onHost.length + " phishing URL" + (onHost.length > 1 ? "s are" : " is") + " on this host.") : "KRYPTIK checks one domain source, the OpenPhish phishing feed, and it does not list this. That does not make it safe. Use the buttons above for a full reputation check.") + "</div></div></div></div>";
     });
     getJson("https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(host) + "&type=A").then(function (d) {
       var el = $("lk-dns"); if (!el) return;
       var ips = ((d && d.Answer) || []).filter(function (a) { return a.type === 1 && isIPv4(a.data); }).map(function (a) { return a.data; });
-      el.innerHTML = card("Where it points", ips.length ? '<div class="tags">' + ips.map(function (i) { return '<a class="pill" href="#/lookup/' + esc(i) + '">' + esc(i) + "</a>"; }).join("") + '</div><p class="muted" style="margin-top:10px">Open an address to see its open ports and reputation.</p>' : '<p class="muted">' + (d && d._err ? "DNS lookup failed." : "No address records. The domain may not exist or may have been taken down.") + "</p>", "Cloudflare DNS");
+      el.innerHTML = card("Where it points", ips.length ? '<div class="tags">' + ips.map(function (i) { return '<a class="pill" href="#/lookup/' + esc(i) + '">' + esc(i) + "</a>"; }).join("") + '</div><p class="muted" style="margin-top:10px">Open an address to see its open ports and detections.</p>' : '<p class="muted">' + (d && d._err ? "DNS lookup failed." : "No address records. The domain may not exist or may have been taken down.") + "</p>", "Cloudflare DNS");
     });
     $("lk-news").innerHTML = card("In the news", newsList(mentions(D, host)));
-    $("lk-more").innerHTML = '<div class="card"><header><h2>Check it elsewhere</h2><span class="muted">opens another site</span></header><div class="filters">' + CHECKS.domain(encodeURIComponent(host)).map(function (l) { return ext(l[1], l[0]); }).join("") + "</div></div>";
   }
 
   /* ---------- CIDR ---------- */

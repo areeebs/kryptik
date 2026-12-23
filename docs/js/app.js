@@ -67,8 +67,9 @@
     if (window.KBG) setTimeout(KBG.rescroll, 50);
   }
   function drawMe() {
-    var u = USER || {}, ini = (u.name || "G").trim().charAt(0).toUpperCase();
-    $("#me").innerHTML = '<div class="av" data-tip="' + esc(u.name || "Guest") + (u.email ? " (" + esc(u.email) + ")" : "") + '">' + (u.picture && /^https:\/\//.test(u.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : esc(ini)) + '</div><button class="out" id="signout">' + (u.provider === "google" ? "Sign out" : "Leave") + "</button>";
+    var u = USER || {}, g = u.provider === "google", ini = (u.name || "G").trim().charAt(0).toUpperCase();
+    var first = (u.name || "").trim().split(/\s+/)[0];
+    $("#me").innerHTML = (g ? '<div class="av" data-tip="' + esc(u.name || "") + (u.email ? " (" + esc(u.email) + ")" : "") + '">' + (u.picture && /^https:\/\//.test(u.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : esc(ini)) + '</div><span class="nm">' + esc(first) + "</span>" : "") + '<button class="out" id="signout">' + (g ? "Sign out" : "Sign in") + "</button>";
     $("#signout").onclick = function () { try { localStorage.removeItem("kryptik_user"); } catch (e) { } if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); USER = null; $("#app").hidden = true; document.body.classList.add("locked"); if (window.KBG) KBG.show(); history.replaceState(null, "", "#/overview"); };
   }
   function initLogin() {
@@ -138,7 +139,7 @@
       '<section class="hero"><div>' +
       "<h1><em>" + fmt(fresh7) + "</em> newly exploited " + (fresh7 === 1 ? "vulnerability" : "vulnerabilities") + " this week, and " + fmt(n24) + " stories in the last day.</h1>" +
       '<p class="lede">' + lede.join(" ") + '</p><div class="row"><a class="btn pri" href="#/feed">Open the threat feed</a><a class="btn" href="#/vulns">See what to patch first</a><a class="btn" href="#/actors">Browse threat actors</a></div></div>' +
-      '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Last 7 days. Salmon news, blue research, red advisories, pink exploited vulnerabilities.</div></div></section>' +
+      '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Each dot is a story or exploited vulnerability from the last 7 days. Newer ones sit closer to the centre. Click a dot to open it.</div></div></section>' +
 
       '<div class="kpis">' +
       kpi("#/vulns", fmt(fresh30.length), "exploited vulnerabilities in 30 days", C.spark(spark, "#ff2e3f")) +
@@ -468,7 +469,6 @@
     if (!r[0]) { document.body.insertAdjacentHTML("beforeend", '<p style="position:fixed;z-index:99;left:0;right:0;top:40%;text-align:center">KRYPTIK could not load its data. Check your connection and reload.</p>'); return; }
     setD(r);
     index(); initLogin();
-    $("#today").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     try { if (localStorage.getItem("kryptik_mini")) document.body.classList.add("mini"); } catch (x) { }
     $$("#nav a").forEach(function (l) { l.title = l.textContent; });
     var rb = $("#refresh");
