@@ -116,11 +116,11 @@
   /* ---------- sign in wordmark ---------- */
   var wc = document.getElementById("word"), wg = wc.getContext("2d"), WP = [], wordOn = true, blast = 0, WB = null;
   function buildWord() {
-    WP = [];
+    WP = []; WB = null;
     var w = innerWidth, h = innerHeight;
     wc.width = w * DPR; wc.height = h * DPR; wc.style.width = w + "px"; wc.style.height = h + "px";
     wg.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var size = Math.min(w * (w < 700 ? .24 : .17), 230), cy0 = h * (w < 700 ? .22 : .3);
+    var size = Math.min(w * (w < 700 ? .27 : .2), 250), cy0 = h * (w < 700 ? .2 : .27);
     var o = document.createElement("canvas"), ow = 900, oh = 300; o.width = ow; o.height = oh;
     var og = o.getContext("2d");
     og.fillStyle = "#fff"; og.textAlign = "center"; og.textBaseline = "middle";
@@ -128,21 +128,14 @@
     if (og.letterSpacing !== undefined) og.letterSpacing = "14px";
     og.fillText("KRYPTIK", ow / 2, oh / 2 + 8);
     var d = og.getImageData(0, 0, ow, oh).data, pts = [];
-    function A(x, y) { return x < 0 || y < 0 || x >= ow || y >= oh ? 0 : d[(y * ow + x) * 4 + 3]; }
-    for (var y = 0; y < oh; y += 1) for (var x = 0; x < ow; x += 1) if (d[(y * ow + x) * 4 + 3] > 140) {
-      var edge = A(x - 4, y) < 90 || A(x + 4, y) < 90 || A(x, y - 4) < 90 || A(x, y + 4) < 90;
-      if (edge || Math.random() < .035) pts.push([x, y, edge ? 1 : 0]);
-    }
-    WB = document.createElement("canvas"); WB.width = w * DPR; WB.height = h * DPR; var bg2 = WB.getContext("2d"); bg2.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var scU = size / 250, gr = bg2.createLinearGradient(0, cy0 - 130 * scU, 0, cy0 + 130 * scU); gr.addColorStop(0, "rgba(255,92,104,.97)"); gr.addColorStop(.5, "rgba(214,24,44,.96)"); gr.addColorStop(1, "rgba(104,5,18,.97)");
-    bg2.translate(w / 2, cy0 + 8 * scU); bg2.scale(scU, scU); bg2.fillStyle = gr; bg2.textAlign = "center"; bg2.textBaseline = "middle"; bg2.shadowColor = "rgba(255,46,63,.55)"; bg2.shadowBlur = 34; bg2.font = "800 250px 'Barlow Condensed','Arial Narrow',sans-serif"; if (bg2.letterSpacing !== undefined) bg2.letterSpacing = "14px"; bg2.fillText("KRYPTIK", 0, 0);
-    var sc = size / 250 * 1.0, step = pts.length > (w < 700 ? 6000 : 16000) ? Math.ceil(pts.length / (w < 700 ? 6000 : 16000)) : 1;
+    for (var y = 0; y < oh; y += 2) for (var x = 0; x < ow; x += 2) if (d[(y * ow + x) * 4 + 3] > 140) pts.push([x, y]);
+    var sc = size / 250, step = pts.length > 5200 ? Math.ceil(pts.length / 5200) : 1;
     for (var i = 0; i < pts.length; i += step) {
       var p = pts[i], r = Math.random();
       WP.push({
         hx: w / 2 + (p[0] - ow / 2) * sc, hy: cy0 + (p[1] - oh / 2) * sc,
         x: w / 2 + (Math.random() - .5) * w * 1.2, y: cy0 + (Math.random() - .5) * h * .9, vx: 0, vy: 0,
-        c: r < .05 ? COL.b : mix([255, 235, 230], [215, 20, 38], Math.min(1, Math.max(0, (p[1] - 40) / 200)) * (.7 + Math.random() * .3)), s: Math.random() * .9 + 1.15, ph: Math.random() * 6.28
+        c: r < .08 ? COL.b : r < .14 ? COL.p : r < .22 ? COL.k : COL.r, s: Math.random() * 1.2 + 1.5, ph: Math.random() * 6.28
       });
     }
   }
