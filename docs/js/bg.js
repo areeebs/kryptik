@@ -120,22 +120,30 @@
     var w = innerWidth, h = innerHeight;
     wc.width = w * DPR; wc.height = h * DPR; wc.style.width = w + "px"; wc.style.height = h + "px";
     wg.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var size = Math.min(w * (w < 700 ? .27 : .2), 250), cy0 = h * (w < 700 ? .2 : .27);
-    var o = document.createElement("canvas"), ow = 900, oh = 300; o.width = ow; o.height = oh;
-    var og = o.getContext("2d");
-    og.fillStyle = "#fff"; og.textAlign = "center"; og.textBaseline = "middle";
-    og.font = "800 250px 'Barlow Condensed', 'Arial Narrow', sans-serif";
-    if (og.letterSpacing !== undefined) og.letterSpacing = "14px";
-    og.fillText("KRYPTIK", ow / 2, oh / 2 + 8);
-    var d = og.getImageData(0, 0, ow, oh).data, pts = [];
-    for (var y = 0; y < oh; y += 2) for (var x = 0; x < ow; x += 2) if (d[(y * ow + x) * 4 + 3] > 140) pts.push([x, y]);
-    var sc = size / 250, step = pts.length > 5200 ? Math.ceil(pts.length / 5200) : 1;
-    for (var i = 0; i < pts.length; i += step) {
-      var p = pts[i], r = Math.random();
+    // KRYPTIK spread wide across the screen with even gaps, like the portfolio name
+    var L = "KRYPTIK".split(""), total = w * (w < 700 ? .9 : .86);
+    var o = document.createElement("canvas"), og = o.getContext("2d");
+    og.font = '800 100px "Barlow Condensed", "Arial Narrow", Impact, sans-serif';
+    var ws = L.map(function (c) { return og.measureText(c).width / 100; }), sum = ws.reduce(function (a, c) { return a + c; }, 0);
+    var gapR = .2, fs = Math.min(total / (sum + gapR * (L.length - 1)), h * (w < 700 ? .2 : .44) / .72);
+    var gap = gapR * fs, tw = sum * fs + gap * (L.length - 1);
+    o.width = Math.ceil(tw + 8); o.height = Math.ceil(fs * .9);
+    og = o.getContext("2d"); og.font = '800 ' + fs + 'px "Barlow Condensed", "Arial Narrow", Impact, sans-serif';
+    og.fillStyle = "#fff"; og.textBaseline = "alphabetic";
+    var x0 = 4; L.forEach(function (c, i) { og.fillText(c, x0, fs * .78); x0 += ws[i] * fs + gap; });
+    var d = og.getImageData(0, 0, o.width, o.height).data, pts = [];
+    for (var y = 0; y < o.height; y += 1) for (var x = 0; x < o.width; x += 1) if (d[(y * o.width + x) * 4 + 3] > 128) pts.push([x, y]);
+    var N = w < 700 ? 4200 : 12000, ox = (w - o.width) / 2, oy = h * (w < 700 ? .08 : .1), hot = [];
+    for (var k = 0; k < 24; k++) hot.push(pts[(Math.random() * pts.length) | 0]);
+    for (var i = 0; i < N; i++) {
+      var p = pts[(Math.random() * pts.length) | 0], dmin = 9999, c = COL.r;
+      for (var q = 0; q < hot.length; q++) { var dd = Math.hypot(p[0] - hot[q][0], p[1] - hot[q][1]); if (dd < dmin) dmin = dd; }
+      var rr = fs * .1;
+      if (dmin < rr) c = mix(COL.w, COL.r, Math.min(1, dmin / rr)); else if (Math.random() < .07) c = COL.b; else if (Math.random() < .1) c = COL.p;
       WP.push({
-        hx: w / 2 + (p[0] - ow / 2) * sc, hy: cy0 + (p[1] - oh / 2) * sc,
-        x: w / 2 + (Math.random() - .5) * w * 1.2, y: cy0 + (Math.random() - .5) * h * .9, vx: 0, vy: 0,
-        c: r < .08 ? COL.b : r < .14 ? COL.p : r < .22 ? COL.k : COL.r, s: Math.random() * 1.2 + 1.5, ph: Math.random() * 6.28
+        hx: ox + p[0] + (Math.random() - .5) * 1.2, hy: oy + p[1] + (Math.random() - .5) * 1.2,
+        x: w / 2 + (Math.random() - .5) * w * 1.2, y: oy + (Math.random() - .5) * h * .9, vx: 0, vy: 0,
+        c: c, s: Math.random() < .035 ? 3.4 : 1.9, ph: Math.random() * 6.28
       });
     }
   }

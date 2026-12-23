@@ -32,6 +32,7 @@ jobs:
           git fetch origin data || true
           mkdir -p data
           git show origin/data:history.json > data/history.json 2>/dev/null || echo '{}' > data/history.json
+          git show origin/data:state.json > data/state.json 2>/dev/null || echo '{}' > data/state.json
 
       - name: Pull feeds and build data
         run: python pipeline/build.py
@@ -41,16 +42,22 @@ jobs:
           BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
         run: python pipeline/send_digest.py
 
+      - name: Send the Patch Tuesday email
+        env:
+          BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
+        run: python pipeline/send_patch.py
+
       - name: Save indicator history
         run: |
           set -e
           rm -rf /tmp/hist && mkdir /tmp/hist
           cp data/history.json /tmp/hist/history.json
+          cp data/state.json /tmp/hist/state.json
           cd /tmp/hist
           git init -q -b data
           git config user.name "kryptik[bot]"
           git config user.email "kryptik@users.noreply.github.com"
-          git add history.json
+          git add history.json state.json
           git commit -q -m "Indicator history $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
 

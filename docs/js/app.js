@@ -108,7 +108,7 @@
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", risk: "Forecast and risk", patch: "Patch Tuesday", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
   }
   addEventListener("hashchange", route);
 
@@ -143,7 +143,7 @@
       '<section class="hero"><div>' +
       "<h1><em>" + fmt(fresh7) + "</em> newly exploited " + (fresh7 === 1 ? "vulnerability" : "vulnerabilities") + " this week, and " + fmt(n24) + " stories in the last day.</h1>" +
       '<p class="lede">' + lede.join(" ") + '</p><div class="row"><a class="btn pri" href="#/feed">Open the threat feed</a><a class="btn" href="#/vulns">See what to patch first</a><a class="btn" href="#/actors">Browse threat actors</a></div></div>' +
-      '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Each dot is a story or exploited vulnerability from the last 7 days. Newer ones sit closer to the centre. Click a dot to open it.</div></div></section>' +
+      '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Last 7 days. Closer to the centre is newer. Click a dot to open it.</div></div></section>' +
 
       '<div class="kpis">' +
       kpi("#/vulns", fmt(fresh30.length), "exploited vulnerabilities in 30 days", C.spark(spark, "#ff2e3f")) +
@@ -408,6 +408,9 @@
 
   var VIEWS = {
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
+    patch: function () { Patch.render({ D: D, view: view }); },
+    myfeed: function () { MyFeed.render({ D: D, view: view }); },
+    risk: function () { Risk.render({ D: D, IDX: IDX, view: view }); },
     integrate: function () { Integrate.render({ D: D, view: view }); },
     lookup: function (arg) { Lookup.render(arg, { D: D, IDX: IDX, view: view }); },
     coverage: function () { Coverage.render({ D: D, IDX: IDX, view: view, toast: toast, download: download }); }

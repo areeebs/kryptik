@@ -376,3 +376,5 @@ select#lg-lang{min-width:260px}
 #lg-step1[hidden],#lg-step2[hidden]{display:none}
 
 form.sub{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}form.sub input{flex:1;min-width:240px;height:44px;background:rgba(16,7,11,.85);border:1px solid var(--line2);padding:0 14px;color:var(--ink);outline:none}form.sub input:focus{border-color:var(--y)}
+
+.radar-cap{position:static!important;margin-top:14px;font-size:12.5px;color:var(--mute);text-align:center}
