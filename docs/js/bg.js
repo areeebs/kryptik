@@ -86,6 +86,8 @@
   function field(t) {
     g.clearRect(0, 0, W, H);
     var locked = document.body.classList.contains("locked");
+    if (!locked) { if (!field.cleared) { g.clearRect(0, 0, W, H); field.cleared = 1; } return; }
+    field.cleared = 0;
     var alpha = locked ? .8 : .95, size = Math.min(W, H) * (locked ? .55 : .6);
     var ox = locked ? W * .5 : W * .64, oy = locked ? H * .62 : H * .52;
     kmul += (1 - kmul) * .02;
