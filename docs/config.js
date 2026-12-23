@@ -5,5 +5,7 @@
 // origin, and paste the client ID below. A client ID is not a secret.
 window.KRYPTIK = {
   googleClientId: "",
+  // Daily email. Create a free Buttondown newsletter, then put its username here.
+  newsletter: "",
   repo: "areeebs/kryptik"
 };

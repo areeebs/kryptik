@@ -24,12 +24,23 @@
     var url = base + "exports/" + f[0];
     return '<div class="rule"><b>' + esc(f[1]) + '</b><span class="muted">' + (ex[f[3]] != null ? fmt(ex[f[3]]) + " " + f[4] : "") + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(f[2]) + '</span><span class="mono" style="flex:1 1 100%;order:4;font-size:12px;word-break:break-all;color:var(--dim)">' + esc(url) + '</span><span style="order:5;display:flex;gap:8px"><button class="btn" data-copy="' + esc(url) + '" type="button">Copy URL</button><a class="btn" href="' + esc(url) + '" download>Download</a></span></div>';
   }
+
+  function subscribeCard(b) {
+    var cfg = window.KRYPTIK || {}, user = cfg.newsletter;
+    var rss = [["news.xml", "Threat news"], ["exploited.xml", "Newly exploited vulnerabilities"], ["daily.xml", "Daily brief"]];
+    var form = user ?
+      '<form class="sub" action="https://buttondown.email/api/emails/embed-subscribe/' + encodeURIComponent(user) + '" method="post" target="_blank"><label class="sr" for="sub-e">Email address</label><input id="sub-e" type="email" name="email" placeholder="you@company.com" required><button class="btn pri" type="submit">Email me the daily brief</button></form><p class="muted">You get a confirmation email first. Every email has an unsubscribe link.</p>' :
+      '<p class="muted">Email delivery is not switched on for this copy yet. Until it is, use the RSS feeds, or paste a feed into any RSS to email service.</p>';
+    return '<div class="card"><header><h2>Daily email and RSS</h2><span class="muted">a brief every morning, or follow it in your reader</span></header>' + form +
+      '<div class="tags" style="margin:14px 0">' + rss.map(function (r) { var u = b + "feeds/" + r[0]; return '<button class="btn" data-copy="' + esc(u) + '" type="button">Copy RSS: ' + esc(r[1]) + "</button>"; }).join("") + "</div>" +
+      '<h3 style="margin:18px 0 8px">What the email looks like</h3><p class="muted" style="margin-bottom:10px">This is built from today\'s data. <a href="' + esc(b + "exports/digest.html") + '" target="_blank" rel="noopener noreferrer">Open it in its own tab</a>.</p><iframe title="Daily email preview" src="' + esc(b + "exports/digest.html") + '" sandbox="" style="width:100%;height:640px;border:1px solid var(--line2);background:#060306"></iframe></div>';
+  }
   function render(ctx) {
     var ex = (ctx.D.summary || {}).exports || {}, b = base();
     var script = "# Pull KRYPTIK every hour and open a ticket for each new critical indicator\nimport json, urllib.request\nbundle = json.load(urllib.request.urlopen(\"" + b + "exports/kryptik.stix.json\"))\nfor o in bundle[\"objects\"]:\n    if o[\"type\"] == \"indicator\" and \"critical\" in o.get(\"labels\", []):\n        print(o[\"name\"], o[\"description\"])   # replace with your ticketing or case API call";
     var curl = "curl -s " + b + "exports/blocklist_ips_high.txt -o kryptik_blocklist.txt";
     ctx.view.innerHTML = '<div class="ph"><h1>Integrations</h1><p>Plug KRYPTIK into the tools your team already uses. Every file below is rebuilt every three hours and has a fixed address, so other platforms can fetch it on a schedule.</p></div>' +
-      '<div class="card"><header><h2>Feeds</h2><span class="muted">plain files, no key needed</span></header>' + FILES.map(function (f) { return row(f, ex, b); }).join("") + "</div>" +
+      subscribeCard(b) + '<div class="card mt"><header><h2>Feeds</h2><span class="muted">plain files, no key needed</span></header>' + FILES.map(function (f) { return row(f, ex, b); }).join("") + "</div>" +
       '<div class="card mt"><header><h2>How to connect</h2><span class="muted">steps are from each vendor\'s documented flow, not tested against your tenant</span></header>' +
       GUIDES.map(function (g) { return '<div class="rule"><b>' + esc(g[0]) + '</b><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(g[1]) + "</span></div>"; }).join("") + "</div>" +
       '<div class="grid g2 mt"><div class="card"><header><h2>Scheduled pull, shell</h2><button class="btn" data-copy="' + esc(curl) + '" type="button">Copy</button></header><pre class="code"><code>' + esc(curl) + '</code></pre></div>' +
