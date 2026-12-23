@@ -1,7 +1,7 @@
 /* KRYPTIK charts: small, dependency free, hover tooltips on everything. */
 (function () {
   "use strict";
-  var PAL = ["#ffd23f", "#ff5446", "#4aa3ff", "#ff7ab6", "#3ddc97", "#ff9f43", "#9b8cff", "#4fe0e0", "#c7d36f", "#8497ad"];
+  var PAL = ["#ff5446", "#4aa3ff", "#ff7ab6", "#8fc8ff", "#ff9a8a", "#9b8cff", "#3ddc97", "#4fe0e0", "#c2584d", "#8497ad"];
   var NS = "http://www.w3.org/2000/svg";
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function fmt(n) { return Number(n).toLocaleString("en-US"); }
@@ -109,8 +109,8 @@
       g.strokeStyle = "rgba(120,160,210,.12)"; for (var d = 0; d < 12; d++) { var a = d * Math.PI / 6; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(a) * R, c + Math.sin(a) * R); g.stroke(); }
       if (!RM) ang += .012;
       var grad = g.createConicGradient ? g.createConicGradient(ang - 1.1, c, c) : null;
-      if (grad) { grad.addColorStop(0, "rgba(255,210,63,0)"); grad.addColorStop(.17, "rgba(255,210,63,.32)"); grad.addColorStop(.175, "rgba(255,210,63,0)"); grad.addColorStop(1, "rgba(255,210,63,0)"); g.fillStyle = grad; g.beginPath(); g.arc(c, c, R, 0, 6.283); g.fill(); }
-      g.strokeStyle = "rgba(255,210,63,.85)"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(ang) * R, c + Math.sin(ang) * R); g.stroke();
+      if (grad) { grad.addColorStop(0, "rgba(255,84,70,0)"); grad.addColorStop(.17, "rgba(255,84,70,.32)"); grad.addColorStop(.175, "rgba(255,84,70,0)"); grad.addColorStop(1, "rgba(255,84,70,0)"); g.fillStyle = grad; g.beginPath(); g.arc(c, c, R, 0, 6.283); g.fill(); }
+      g.strokeStyle = "rgba(255,84,70,.85)"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(ang) * R, c + Math.sin(ang) * R); g.stroke();
       for (var i = 0; i < blips.length; i++) {
         var b = blips[i], p = pos(b), diff = ((ang - b.a) % 6.283 + 6.283) % 6.283, glow = RM ? .6 : Math.max(0, 1 - diff / 3.2), hv = hover === b;
         g.fillStyle = b.color; g.globalAlpha = .35 + glow * .65;
@@ -118,7 +118,7 @@
         if (glow > .6 || hv) { g.globalAlpha = .25; g.beginPath(); g.arc(p[0], p[1], 11 + glow * 5, 0, 6.283); g.fill(); }
         g.globalAlpha = 1;
       }
-      g.fillStyle = "#ffd23f"; g.beginPath(); g.arc(c, c, 3, 0, 6.283); g.fill();
+      g.fillStyle = "#ff5446"; g.beginPath(); g.arc(c, c, 3, 0, 6.283); g.fill();
     }
     draw();
   }
