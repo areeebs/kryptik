@@ -5,7 +5,7 @@
   var RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var DPR = Math.min(2, window.devicePixelRatio || 1);
   var mx = -999, my = -999, nx = 0, ny = 0, active = false;
-  var COL = { r: [255, 84, 70], k: [255, 150, 140], b: [74, 163, 255], l: [140, 200, 255], p: [255, 122, 182], w: [240, 246, 255], d: [58, 78, 112] };
+  var COL = { r: [255, 46, 63], k: [255, 150, 140], b: [63, 140, 255], l: [140, 200, 255], p: [255, 122, 182], w: [240, 246, 255], d: [58, 78, 112] };
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function rnd(a) { return (Math.random() * 2 - 1) * (a || 1); }
   function gauss() { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; }
@@ -78,7 +78,8 @@
     if (RM) return;
     for (var i = 0; i < P.length; i++) { var p = P[i], l = Math.hypot(p.x, p.y, p.z) + .05, f = .04 + Math.random() * .07; p.vx += p.x / l * f + rnd(.03); p.vy += p.y / l * f + rnd(.03); p.vz += p.z / l * f + rnd(.03); }
   }
-  function onScroll() { var m = document.documentElement.scrollHeight - innerHeight; prog = m > 40 ? Math.min(1, scrollY / m) : 0; setScene(Math.min(3, Math.floor(prog * 4 * .999))); }
+  var pbar = document.getElementById("prog");
+  function onScroll() { var m = document.documentElement.scrollHeight - innerHeight; prog = m > 40 ? Math.min(1, scrollY / m) : 0; if (pbar) pbar.style.width = (prog * 100).toFixed(1) + "%"; setScene(Math.min(3, Math.floor(prog * 4 * .999))); }
   addEventListener("scroll", onScroll, { passive: true });
 
   var cr = [0, 0, 0];

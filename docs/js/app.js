@@ -7,14 +7,14 @@
   var CFG = window.KRYPTIK || {};
   var D = {}, IDX = {}, view = $("#view");
   var SRC = { thn: "THN", bleeping: "BC", krebs: "KoS", darkreading: "DR", securityweek: "SW", hn: "HN", gti: "GTI", mstic: "MSTIC", msdef: "MDE", mssent: "SEN", unit42: "U42", talos: "TAL", s1: "S1", securelist: "KL", checkpoint: "CPR", eset: "ESET", dfir: "DFIR", redcanary: "RC", sans: "SANS", cisa: "CISA" };
-  var GCOL = { "News": "#ff9a8a", "Threat intel": "#4aa3ff", "Advisories": "#ff5446" };
+  var GCOL = { "News": "#ff9a8a", "Threat intel": "#3f8cff", "Advisories": "#ff2e3f" };
 
   /* ---------- helpers ---------- */
   function safeUrl(u) { try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch (e) { return "#"; } }
   function ext(u, text, cls) { return '<a class="' + (cls || "") + '" href="' + esc(safeUrl(u)) + '" target="_blank" rel="noopener noreferrer">' + text + "</a>"; }
   function ago(iso) { var s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; var d = Math.round(s / 86400); return d + (d === 1 ? " day ago" : " days ago"); }
   function pct(n) { return n == null ? "n/a" : (n * 100 < 1 ? (n * 100).toFixed(2) : (n * 100).toFixed(1)) + "%"; }
-  function prioCol(p) { return p >= 90 ? "#ff5446" : p >= 75 ? "#ff7a6b" : p >= 55 ? "#5b8fd6" : "#3a6fa8"; }
+  function prioCol(p) { return p >= 90 ? "#ff2e3f" : p >= 75 ? "#ff7a6b" : p >= 55 ? "#5b8fd6" : "#3a6fa8"; }
   function toast(m) { var t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove("on"); }, 1800); }
   function download(name, text, type) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }
   function code(text, lang) { return '<div class="code"><button class="cp" data-copy>Copy</button><pre aria-label="' + esc(lang || "code") + '">' + esc(text) + "</pre></div>"; }
@@ -103,7 +103,7 @@
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", about: "Sources and method" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", about: "Sources and method" }[v] || "Live threat intelligence");
   }
   addEventListener("hashchange", route);
 
@@ -126,8 +126,8 @@
     var date = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
     var blips = [];
-    items.slice(0, 40).forEach(function (n, i) { var h = hash(n.id); blips.push({ a: h * 6.283, r: Math.min(1, .3 * hash(n.id + "r") + .7 * (now - new Date(n.d)) / (7 * 864e5)), color: GCOL[(IDX.src[n.s] || {}).group] || "#ff5446", tip: n.t + " (" + ((IDX.src[n.s] || {}).name || n.s) + ")", n: n }); });
-    D.kev.filter(function (k) { return k.days != null && k.days <= 14; }).slice(0, 36).forEach(function (k) { blips.push({ a: hash(k.id) * 6.283, r: Math.min(1, .3 * hash(k.id + "r") + .7 * k.days / 14), color: k.ransom ? "#ff5446" : "#ff7ab6", tip: k.id + ": " + (k.name || k.vendor) + " (exploited, added " + k.added + ")", k: k }); });
+    items.slice(0, 40).forEach(function (n, i) { var h = hash(n.id); blips.push({ a: h * 6.283, r: Math.min(1, .3 * hash(n.id + "r") + .7 * (now - new Date(n.d)) / (7 * 864e5)), color: GCOL[(IDX.src[n.s] || {}).group] || "#ff2e3f", tip: n.t + " (" + ((IDX.src[n.s] || {}).name || n.s) + ")", n: n }); });
+    D.kev.filter(function (k) { return k.days != null && k.days <= 14; }).slice(0, 36).forEach(function (k) { blips.push({ a: hash(k.id) * 6.283, r: Math.min(1, .3 * hash(k.id + "r") + .7 * k.days / 14), color: k.ransom ? "#ff2e3f" : "#ff7ab6", tip: k.id + ": " + (k.name || k.vendor) + " (exploited, added " + k.added + ")", k: k }); });
 
     var spark = (s.kev_by_month || []).map(function (m) { return m[1]; });
     var npd = (s.news_per_day || []).map(function (m) { return m[1]; });
@@ -141,9 +141,9 @@
       '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Last 7 days. Salmon news, blue research, red advisories, pink exploited vulnerabilities.</div></div></section>' +
 
       '<div class="kpis">' +
-      kpi("#/vulns", fmt(fresh30.length), "exploited vulnerabilities in 30 days", C.spark(spark, "#ff5446")) +
-      kpi("#/feed", fmt(n24), "stories in the last 24 hours", C.spark(npd, "#ff5446")) +
-      kpi("#/iocs", fmt(s.counts.iocs), "scored indicators", C.spark([3, 5, 4, 7, 6, 9, 8, 10], "#4aa3ff")) +
+      kpi("#/vulns", fmt(fresh30.length), "exploited vulnerabilities in 30 days", C.spark(spark, "#ff2e3f")) +
+      kpi("#/feed", fmt(n24), "stories in the last 24 hours", C.spark(npd, "#ff2e3f")) +
+      kpi("#/iocs", fmt(s.counts.iocs), "scored indicators", C.spark([3, 5, 4, 7, 6, 9, 8, 10], "#3f8cff")) +
       kpi("#/actors", fmt(s.counts.actors), "threat actors with reports", "") +
       kpi("#/hunts", fmt((D.community.totals || {}).sigma_rules + (D.community.totals || {}).sentinel_rules + s.counts.hunt_templates), "detection rules indexed", "") + "</div>" +
 
@@ -152,13 +152,13 @@
       items.filter(function (n) { return n !== top; }).slice(0, 7).map(function (n) { return story(n); }).join("") + "</div>" +
 
       '<div class="grid" style="align-content:start"><div class="card"><header><h2>Trending actors</h2><a href="#/actors">All actors</a></header>' +
-      ((s.trending_actors || []).length ? C.bars(s.trending_actors.map(function (a) { return { label: a.name, value: a.n, href: "#/actors/" + a.id, color: "#4aa3ff", tip: a.name + ": " + a.n + " mentions in two weeks" }; })) : '<div class="empty">No named actors in the news yet.</div>') + "</div>" +
+      ((s.trending_actors || []).length ? C.bars(s.trending_actors.map(function (a) { return { label: a.name, value: a.n, href: "#/actors/" + a.id, color: "#3f8cff", tip: a.name + ": " + a.n + " mentions in two weeks" }; })) : '<div class="empty">No named actors in the news yet.</div>') + "</div>" +
       '<div class="card"><header><h2>Trending CVEs</h2><a href="#/vulns">All</a></header>' +
       ((s.trending_cves || []).length ? (s.trending_cves.slice(0, 6).map(function (c) { return '<a class="rule" href="#/vulns/' + esc(c.id) + '"><span class="mono" style="color:var(--y)">' + esc(c.id) + "</span><b>" + esc(c.name || c.vendor || "") + "</b><small>" + c.n + " mentions" + (c.kev ? " · exploited" : "") + "</small></a>"; }).join("")) : '<div class="empty">No CVEs mentioned yet.</div>') + "</div></div></div>" +
 
       '<div class="grid g3 mt">' +
-      '<div class="card"><header><h2>Story volume</h2><span class="muted">per day, 14 days</span></header>' + C.area(s.news_per_day || [], { color: "#ff5446", unit: "stories", label: "Stories per day", fmtX: function (d) { return d.slice(5); } }) + "</div>" +
-      '<div class="card"><header><h2>Exploited vulnerabilities added</h2><span class="muted">per month</span></header>' + C.columns(s.kev_by_month || [], { color: "#ff5446", unit: "added", label: "Exploited vulnerabilities per month", fmtX: function (d) { return d.slice(2); } }) + "</div>" +
+      '<div class="card"><header><h2>Story volume</h2><span class="muted">per day, 14 days</span></header>' + C.area(s.news_per_day || [], { color: "#ff2e3f", unit: "stories", label: "Stories per day", fmtX: function (d) { return d.slice(5); } }) + "</div>" +
+      '<div class="card"><header><h2>Exploited vulnerabilities added</h2><span class="muted">per month</span></header>' + C.columns(s.kev_by_month || [], { color: "#ff2e3f", unit: "added", label: "Exploited vulnerabilities per month", fmtX: function (d) { return d.slice(2); } }) + "</div>" +
       '<div class="card"><header><h2>What gets exploited</h2><a href="#/vulns">Open</a></header>' + C.donut((s.kev_types || []).map(function (t, i) { return { label: t[0], value: t[1] }; }), { size: 170, center: { big: fmt(s.counts.kev), small: "exploited" }, label: "Exploited vulnerabilities by type" }) + "</div></div>" +
 
       '<div class="grid g3 mt">' +
@@ -265,7 +265,7 @@
     var topV = Object.keys(vendors).sort(function (a, b) { return vendors[b] - vendors[a]; }).slice(0, 30).sort();
     var s = D.summary;
     view.innerHTML = '<div class="ph"><h1>Vulnerabilities</h1><p>Every vulnerability CISA confirms is being exploited, ranked by a priority score: exploit probability (FIRST EPSS), ransomware use and how recently it was added. Open one for a patch plan and the hunts that find exploitation.</p></div>' +
-      '<div class="grid g3"><div class="card"><header><h2>Added per month</h2></header>' + C.columns(s.kev_by_month || [], { color: "#ff5446", unit: "added", fmtX: function (d) { return d.slice(2); } }) + '</div><div class="card"><header><h2>By type</h2></header>' + C.donut((s.kev_types || []).map(function (t) { return { label: t[0], value: t[1] }; }), { size: 150, center: { big: fmt(all.length), small: "total" } }) + '</div><div class="card"><header><h2>Most affected vendors</h2></header>' + C.bars((s.kev_vendors || []).slice(0, 7).map(function (v, i) { return { label: v[0], value: v[1], color: PAL[i % 4] }; })) + "</div></div>" +
+      '<div class="grid g3"><div class="card"><header><h2>Added per month</h2></header>' + C.columns(s.kev_by_month || [], { color: "#ff2e3f", unit: "added", fmtX: function (d) { return d.slice(2); } }) + '</div><div class="card"><header><h2>By type</h2></header>' + C.donut((s.kev_types || []).map(function (t) { return { label: t[0], value: t[1] }; }), { size: 150, center: { big: fmt(all.length), small: "total" } }) + '</div><div class="card"><header><h2>Most affected vendors</h2></header>' + C.bars((s.kev_vendors || []).slice(0, 7).map(function (v, i) { return { label: v[0], value: v[1], color: PAL[i % 4] }; })) + "</div></div>" +
       '<div class="filters mt"><input type="search" id="v-q" placeholder="CVE, vendor or product"><select id="v-t"><option value="">Any type</option>' + types.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("") + '</select><select id="v-v"><option value="">Any vendor</option>' + topV.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("") + '</select><select id="v-f"><option value="">Any age</option><option value="7">Added in 7 days</option><option value="30">Added in 30 days</option><option value="90">Added in 90 days</option></select><label><input type="checkbox" id="v-r"> Ransomware only</label><span class="muted" id="v-c"></span></div>' +
       '<div class="tbl-wrap"><table><thead><tr><th class="s" data-k="prio">Priority</th><th class="s" data-k="id">CVE</th><th>Product</th><th>Type</th><th class="s" data-k="epss">Exploit chance</th><th class="s" data-k="added">Added</th><th class="s" data-k="due">Due</th></tr></thead><tbody id="v-b"></tbody></table></div><div class="pager"><button class="btn" id="v-prev">Previous</button><span id="v-pg"></span><button class="btn" id="v-next">Next</button></div>';
     function filtered() {
@@ -306,7 +306,7 @@
     var all = D.iocs, st = { q: "", t: "", b: "", s: "", st: "", min: 0, defang: true, sort: "s", dir: -1, p: 0 }, PER = 50;
     var feeds = {}; D.summary.feeds.forEach(function (f) { feeds[f.id] = f; });
     view.innerHTML = '<div class="ph"><h1>Indicators</h1><p>Scored by how many independent sources agree and how fresh the sighting is. An indicator that drops out of every feed decays and then expires. A listing is something to investigate, not proof of compromise.</p></div>' +
-      '<div class="grid g3"><div class="card"><header><h2>By severity</h2></header>' + C.donut(["critical", "high", "medium"].map(function (b, i) { return { label: b, value: D.summary.by_band[b] || 0, color: ["#ff5446", "#ff7ab6", "#ff5446"][i] }; }), { size: 150, center: { big: fmt(all.length), small: "indicators" } }) + '</div><div class="card"><header><h2>By source</h2></header>' + C.bars(Object.keys(D.summary.by_source).map(function (s, i) { return { label: (feeds[s] || {}).name || s, value: D.summary.by_source[s], color: PAL[i % 5] }; })) + '</div><div class="card"><header><h2>Take them with you</h2></header><p class="muted" style="margin-bottom:12px">Load these straight into your tools. They refresh with every run.</p><div class="row"><a class="btn" href="exports/sentinel_watchlist_ips.csv">Sentinel watchlist (IPs)</a><a class="btn" href="exports/sentinel_watchlist_urls.csv">Sentinel watchlist (URLs)</a><a class="btn" href="exports/secops_reference_ips.txt">SecOps list (IPs)</a><a class="btn" href="exports/secops_reference_urls.txt">SecOps list (URLs)</a></div></div></div>' +
+      '<div class="grid g3"><div class="card"><header><h2>By severity</h2></header>' + C.donut(["critical", "high", "medium"].map(function (b, i) { return { label: b, value: D.summary.by_band[b] || 0, color: ["#ff2e3f", "#ff7ab6", "#ff2e3f"][i] }; }), { size: 150, center: { big: fmt(all.length), small: "indicators" } }) + '</div><div class="card"><header><h2>By source</h2></header>' + C.bars(Object.keys(D.summary.by_source).map(function (s, i) { return { label: (feeds[s] || {}).name || s, value: D.summary.by_source[s], color: PAL[i % 5] }; })) + '</div><div class="card"><header><h2>Take them with you</h2></header><p class="muted" style="margin-bottom:12px">Load these straight into your tools. They refresh with every run.</p><div class="row"><a class="btn" href="exports/sentinel_watchlist_ips.csv">Sentinel watchlist (IPs)</a><a class="btn" href="exports/sentinel_watchlist_urls.csv">Sentinel watchlist (URLs)</a><a class="btn" href="exports/secops_reference_ips.txt">SecOps list (IPs)</a><a class="btn" href="exports/secops_reference_urls.txt">SecOps list (URLs)</a></div></div></div>' +
       '<div class="filters mt"><input type="search" id="i-q" placeholder="IP, URL fragment"><select id="i-t"><option value="">All types</option><option value="ip">IP</option><option value="cidr">CIDR</option><option value="url">URL</option></select><select id="i-b"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option></select><select id="i-s"><option value="">All sources</option>' + Object.keys(D.summary.by_source).map(function (s) { return '<option value="' + s + '">' + esc((feeds[s] || {}).name || s) + "</option>"; }).join("") + '</select><label>Min score <input type="range" id="i-m" min="0" max="100" value="0"><span id="i-mv">0</span></label><label><input type="checkbox" id="i-d" checked> Defang URLs</label><button class="btn" id="i-csv">Export filtered CSV</button><span class="muted" id="i-c"></span></div>' +
       '<div class="tbl-wrap"><table><thead><tr><th class="s" data-k="v">Indicator</th><th>Type</th><th class="s" data-k="s">Score</th><th>Severity</th><th>Sources</th><th class="s" data-k="l">Last seen</th></tr></thead><tbody id="i-b2"></tbody></table></div><div class="pager"><button class="btn" id="i-prev">Previous</button><span id="i-pg"></span><button class="btn" id="i-next">Next</button></div>';
     function dfg(v, t) { return st.defang && t === "url" ? v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : v; }
@@ -341,12 +341,12 @@
   function matrix() {
     var order = D.summary.tactic_order, by = {}; D.techniques.forEach(function (t) { if (!t.sub) t.tactics.forEach(function (tac) { (by[tac] = by[tac] || []).push(t); }); });
     var max = Math.max.apply(null, D.techniques.map(function (t) { return t.actors; }).concat([1]));
-    view.innerHTML = '<div class="ph"><h1>ATT&amp;CK matrix</h1><p>Every enterprise technique, shaded by how many tracked actors use it. Pick an actor to outline their footprint. A green dot means a starter hunt exists.</p></div><div class="filters"><select id="mx-a"><option value="">All actors</option>' + D.actors.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + "</option>"; }).join("") + '</select><span class="legend-s">Fewer actors <i style="background:linear-gradient(90deg,rgba(255,84,70,.08),rgba(255,84,70,.75))"></i> more</span></div><div class="mx-scroll"><div class="mx" id="mx" style="grid-template-columns:repeat(' + order.length + ',158px)"></div></div>';
+    view.innerHTML = '<div class="ph"><h1>ATT&amp;CK matrix</h1><p>Every enterprise technique, shaded by how many tracked actors use it. Pick an actor to outline their footprint. A green dot means a starter hunt exists.</p></div><div class="filters"><select id="mx-a"><option value="">All actors</option>' + D.actors.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + "</option>"; }).join("") + '</select><span class="legend-s">Fewer actors <i style="background:linear-gradient(90deg,rgba(255,46,63,.08),rgba(255,46,63,.75))"></i> more</span></div><div class="mx-scroll"><div class="mx" id="mx" style="grid-template-columns:repeat(' + order.length + ',158px)"></div></div>';
     function draw() {
       var aid = $("#mx-a").value, set = {}; if (aid) IDX.actor[aid].techniques.forEach(function (t) { set[t] = 1; });
       $("#mx").innerHTML = order.map(function (tac) {
         var l = (by[tac] || []).slice().sort(function (a, b) { return b.actors - a.actors; });
-        return '<div class="mcol"><div class="mh"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.length + " techniques</span></div>" + l.map(function (t) { var a = t.actors / max; return '<a class="mt-c' + (t.hunt ? " hv" : "") + (set[t.id] ? " hit" : "") + '" href="#/hunts/' + t.id + '" style="background:rgba(255,84,70,' + (.05 + Math.sqrt(a) * .55) + ')" data-tip="' + esc(t.name + ": " + t.actors + " actors") + '">' + esc(t.name) + "<small>" + t.id + " · " + t.actors + "</small></a>"; }).join("") + "</div>";
+        return '<div class="mcol"><div class="mh"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.length + " techniques</span></div>" + l.map(function (t) { var a = t.actors / max; return '<a class="mt-c' + (t.hunt ? " hv" : "") + (set[t.id] ? " hit" : "") + '" href="#/hunts/' + t.id + '" style="background:rgba(255,46,63,' + (.05 + Math.sqrt(a) * .55) + ')" data-tip="' + esc(t.name + ": " + t.actors + " actors") + '">' + esc(t.name) + "<small>" + t.id + " · " + t.actors + "</small></a>"; }).join("") + "</div>";
       }).join("");
     }
     draw(); $("#mx-a").onchange = draw;
@@ -399,7 +399,8 @@
   }
 
   var VIEWS = {
-    overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about
+    overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
+    coverage: function () { Coverage.render({ D: D, IDX: IDX, view: view, toast: toast, download: download }); }
   };
 
   /* ---------- search ---------- */
