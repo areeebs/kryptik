@@ -86,7 +86,7 @@
   function field(t) {
     g.clearRect(0, 0, W, H);
     var locked = document.body.classList.contains("locked");
-    if (!locked) { if (!field.cleared) { g.clearRect(0, 0, W, H); field.cleared = 1; } return; }
+    if (true) { if (!field.cleared) { g.clearRect(0, 0, W, H); field.cleared = 1; } return; }
     field.cleared = 0;
     var alpha = locked ? .8 : .95, size = Math.min(W, H) * (locked ? .55 : .6);
     var ox = locked ? W * .5 : W * .64, oy = locked ? H * .62 : H * .52;
@@ -114,13 +114,13 @@
   }
 
   /* ---------- sign in wordmark ---------- */
-  var wc = document.getElementById("word"), wg = wc.getContext("2d"), WP = [], wordOn = true, blast = 0;
+  var wc = document.getElementById("word"), wg = wc.getContext("2d"), WP = [], wordOn = true, blast = 0, WB = null;
   function buildWord() {
     WP = [];
     var w = innerWidth, h = innerHeight;
     wc.width = w * DPR; wc.height = h * DPR; wc.style.width = w + "px"; wc.style.height = h + "px";
     wg.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var size = Math.min(w * (w < 700 ? .27 : .2), 250), cy0 = h * (w < 700 ? .2 : .27);
+    var size = Math.min(w * (w < 700 ? .3 : .27), 340), cy0 = h * (w < 700 ? .2 : .26);
     var o = document.createElement("canvas"), ow = 900, oh = 300; o.width = ow; o.height = oh;
     var og = o.getContext("2d");
     og.fillStyle = "#fff"; og.textAlign = "center"; og.textBaseline = "middle";
@@ -128,26 +128,30 @@
     if (og.letterSpacing !== undefined) og.letterSpacing = "14px";
     og.fillText("KRYPTIK", ow / 2, oh / 2 + 8);
     var d = og.getImageData(0, 0, ow, oh).data, pts = [];
-    for (var y = 0; y < oh; y += 2) for (var x = 0; x < ow; x += 2) if (d[(y * ow + x) * 4 + 3] > 140) pts.push([x, y]);
-    var sc = size / 250 * 1.0, step = pts.length > 5200 ? Math.ceil(pts.length / 5200) : 1;
+    for (var y = 0; y < oh; y += 1) for (var x = 0; x < ow; x += 1) if (d[(y * ow + x) * 4 + 3] > 140) pts.push([x, y]);
+    WB = document.createElement("canvas"); WB.width = w * DPR; WB.height = h * DPR; var bg2 = WB.getContext("2d"); bg2.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var scU = size / 250, gr = bg2.createLinearGradient(0, cy0 - 130 * scU, 0, cy0 + 130 * scU); gr.addColorStop(0, "rgba(255,150,150,.34)"); gr.addColorStop(.55, "rgba(255,46,63,.22)"); gr.addColorStop(1, "rgba(140,8,24,.2)");
+    bg2.translate(w / 2, cy0 + 8 * scU); bg2.scale(scU, scU); bg2.fillStyle = gr; bg2.textAlign = "center"; bg2.textBaseline = "middle"; bg2.shadowColor = "rgba(255,46,63,.7)"; bg2.shadowBlur = 40; bg2.font = "800 250px 'Barlow Condensed','Arial Narrow',sans-serif"; if (bg2.letterSpacing !== undefined) bg2.letterSpacing = "14px"; bg2.fillText("KRYPTIK", 0, 0);
+    var sc = size / 250 * 1.0, step = pts.length > (w < 700 ? 6000 : 16000) ? Math.ceil(pts.length / (w < 700 ? 6000 : 16000)) : 1;
     for (var i = 0; i < pts.length; i += step) {
       var p = pts[i], r = Math.random();
       WP.push({
         hx: w / 2 + (p[0] - ow / 2) * sc, hy: cy0 + (p[1] - oh / 2) * sc,
         x: w / 2 + (Math.random() - .5) * w * 1.2, y: cy0 + (Math.random() - .5) * h * .9, vx: 0, vy: 0,
-        c: r < .08 ? COL.b : r < .14 ? COL.p : r < .22 ? COL.p : COL.r, s: Math.random() * 1.1 + 1, ph: Math.random() * 6.28
+        c: r < .05 ? COL.b : mix([255, 235, 230], [215, 20, 38], Math.min(1, Math.max(0, (p[1] - 40) / 200)) * (.7 + Math.random() * .3)), s: Math.random() * .9 + 1.15, ph: Math.random() * 6.28
       });
     }
   }
   function drawWord(t) {
     wg.clearRect(0, 0, innerWidth, innerHeight);
+    if (WB && blast === 0) wg.drawImage(WB, 0, 0, innerWidth, innerHeight);
     for (var i = 0; i < WP.length; i++) {
       var p = WP[i];
       var dx = p.x - mx, dy = p.y - my, d2 = dx * dx + dy * dy, near = d2 < 16900;
       if (!RM) {
         if (near) { var d = Math.sqrt(d2) || 1, f = (130 - d) / 130; p.vx += dx / d * f * 3.2; p.vy += dy / d * f * 3.2; }
         var k = blast > 0 ? 0 : .045;
-        p.vx += (p.hx - p.x) * k + Math.sin(t / 700 + p.ph) * .015; p.vy += (p.hy - p.y) * k + Math.cos(t / 800 + p.ph) * .015;
+        p.vx += (p.hx - p.x) * k + Math.sin(t / 700 + p.ph) * .004; p.vy += (p.hy - p.y) * k + Math.cos(t / 800 + p.ph) * .004;
         p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
       } else { p.x = p.hx; p.y = p.hy; }
       var c = p.c;
@@ -166,7 +170,7 @@
     if (wordOn) drawWord(t);
   }
   if (document.fonts && document.fonts.load) {
-    document.fonts.load("800 100px 'Barlow Condensed'").then(function () { buildWord(); }, buildWord);
+    document.fonts.load("800 100px 'Barlow Condensed'").then(function () { try { buildWord(); } catch (e) { console.error("word", e); } }, buildWord);
   } else buildWord();
   onScroll(); loop(0);
 
