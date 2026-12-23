@@ -11,6 +11,7 @@ Standard library only.
 from __future__ import annotations
 
 import csv
+import uuid
 import datetime as dt
 import io
 import ipaddress
@@ -574,6 +575,63 @@ def write_exports(iocs):
     return {"ips": len(ips), "urls": len(urls)}
 
 
+STIX_NS = uuid.UUID("6f1c2a52-6b0e-4c7e-9a52-3d0f6f0c0a11")
+
+
+def _stix_id(kind, key):
+    return f"{kind}--{uuid.uuid5(STIX_NS, kind + ':' + key)}"
+
+
+def _stix_str(v):
+    return v.replace("\\", "\\\\").replace("'", "\\'")
+
+
+def write_stix(iocs, kev, actors, now):
+    """STIX 2.1 bundle plus plain lists for firewalls, SOAR and ticketing tools."""
+    EXPORTS.mkdir(parents=True, exist_ok=True)
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    me = _stix_id("identity", "kryptik")
+    objs = [{"type": "identity", "spec_version": "2.1", "id": me, "created": "2026-01-01T00:00:00.000Z",
+             "modified": "2026-01-01T00:00:00.000Z", "name": "KRYPTIK", "identity_class": "system",
+             "description": "Open source threat intelligence built from public feeds."}]
+    sel = sorted((i for i in iocs if i["t"] in ("ip", "cidr", "url") and i["s"] >= 40), key=lambda i: -i["s"])[:3000]
+    for i in sel:
+        v = i["v"]
+        if i["t"] == "url":
+            pat = f"[url:value = '{_stix_str(v)}']"
+        else:
+            kind = "ipv6-addr" if ":" in v else "ipv4-addr"
+            pat = f"[{kind}:value = '{v}']"
+        objs.append({"type": "indicator", "spec_version": "2.1", "id": _stix_id("indicator", i["t"] + v),
+                     "created": stamp, "modified": stamp, "created_by_ref": me,
+                     "name": v if i["t"] != "url" else v.replace("http", "hxxp", 1),
+                     "description": f"KRYPTIK score {i['s']} ({i['b']}). Sources: {', '.join(i['src'])}.",
+                     "indicator_types": ["malicious-activity"], "pattern": pat, "pattern_type": "stix",
+                     "valid_from": (i.get("f") or stamp[:10]) + "T00:00:00.000Z", "confidence": min(100, int(i["s"])),
+                     "labels": [i["b"]] + list(i["src"])})
+    for k in sorted((k for k in kev if k.get("days") is not None), key=lambda k: k["days"])[:500]:
+        objs.append({"type": "vulnerability", "spec_version": "2.1", "id": _stix_id("vulnerability", k["id"]),
+                     "created": stamp, "modified": stamp, "created_by_ref": me, "name": k["id"],
+                     "description": k.get("name") or k.get("desc") or "",
+                     "external_references": [{"source_name": "cve", "external_id": k["id"]}],
+                     "labels": ["exploited-in-the-wild"] + (["ransomware"] if k.get("ransom") else [])})
+    for a in actors:
+        objs.append({"type": "intrusion-set", "spec_version": "2.1", "id": _stix_id("intrusion-set", a["id"]),
+                     "created": stamp, "modified": stamp, "created_by_ref": me, "name": a["name"],
+                     "aliases": a.get("aliases", []), "description": (a.get("desc") or "")[:1500],
+                     "external_references": [{"source_name": "mitre-attack", "external_id": a["id"], "url": a.get("url", "")}]})
+    bundle = {"type": "bundle", "id": f"bundle--{uuid.uuid5(STIX_NS, stamp)}", "objects": objs}
+    (EXPORTS / "kryptik.stix.json").write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
+    with open(EXPORTS / "indicators.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["indicator", "type", "score", "severity", "sources", "first_seen", "last_seen"])
+        for i in sel:
+            w.writerow([i["v"], i["t"], i["s"], i["b"], ";".join(i["src"]), i.get("f", ""), i["l"]])
+    hi = [i["v"] for i in sel if i["t"] in ("ip", "cidr") and i["s"] >= 75]
+    (EXPORTS / "blocklist_ips_high.txt").write_text("\n".join(hi) + "\n", encoding="utf-8")
+    return {"stix_objects": len(objs), "stix_indicators": len(sel), "blocklist": len(hi)}
+
+
 # --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
@@ -692,6 +750,8 @@ def main():
                 tactic_counts[tac] += 1
     covered = sum(1 for t in techs if t["hunt"])
     recent_kev = sorted((k for k in kev if k.get("added")), key=lambda k: k["added"], reverse=True)[:8]
+
+    export_counts.update(write_stix(iocs, kev, actors, now))
 
     summary = {
         "generated": now.isoformat(),
