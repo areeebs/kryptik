@@ -325,3 +325,11 @@ details.how summary{cursor:pointer;font-weight:600}
 .sw{display:inline-block;width:10px;height:10px;vertical-align:-1px}.sw.cov{background:rgba(63,140,255,.6)}.sw.gapx{outline:1px solid #ff2e3f;background:rgba(255,46,63,.25)}
 .chk a{color:var(--y);font-size:13px}
 code{background:rgba(255,255,255,.07);padding:1px 5px;font-size:12px}
+
+/* top bar: refresh, and account pinned to the far corner */
+.top{padding-right:20px}
+.search{margin-right:auto}
+.refresh{width:38px;height:38px;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--dim);transition:color .2s,border-color .2s}
+.refresh:hover{color:#fff;border-color:var(--y)}
+.refresh.spin svg{animation:rs .7s linear infinite}
+@keyframes rs{to{transform:rotate(360deg)}}

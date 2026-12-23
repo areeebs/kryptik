@@ -441,11 +441,19 @@
   document.addEventListener("click", function (e) { var a = e.target.closest("a[href^='#/']"); if (a && !$("#drawer").hidden && !a.closest(".results")) { closeDrawer(true); } });
 
   /* ---------- boot ---------- */
-  Promise.all([load("data/summary.json", null), load("data/news.json", { items: [], sources: [] }), load("data/kev.json", []), load("data/actors.json", []), load("data/techniques.json", []), load("data/tactics.json", []), load("data/hunts.json", { techniques: {}, ioc: {} }), load("data/community.json", { totals: {}, by_technique: {} }), load("data/iocs.json", [])]).then(function (r) {
+  function fetchAll() { return Promise.all([load("data/summary.json", null), load("data/news.json", { items: [], sources: [] }), load("data/kev.json", []), load("data/actors.json", []), load("data/techniques.json", []), load("data/tactics.json", []), load("data/hunts.json", { techniques: {}, ioc: {} }), load("data/community.json", { totals: {}, by_technique: {} }), load("data/iocs.json", [])]); }
+  function setD(r) { D = { summary: r[0], news: r[1], kev: r[2], actors: r[3], techniques: r[4], tactics: r[5], hunts: r[6], community: r[7], iocs: r[8] }; }
+  fetchAll().then(function (r) {
     if (!r[0]) { document.body.insertAdjacentHTML("beforeend", '<p style="position:fixed;z-index:99;left:0;right:0;top:40%;text-align:center">KRYPTIK could not load its data. Check your connection and reload.</p>'); return; }
-    D = { summary: r[0], news: r[1], kev: r[2], actors: r[3], techniques: r[4], tactics: r[5], hunts: r[6], community: r[7], iocs: r[8] };
+    setD(r);
     index(); initLogin();
-    var age = function () { $("#live-t").textContent = "Updated " + ago(D.summary.generated); }; age(); setInterval(age, 60000);
+    var rb = $("#refresh");
+    function age() { rb.title = "Data from " + ago(D.summary.generated) + ". Click to refresh."; }
+    age(); setInterval(age, 60000);
+    rb.onclick = function () {
+      if (rb.classList.contains("spin")) return; rb.classList.add("spin");
+      fetchAll().then(function (r) { if (r[0]) { setD(r); index(); route(); age(); toast("Refreshed. Data from " + ago(D.summary.generated)); } else toast("Could not refresh"); }).then(function () { rb.classList.remove("spin"); });
+    };
     var u = loadUser(); if (u) { USER = u; enter(u, true); }
   });
 })();
