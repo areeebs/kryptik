@@ -24,10 +24,10 @@
 
   function story(n, o) {
     o = o || {}; var m = IDX.src[n.s] || {};
-    var tags = pill("Make a rule", "blu", "#/rules/story/" + n.id) + n.c.slice(0, 3).map(function (c) { return pill(c, IDX.kev[c] ? "red" : "yel", "#/vulns/" + c); }).join("") +
+    var tags = n.c.slice(0, 3).map(function (c) { return pill(c, IDX.kev[c] ? "red" : "yel", "#/vulns/" + c); }).join("") +
       n.a.slice(0, 2).map(function (a) { return IDX.actor[a] ? pill(IDX.actor[a].name, "blu", "#/actors/" + a) : ""; }).join("");
     return '<div class="story">' + srcBadge(n.s) + '<div style="min-width:0"><a href="' + esc(safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer"><div class="st-t">' + esc(n.t) + "</div></a>" +
-      '<div class="st-m"><span>' + esc(m.name || n.s) + "</span><span>" + ago(n.d) + "</span>" + (tags ? '<span class="tags">' + tags + "</span>" : "") + "</div>" +
+      '<div class="st-m"><span>' + esc(m.name || n.s) + '</span><span data-ago="' + esc(n.d) + '">' + ago(n.d) + "</span>" + (tags ? '<span class="tags">' + tags + "</span>" : "") + "</div>" +
       (o.full && n.x ? '<div class="st-x">' + esc(n.x) + "</div>" : "") + "</div></div>";
   }
 
@@ -108,7 +108,7 @@
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", risk: "Forecast and risk", osint: "OSINT", rules: "Rule builder", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
   }
   addEventListener("hashchange", route);
 
@@ -142,7 +142,7 @@
     view.innerHTML =
       '<section class="hero"><div>' +
       "<h1><em>" + fmt(fresh7) + "</em> newly exploited " + (fresh7 === 1 ? "vulnerability" : "vulnerabilities") + " this week, and " + fmt(n24) + " stories in the last day.</h1>" +
-      '<p class="lede">' + lede.join(" ") + '</p><div class="row"><a class="btn pri" href="#/feed">Open the threat feed</a><a class="btn" href="#/vulns">See what to patch first</a><a class="btn" href="#/actors">Browse threat actors</a></div></div>' +
+      '<p class="lede">' + lede.join(" ") + '</p><div class="row"><a class="btn pri" href="#/feed">Open the threat feed</a><a class="btn" href="#/vulns">See what to patch first</a><a class="btn" href="#/actors">Browse threat actors</a></div><div class="ticker" id="ticker"></div></div>' +
       '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Last 7 days. Closer to the centre is newer. Click a dot to open it.</div></div></section>' +
 
       '<div class="kpis">' +
@@ -408,7 +408,6 @@
 
   var VIEWS = {
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
-    rules: function (arg) { Rules.render(arg, { D: D, view: view }); },
     osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
     myfeed: function () { MyFeed.render({ D: D, view: view }); },
     risk: function () { Risk.render({ D: D, IDX: IDX, view: view }); },
@@ -485,25 +484,63 @@
 
   /* ---------- live news: the server checks every ten minutes, this page checks every minute ---------- */
   var LIVE_URL = "https://raw.githubusercontent.com/areeebs/kryptik/live/news.json";
+  var DIRECT = [["darkreading", "https://www.darkreading.com/rss.xml"], ["s1", "https://www.sentinelone.com/labs/feed/"], ["securelist", "https://securelist.com/feed/"], ["eset", "https://www.welivesecurity.com/en/rss/feed/"]];
+  var LIVE = { checked: 0 };
+  function newestStory() { var b = null; ((D.news && D.news.items) || []).forEach(function (n) { if (!b || n.d > b.d) b = n; }); return b; }
+  function tickerTick() {
+    var el = $("#ticker"), n = newestStory(); if (!el || !n) return;
+    if (el.getAttribute("data-id") !== n.id) { el.setAttribute("data-id", n.id); el.innerHTML = '<span class="live-dot"><i></i></span><span class="tk">Newest</span><a href="' + esc(safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a><span class="tk" data-age></span>'; }
+    var sec = Math.max(0, Math.round((Date.now() - Date.parse(n.d)) / 1000)), age = sec < 60 ? sec + " s" : sec < 3600 ? Math.floor(sec / 60) + " min " + (sec % 60) + " s" : ago(n.d).replace(" ago", "");
+    el.querySelector("[data-age]").textContent = age + " ago" + (LIVE.checked ? ". Checked " + Math.round((Date.now() - LIVE.checked) / 1000) + " s ago" : "");
+  }
   function startLive() {
-    var busy = false;
-    function poll() {
+    var busy = false, extra = [];
+    function key(u) { return String(u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase(); }
+    function have() { var h = {}; ((D.news && D.news.items) || []).forEach(function (n) { h[key(n.u)] = 1; h[n.id] = 1; }); return h; }
+    function apply(fresh) {
+      index(); tickerTick();
+      if (!fresh.length) return;
+      var idle = window.scrollY < 120 && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $("#drawer").hidden;
+      var msg = fresh.length + " new " + (fresh.length > 1 ? "stories" : "story");
+      if (idle && (cur === "overview" || cur === "feed" || cur === "risk")) { route(); toast(msg + ": " + fresh[0].t.slice(0, 70)); }
+      else toast(msg + ". Press refresh to see " + (fresh.length > 1 ? "them" : "it") + ".");
+    }
+    function pollBranch() {
       if (busy || document.hidden || !USER) return; busy = true;
-      fetch(LIVE_URL + "?m=" + Math.floor(Date.now() / 60000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      fetch(LIVE_URL + "?m=" + Math.floor(Date.now() / 30000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        LIVE.checked = Date.now();
         if (!j || !Array.isArray(j.items) || !j.generated || j.generated <= (D.news.generated || "")) return;
-        var have = {}; (D.news.items || []).forEach(function (n) { have[n.id] = 1; });
-        var fresh = j.items.filter(function (n) { return !have[n.id]; });
-        D.news = j; index();
-        var lt = $("#live-dot"); if (lt) lt.title = "Live. New stories checked " + new Date().toLocaleTimeString();
-        if (!fresh.length) return;
-        var idle = window.scrollY < 120 && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $("#drawer").hidden;
-        var msg = fresh.length + " new " + (fresh.length > 1 ? "stories" : "story");
-        if (idle && (cur === "overview" || cur === "feed")) { route(); toast(msg + ": " + fresh[0].t.slice(0, 70)); }
-        else toast(msg + ". Press refresh to see " + (fresh.length > 1 ? "them" : "it") + ".");
+        var h = have(), fresh = j.items.filter(function (n) { return !h[n.id] && !h[key(n.u)]; });
+        var inJ = {}; j.items.forEach(function (n) { inJ[key(n.u)] = 1; });
+        extra = extra.filter(function (n) { return !inJ[key(n.u)]; });
+        D.news = j; D.news.items = extra.concat(j.items);
+        apply(fresh);
       }).catch(function () { }).then(function () { busy = false; });
     }
-    setInterval(poll, 60000);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
-    setTimeout(poll, 4000);
+    function parseFeed(txt, src) {
+      var d = new DOMParser().parseFromString(txt, "text/xml"); if (d.querySelector("parsererror")) return [];
+      return [].slice.call(d.querySelectorAll("item, entry")).slice(0, 6).map(function (n) {
+        var l = n.querySelector("link"), href = l ? (l.getAttribute("href") || l.textContent || "").trim() : "", dt = n.querySelector("pubDate, published, updated"), when = dt ? new Date(dt.textContent) : null;
+        var title = ((n.querySelector("title") || {}).textContent || "").trim(), desc = ((n.querySelector("description, summary") || {}).textContent || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 280);
+        if (!href || !title || !when || isNaN(when) || when.getTime() > Date.now() + 36e5 || Date.now() - when.getTime() > 864e5) return null;
+        var id = "l"; for (var i = 0, str = key(href); i < str.length; i++) id += (str.charCodeAt(i) * (i + 7)) % 36 .toString(36);
+        return { id: id.slice(0, 11), s: src, t: title, u: href, d: when.toISOString(), x: desc, c: uniqCves(title + " " + desc), a: [], co: [], "in": [] };
+      }).filter(Boolean);
+    }
+    function uniqCves(t) { var o = {}; (t.match(/CVE-\d{4}-\d{4,}/gi) || []).forEach(function (c) { o[c.toUpperCase()] = 1; }); return Object.keys(o); }
+    function pollDirect() {
+      if (document.hidden || !USER) return;
+      Promise.all(DIRECT.map(function (f) { return fetch(f[1], { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return t ? parseFeed(t, f[0]) : []; }).catch(function () { return []; }); })).then(function (lists) {
+        LIVE.checked = Date.now();
+        var h = have(), fresh = []; lists.forEach(function (l) { l.forEach(function (n) { if (!h[n.id] && !h[key(n.u)]) { h[n.id] = h[key(n.u)] = 1; fresh.push(n); } }); });
+        if (!fresh.length) return; fresh.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+        extra = fresh.concat(extra).slice(0, 40); D.news.items = fresh.concat(D.news.items); apply(fresh);
+      });
+    }
+    setInterval(pollBranch, 30000); setInterval(pollDirect, 60000);
+    setInterval(tickerTick, 1000);
+    setInterval(function () { [].forEach.call(document.querySelectorAll("[data-ago]"), function (e) { e.textContent = ago(e.getAttribute("data-ago")); }); }, 15000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { pollBranch(); pollDirect(); } });
+    setTimeout(pollBranch, 3000); setTimeout(pollDirect, 6000);
   }
 })();

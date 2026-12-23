@@ -382,3 +382,5 @@ form.sub{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}form.sub input{f
 .bdg{margin-left:auto;background:#ff2e3f;color:#fff;font:700 11px Arial,sans-serif;padding:2px 7px;border-radius:9px}
 body.mini .bdg{display:none}
 @media print{#app .side,.top,#prog,#bg,.vig,.btn,.filters,.tags{display:none!important}body{background:#fff!important;color:#000!important}.card{border:1px solid #bbb!important;background:#fff!important;color:#000!important;break-inside:avoid}.card *{color:#000!important}}
+
+.ticker{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:11px 14px;border:1px solid var(--line2);background:rgba(255,46,63,.06);font-size:14px;max-width:680px}.ticker:empty{display:none}.ticker a{color:var(--ink);font-weight:600;text-decoration:none}.ticker a:hover{text-decoration:underline}.ticker .tk{color:var(--mute);white-space:nowrap}
