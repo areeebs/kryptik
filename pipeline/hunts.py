@@ -14,14 +14,14 @@ YARA-L describe the same behaviour.
 # --------------------------------------------------------------------------
 
 def _rule_name(tid: str) -> str:
-    return "ith_" + tid.lower().replace(".", "_")
+    return "kryptik_" + tid.lower().replace(".", "_")
 
 
 def _yaral(tid: str, title: str, body: str, severity: str = "MEDIUM") -> str:
     return (
         f"rule {_rule_name(tid)} {{\n"
         f"  meta:\n"
-        f'    author = "intel-to-hunt"\n'
+        f'    author = "kryptik"\n'
         f'    description = "{title}"\n'
         f'    mitre_attack_technique = "{tid}"\n'
         f'    severity = "{severity}"\n'
@@ -51,7 +51,7 @@ def agg(tid, title, body, match_var, window, cond, severity="MEDIUM", outcome=""
     return (
         f"rule {_rule_name(tid)} {{\n"
         f"  meta:\n"
-        f'    author = "intel-to-hunt"\n'
+        f'    author = "kryptik"\n'
         f'    description = "{title}"\n'
         f'    mitre_attack_technique = "{tid}"\n'
         f'    severity = "{severity}"\n'
@@ -706,21 +706,21 @@ EmailUrlInfo
 IOC_HUNTS = {
     "ip": {
         "kql": """
-// Load the IPs as a Sentinel watchlist named intel_to_hunt_ips (alias, key column: IP)
-let bad = _GetWatchlist('intel_to_hunt_ips') | project IP = tostring(SearchKey);
+// Load the IPs as a Sentinel watchlist named kryptik_ips (alias, key column: IP)
+let bad = _GetWatchlist('kryptik_ips') | project IP = tostring(SearchKey);
 DeviceNetworkEvents
 | where RemoteIP in (bad)
 | project Timestamp, DeviceName, InitiatingProcessFileName, RemoteIP, RemotePort, ActionType
 """.strip(),
         "yaral": """
-rule ith_ioc_ip_match {
+rule kryptik_ioc_ip_match {
   meta:
-    author = "intel-to-hunt"
-    description = "Network connection to an IP on the intel_to_hunt_ips reference list"
+    author = "kryptik"
+    description = "Network connection to an IP on the kryptik_ips reference list"
     severity = "MEDIUM"
   events:
     $e.metadata.event_type = "NETWORK_CONNECTION"
-    $e.target.ip in cidr %intel_to_hunt_ips
+    $e.target.ip in cidr %kryptik_ips
   condition:
     $e
 }
@@ -728,20 +728,20 @@ rule ith_ioc_ip_match {
     },
     "url": {
         "kql": """
-let bad = _GetWatchlist('intel_to_hunt_urls') | project Url = tostring(SearchKey);
+let bad = _GetWatchlist('kryptik_urls') | project Url = tostring(SearchKey);
 DeviceNetworkEvents
 | where RemoteUrl in~ (bad)
 | project Timestamp, DeviceName, InitiatingProcessFileName, RemoteUrl
 """.strip(),
         "yaral": """
-rule ith_ioc_url_match {
+rule kryptik_ioc_url_match {
   meta:
-    author = "intel-to-hunt"
-    description = "Web request to a URL on the intel_to_hunt_urls reference list"
+    author = "kryptik"
+    description = "Web request to a URL on the kryptik_urls reference list"
     severity = "MEDIUM"
   events:
     $e.metadata.event_type = "NETWORK_HTTP"
-    $e.target.url in %intel_to_hunt_urls
+    $e.target.url in %kryptik_urls
   condition:
     $e
 }

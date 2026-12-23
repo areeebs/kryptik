@@ -1,0 +1,182 @@
+"""Threat news aggregation for KRYPTIK. Standard library only.
+
+Only the headline, a short excerpt, the date and a link are kept. Everything
+points back to the publisher.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import email.utils
+import hashlib
+import html
+import re
+import urllib.request
+import xml.etree.ElementTree as ET
+
+UA = "Mozilla/5.0 (compatible; kryptik-feed/1.0; +https://github.com/areeebs/kryptik)"
+MS = "https://www.microsoft.com/en-us/security/blog"
+
+SOURCES = [
+    {"id": "thn", "name": "The Hacker News", "group": "News", "url": "https://feeds.feedburner.com/TheHackersNews"},
+    {"id": "bleeping", "name": "BleepingComputer", "group": "News", "url": "https://www.bleepingcomputer.com/feed/"},
+    {"id": "krebs", "name": "Krebs on Security", "group": "News", "url": "https://krebsonsecurity.com/feed/"},
+    {"id": "darkreading", "name": "Dark Reading", "group": "News", "url": "https://www.darkreading.com/rss.xml"},
+    {"id": "securityweek", "name": "SecurityWeek", "group": "News", "url": "https://www.securityweek.com/feed/"},
+    {"id": "hn", "name": "Hacker News", "group": "News", "url": "https://news.ycombinator.com/rss", "filter": True},
+    {"id": "gti", "name": "Google Threat Intelligence", "group": "Threat intel",
+     "url": "https://feeds.feedburner.com/threatintelligence/pvexyqv7v0v"},
+    {"id": "mstic", "name": "Microsoft Threat Intelligence", "group": "Threat intel",
+     "url": MS + "/topic/threat-intelligence/feed/"},
+    {"id": "msdef", "name": "Microsoft Defender", "group": "Threat intel", "url": MS + "/product/microsoft-defender/feed/"},
+    {"id": "mssent", "name": "Microsoft Sentinel", "group": "Threat intel", "url": MS + "/product/microsoft-sentinel/feed/"},
+    {"id": "unit42", "name": "Unit 42", "group": "Threat intel", "url": "https://unit42.paloaltonetworks.com/feed/"},
+    {"id": "talos", "name": "Cisco Talos", "group": "Threat intel", "url": "https://blog.talosintelligence.com/rss/"},
+    {"id": "s1", "name": "SentinelOne Labs", "group": "Threat intel", "url": "https://www.sentinelone.com/labs/feed/"},
+    {"id": "securelist", "name": "Securelist", "group": "Threat intel", "url": "https://securelist.com/feed/"},
+    {"id": "checkpoint", "name": "Check Point Research", "group": "Threat intel", "url": "https://research.checkpoint.com/feed/"},
+    {"id": "eset", "name": "WeLiveSecurity", "group": "Threat intel", "url": "https://www.welivesecurity.com/en/rss/feed/"},
+    {"id": "dfir", "name": "The DFIR Report", "group": "Threat intel", "url": "https://thedfirreport.com/feed/"},
+    {"id": "redcanary", "name": "Red Canary", "group": "Threat intel", "url": "https://redcanary.com/blog/feed/"},
+    {"id": "sans", "name": "SANS ISC", "group": "Threat intel", "url": "https://isc.sans.edu/rssfeed.xml"},
+    {"id": "cisa", "name": "CISA advisories", "group": "Advisories",
+     "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml"},
+]
+
+MAX_AGE_DAYS = 14
+PER_SOURCE = 25
+MAX_BYTES = 6_000_000
+SECURITY_WORDS = re.compile(
+    r"\b(security|vulnerab\w*|exploit\w*|malware|ransomware|breach\w*|hack\w*|cve-\d{4}|zero-day|0-day|"
+    r"phishing|botnet|backdoor|infosec|cyber\w*|leak\w*|patch\w*|encryption|privacy|attack\w*)\b", re.I)
+CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
+TAG_RE = re.compile(r"<[^>]+>")
+WS_RE = re.compile(r"\s+")
+
+
+def fetch_bytes(url: str, timeout: int = 60) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/xml, text/xml, */*"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = r.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        data = data[:MAX_BYTES]
+    return data
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def _text(el, *names):
+    for child in el:
+        if _local(child.tag) in names and (child.text or "").strip():
+            return child.text.strip()
+    return ""
+
+
+def clean_text(s: str, limit: int) -> str:
+    s = html.unescape(TAG_RE.sub(" ", s or ""))
+    s = WS_RE.sub(" ", s).strip()
+    if len(s) > limit:
+        s = s[:limit].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
+    return s
+
+
+def parse_date(s: str):
+    if not s:
+        return None
+    try:
+        d = email.utils.parsedate_to_datetime(s)
+    except (TypeError, ValueError):
+        d = None
+    if d is None:
+        try:
+            d = dt.datetime.fromisoformat(s.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.astimezone(dt.timezone.utc)
+
+
+def parse_feed(raw: bytes):
+    """Return a list of dicts: title, link, date, summary. Raises on bad XML."""
+    head = raw[:4096].lower()
+    if b"<!entity" in raw.lower() or (b"<rss" not in head and b"<feed" not in head and b"<?xml" not in head):
+        raise ValueError("not a plain RSS or Atom document")
+    root = ET.fromstring(raw)
+    items = []
+    for el in root.iter():
+        name = _local(el.tag)
+        if name not in ("item", "entry"):
+            continue
+        title = _text(el, "title")
+        link = _text(el, "link")
+        if not link:
+            for c in el:
+                if _local(c.tag) == "link" and c.attrib.get("href"):
+                    if c.attrib.get("rel", "alternate") == "alternate":
+                        link = c.attrib["href"]
+                        break
+        date = parse_date(_text(el, "pubDate", "published", "updated", "date"))
+        summary = _text(el, "description", "summary", "encoded", "content")
+        if title and link.startswith(("http://", "https://")):
+            items.append({"title": title, "link": link, "date": date, "summary": summary})
+    return items
+
+
+def build_actor_matcher(actors):
+    """Regex that finds actor names and aliases in text, mapped back to actor ids."""
+    lookup = {}
+    for a in actors:
+        for n in [a["name"], *a.get("aliases", [])]:
+            n = n.strip()
+            if len(n) >= 5 and n.lower() not in lookup and not n.lower().startswith("group "):
+                lookup[n.lower()] = a["id"]
+    if not lookup:
+        return None, lookup
+    pat = "|".join(re.escape(k) for k in sorted(lookup, key=len, reverse=True))
+    return re.compile(rf"(?<![\w-])({pat})(?![\w-])", re.I), lookup
+
+
+def collect(actors, now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    cutoff = now - dt.timedelta(days=MAX_AGE_DAYS)
+    matcher, lookup = build_actor_matcher(actors)
+    out, status, seen = [], [], set()
+    for src in SOURCES:
+        entry = {"id": src["id"], "name": src["name"], "group": src["group"], "url": src["url"], "ok": False, "count": 0}
+        try:
+            parsed = parse_feed(fetch_bytes(src["url"]))
+            parsed = [p for p in parsed if p["date"] and p["date"] <= now + dt.timedelta(hours=6)]
+            parsed.sort(key=lambda p: p["date"], reverse=True)
+            kept = 0
+            for p in parsed:
+                if p["date"] < cutoff or kept >= PER_SOURCE:
+                    continue
+                text = f'{p["title"]} {p["summary"]}'
+                if src.get("filter") and not SECURITY_WORDS.search(text):
+                    continue
+                key = p["link"].split("#")[0].rstrip("/")
+                if key in seen:
+                    continue
+                seen.add(key)
+                cves = sorted({c.upper() for c in CVE_RE.findall(text)})[:6]
+                actors_found = []
+                if matcher:
+                    for m in matcher.findall(text):
+                        aid = lookup[m.lower()]
+                        if aid not in actors_found:
+                            actors_found.append(aid)
+                out.append({
+                    "id": hashlib.sha1(key.encode()).hexdigest()[:10], "s": src["id"],
+                    "t": clean_text(p["title"], 200), "u": p["link"],
+                    "d": p["date"].replace(microsecond=0).isoformat(),
+                    "x": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 210)), "c": cves, "a": actors_found[:3],
+                })
+                kept += 1
+            entry.update(ok=True, count=kept)
+        except Exception as e:  # noqa: BLE001
+            entry["error"] = str(e)[:140]
+        status.append(entry)
+    out.sort(key=lambda i: i["d"], reverse=True)
+    return out, status

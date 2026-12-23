@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""intel-to-hunt data pipeline.
+"""KRYPTIK data pipeline.
 
 Pulls public threat intelligence, scores and ages indicators, maps threat
 actors to ATT&CK techniques and writes static JSON for the web platform.
@@ -24,13 +24,16 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import community  # noqa: E402
+import enrich  # noqa: E402
 import hunts  # noqa: E402
+import news as newsmod  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data"
 EXPORTS = ROOT / "docs" / "exports"
 HIST_PATH = ROOT / "data" / "history.json"
-UA = "intel-to-hunt/1.0 (+https://github.com/areeebs/intel-to-hunt)"
+UA = "kryptik/1.0 (+https://github.com/areeebs/kryptik)"
 
 TODAY = dt.datetime.now(dt.timezone.utc).date()
 
@@ -363,11 +366,15 @@ def build_kev(raw: bytes, today: dt.date):
             "name": v.get("vulnerabilityName"), "added": v.get("dateAdded"),
             "due": v.get("dueDate"), "ransom": ransom,
             "desc": (v.get("shortDescription") or "")[:420],
-            "action": (v.get("requiredAction") or "")[:300],
+            "action": (v.get("requiredAction") or "")[:500],
             "cwes": v.get("cwes") or [],
             "epss": round(p[0], 5) if p else None, "pct": round(percentile, 4) if p else None,
-            "prio": priority,
+            "prio": priority, "notes": (v.get("notes") or "").split(";")[0].strip()[:200],
         })
+        vt, tech = enrich.classify_vuln(rows[-1]["name"] or "", v.get("shortDescription") or "")
+        steps, hid = enrich.patch_guidance(rows[-1], vt, tech, hunts.HUNTS)
+        rows[-1].update(vtype=vt, tech=tech, steps=steps, hunt=hid,
+                        days=(today - added).days if added else None)
     rows.sort(key=lambda r: (-r["prio"], r["id"]))
     return rows, data.get("catalogVersion"), epss
 
@@ -453,7 +460,10 @@ def build_attack(raw: bytes):
             "desc": clean(o.get("description"), 700), "url": url,
             "techniques": [], "software": [],
             "modified": (o.get("modified") or "")[:10],
+            "_raw": o.get("description") or "", "_rel": [], "campaigns": [],
         }
+
+    camp_objs = {o["id"]: o for o in by_id.values() if o.get("type") == "campaign"}
 
     for o in objs:
         if o.get("type") != "relationship" or o.get("relationship_type") != "uses":
@@ -462,14 +472,37 @@ def build_attack(raw: bytes):
             continue
         s, t = o["source_ref"], o["target_ref"]
         if s in groups:
+            groups[s]["_rel"].append(o.get("description") or "")
             if t in techniques:
                 groups[s]["techniques"].append(techniques[t]["id"])
             elif t in software:
                 groups[s]["software"].append(software[t])
 
+    for o in objs:
+        if (o.get("type") == "relationship" and o.get("relationship_type") == "attributed-to"
+                and o.get("source_ref") in camp_objs and o.get("target_ref") in groups):
+            c = camp_objs[o["source_ref"]]
+            cid, curl = ext_id(c)
+            groups[o["target_ref"]]["campaigns"].append({
+                "id": cid, "name": c["name"], "url": curl,
+                "first": (c.get("first_seen") or "")[:7], "last": (c.get("last_seen") or "")[:7],
+                "desc": clean(c.get("description"), 260),
+                "_raw": c.get("description") or "",
+            })
+
     actors = []
     prevalence = Counter()
     for g in groups.values():
+        raw = g.pop("_raw"); rel = g.pop("_rel")
+        inds, origin, motives = enrich.actor_profile(raw + " " + " ".join(c["_raw"] for c in g["campaigns"]))
+        g["industries"] = inds
+        g["origin"] = origin
+        g["motives"] = motives
+        g["cves"] = enrich.find_cves(raw, *rel, *[c["_raw"] for c in g["campaigns"]])[:12]
+        g["report"] = clean(raw, 1800)
+        for c in g["campaigns"]:
+            c.pop("_raw", None)
+        g["campaigns"] = sorted(g["campaigns"], key=lambda c: c["last"], reverse=True)[:6]
         g["techniques"] = sorted(set(g["techniques"]))
         seen = set()
         g["software"] = [x for x in sorted(g["software"], key=lambda z: z["name"])
@@ -527,6 +560,26 @@ def write_exports(iocs):
 # Main
 # --------------------------------------------------------------------------
 
+def community_urls():
+    return {"sigma": "https://github.com/SigmaHQ/sigma/archive/refs/heads/master.tar.gz"}
+
+
+def fetch_sentinel() -> Path:
+    """Sparse clone of the Azure Sentinel rule folders. Set SENTINEL_DIR to reuse a checkout."""
+    import os
+    import subprocess
+    import tempfile
+    pre = os.environ.get("SENTINEL_DIR")
+    if pre:
+        return Path(pre)
+    d = Path(tempfile.mkdtemp(prefix="sentinel-"))
+    run = lambda *a: subprocess.run(a, cwd=d, check=True, capture_output=True, timeout=600)  # noqa: E731
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse",
+                    "https://github.com/Azure/Azure-Sentinel", str(d)], check=True, capture_output=True, timeout=600)
+    run("git", "sparse-checkout", "set", "--no-cone", "/Solutions/*/Analytic Rules/*.yaml", "/Detections/**/*.yaml")
+    return d
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
@@ -578,6 +631,31 @@ def main():
 
     write_json(OUT / "hunts.json", {"techniques": hunts.HUNTS, "ioc": hunts.IOC_HUNTS})
 
+    print("Fetching threat news")
+    news_items, news_status = [], []
+    try:
+        news_items, news_status = newsmod.collect(actors)
+    except Exception as e:  # noqa: BLE001
+        print(f"  news failed: {e}", file=sys.stderr)
+    if news_items:
+        write_json(OUT / "news.json", {"generated": now.isoformat(), "sources": news_status, "items": news_items})
+    else:
+        old = read_json(OUT / "news.json", {})
+        news_items, news_status = old.get("items", []), old.get("sources", [])
+    print(f"  news: {len(news_items)} items, {sum(1 for s in news_status if s['ok'])}/{len(news_status)} sources")
+
+    print("Indexing community detection rules")
+    comm_totals = {"sigma_rules": 0, "sentinel_rules": 0, "techniques": 0}
+    try:
+        sigma_rules = community.sigma_from_tarball(fetch(community_urls()["sigma"], timeout=180))
+        sentinel_rules = community.sentinel_from_dir(fetch_sentinel())
+        by_tech, comm_totals = community.index(sigma_rules, sentinel_rules)
+        write_json(OUT / "community.json", {"totals": comm_totals, "by_technique": by_tech})
+    except Exception as e:  # noqa: BLE001
+        print(f"  community rules failed: {e}", file=sys.stderr)
+        comm_totals = read_json(OUT / "community.json", {}).get("totals", comm_totals)
+    print(f"  {comm_totals}")
+
     # Summary for the dashboard
     by_src = Counter(s for i in iocs for s in i["src"])
     by_band = Counter(i["b"] for i in iocs)
@@ -616,9 +694,53 @@ def main():
         "recent_kev": [{"id": k["id"], "vendor": k["vendor"], "product": k["product"],
                         "added": k["added"], "ransom": k["ransom"]} for k in recent_kev],
         "exports": export_counts,
+        "community": comm_totals,
+        "news_sources": news_status,
         "tactic_order": [t["id"] for t in tactics_meta],
         "tactic_names": {t["id"]: t["name"] for t in tactics_meta},
     }
+    # Trends that come from the news and from actor profiles
+    cutoff7 = (now - dt.timedelta(days=7)).isoformat()
+    mention = Counter(a for n in news_items for a in n["a"])
+    mention7 = Counter(a for n in news_items if n["d"] >= cutoff7 for a in n["a"])
+    actor_by_id = {a["id"]: a for a in actors}
+    summary["trending_actors"] = [
+        {"id": a, "name": actor_by_id[a]["name"], "n": c, "n7": mention7.get(a, 0), "origin": actor_by_id[a]["origin"]}
+        for a, c in mention.most_common(8) if a in actor_by_id]
+    kev_by_id = {k["id"]: k for k in kev}
+    cve_news = Counter(c for n in news_items for c in n["c"])
+    summary["trending_cves"] = [
+        {"id": c, "n": n, "kev": c in kev_by_id, "name": (kev_by_id.get(c) or {}).get("name"),
+         "vendor": (kev_by_id.get(c) or {}).get("vendor"), "prio": (kev_by_id.get(c) or {}).get("prio")}
+        for c, n in cve_news.most_common(8)]
+    per_day = Counter(n["d"][:10] for n in news_items)
+    days = [(now.date() - dt.timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
+    summary["news_per_day"] = [[d, per_day.get(d, 0)] for d in days]
+    summary["news_total"] = len(news_items)
+    ind_c = Counter(); org_c = Counter(); mot_c = Counter()
+    for a in actors:
+        for name, _ in a.get("industries", []):
+            ind_c[name] += 1
+        if a.get("origin"):
+            org_c[a["origin"]] += 1
+        for m in a.get("motives", []):
+            mot_c[m] += 1
+    summary["actor_industries"] = ind_c.most_common(10)
+    summary["actor_origins"] = org_c.most_common(8)
+    summary["actor_motives"] = mot_c.most_common(5)
+    vt_c = Counter(k["vtype"] for k in kev)
+    summary["kev_types"] = vt_c.most_common(8)
+    summary["kev_fresh7"] = sum(1 for k in kev if k.get("days") is not None and k["days"] <= 7)
+    summary["kev_fresh30"] = sum(1 for k in kev if k.get("days") is not None and k["days"] <= 30)
+    kev_month = Counter((k["added"] or "")[:7] for k in kev if k.get("added"))
+    months = []
+    y, m = now.year, now.month
+    for _ in range(12):
+        months.append(f"{y:04d}-{m:02d}")
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    summary["kev_by_month"] = [[mm, kev_month.get(mm, 0)] for mm in reversed(months)]
     write_json(OUT / "summary.json", summary, compact=False)
     print(f"Done: {len(iocs)} IOCs, {len(kev)} KEV, {len(actors)} actors, {len(techs)} techniques")
 
