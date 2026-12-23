@@ -133,7 +133,7 @@
     var x0 = 4; L.forEach(function (c, i) { og.fillText(c, x0, fs * .78); x0 += ws[i] * fs + gap; });
     var d = og.getImageData(0, 0, o.width, o.height).data, pts = [];
     for (var y = 0; y < o.height; y += 1) for (var x = 0; x < o.width; x += 1) if (d[(y * o.width + x) * 4 + 3] > 128) pts.push([x, y]);
-    var N = w < 700 ? 4200 : 12000, ox = (w - o.width) / 2, oy = h * (w < 700 ? .08 : .1), hot = [];
+    var N = w < 700 ? 3000 : 7500, ox = (w - o.width) / 2, oy = h * (w < 700 ? .08 : .1), hot = [];
     for (var k = 0; k < 24; k++) hot.push(pts[(Math.random() * pts.length) | 0]);
     for (var i = 0; i < N; i++) {
       var p = pts[(Math.random() * pts.length) | 0], dmin = 9999, c = COL.r;
@@ -141,9 +141,9 @@
       var rr = fs * .1;
       if (dmin < rr) c = mix(COL.w, COL.r, Math.min(1, dmin / rr)); else if (Math.random() < .07) c = COL.b; else if (Math.random() < .1) c = COL.p;
       WP.push({
-        hx: ox + p[0] + (Math.random() - .5) * 1.2, hy: oy + p[1] + (Math.random() - .5) * 1.2,
+        hx: ox + p[0] + (Math.random() - .5) * 5, hy: oy + p[1] + (Math.random() - .5) * 5,
         x: w / 2 + (Math.random() - .5) * w * 1.2, y: oy + (Math.random() - .5) * h * .9, vx: 0, vy: 0,
-        c: c, s: Math.random() < .035 ? 3.4 : 1.9, ph: Math.random() * 6.28
+        c: c, s: Math.random() < .05 ? 4 : 2 + Math.random() * 1.2, ph: Math.random() * 6.28
       });
     }
   }
@@ -152,15 +152,15 @@
     if (WB && blast === 0) wg.drawImage(WB, 0, 0, innerWidth, innerHeight);
     for (var i = 0; i < WP.length; i++) {
       var p = WP[i];
-      var dx = p.x - mx, dy = p.y - my, d2 = dx * dx + dy * dy, near = d2 < 16900;
+      var dx = p.x - mx, dy = p.y - my, d2 = dx * dx + dy * dy, near = d2 < 62500;
       if (!RM) {
-        if (near) { var d = Math.sqrt(d2) || 1, f = (130 - d) / 130; p.vx += dx / d * f * 3.2; p.vy += dy / d * f * 3.2; }
-        var k = blast > 0 ? 0 : .045;
-        p.vx += (p.hx - p.x) * k + Math.sin(t / 700 + p.ph) * .004; p.vy += (p.hy - p.y) * k + Math.cos(t / 800 + p.ph) * .004;
-        p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
+        if (near) { var d = Math.sqrt(d2) || 1, f = (250 - d) / 250; f *= f * 1.4; p.vx += dx / d * f * 11 - dy / d * f * 4; p.vy += dy / d * f * 11 + dx / d * f * 4; }
+        var k = blast > 0 ? 0 : .026;
+        p.vx += (p.hx - p.x) * k + Math.sin(t / 700 + p.ph) * .035; p.vy += (p.hy - p.y) * k + Math.cos(t / 800 + p.ph) * .035;
+        p.vx *= .915; p.vy *= .915; p.x += p.vx; p.y += p.vy;
       } else { p.x = p.hx; p.y = p.hy; }
       var c = p.c;
-      if (near) c = mix(COL.w, p.c, Math.min(1, Math.sqrt(d2) / 130));
+      if (near) c = mix(COL.w, p.c, Math.min(1, Math.sqrt(d2) / 250));
       wg.fillStyle = "rgb(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + ")";
       wg.fillRect(p.x, p.y, p.s, p.s);
     }
