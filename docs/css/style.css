@@ -366,3 +366,11 @@ body.mini .side nav a.on{background:rgba(255,46,63,.16)}
 select#lg-lang{min-width:260px}
 
 .search{max-width:none;margin-right:24px}
+
+.lg-h{font:800 26px var(--disp);letter-spacing:.14em;text-transform:uppercase;margin:0 0 16px}
+#lg-form{display:grid;gap:10px}
+#lg-form input{height:48px;background:rgba(16,7,11,.85);border:1px solid var(--line2);padding:0 14px;color:var(--ink);font-size:16px;text-align:center;outline:none}
+#lg-form input:focus{border-color:var(--y);box-shadow:0 0 0 3px rgba(255,46,63,.2)}
+.lg-link{background:none;border:0;color:var(--dim);font-size:14px;padding:8px;text-decoration:underline;text-underline-offset:3px}
+.lg-link:hover{color:var(--ink)}
+#lg-step1[hidden],#lg-step2[hidden]{display:none}
