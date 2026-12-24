@@ -3,6 +3,8 @@
   "use strict";
   /* Do not let another site frame this page (GitHub Pages cannot send frame-ancestors). */
   if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { document.documentElement.innerHTML = ""; } }
+  /* Every time KRYPTIK opens it starts on the Overview, whatever page was in the address. */
+  try { if (location.hash && location.hash !== "#/overview") history.replaceState(null, "", location.pathname + location.search + "#/overview"); } catch (e) { }
   var C = window.Charts, esc = C.esc, fmt = C.fmt, PAL = C.PAL;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
