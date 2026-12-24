@@ -77,6 +77,8 @@ SOURCES = [
     {"id": "certcc", "name": "CERT/CC vulnerability notes", "group": "Advisories", "url": "https://www.kb.cert.org/vuls/atomfeed/"},
     {"id": "cccs", "name": "Canadian Cyber Centre", "group": "Advisories", "url": "https://www.cyber.gc.ca/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en"},
     {"id": "jpcert", "name": "JPCERT/CC", "group": "Advisories", "url": "https://www.jpcert.or.jp/english/rss/jpcert-en.rdf"},
+    {"id": "acsc", "name": "Australian Cyber Security Centre alerts", "group": "Advisories", "url": "https://www.cyber.gov.au/rss/alerts"},
+    {"id": "acscadv", "name": "Australian Cyber Security Centre advisories", "group": "Advisories", "url": "https://www.cyber.gov.au/rss/advisories"},
 ]
 
 MAX_AGE_DAYS = 14

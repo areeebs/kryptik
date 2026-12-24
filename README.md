@@ -44,7 +44,7 @@ Most threat intelligence sites are walled gardens, or a pile of feeds with no ex
 
 It is a **static website**. There is no server, no database, no account to pay for and nothing to install. A scheduled pipeline on GitHub collects public data, scores it and publishes it as plain files. Your browser does the rest.
 
-- 📰 **news** from 57 vendor, researcher and government sources, checked every few minutes
+- 📰 **news** from 59 vendor, researcher and government sources, checked every few minutes
 - 🎯 **threat actors**: 176 MITRE ATT&CK groups with reports, tools, techniques, CVEs and news mentions
 - 🕳️ **exploited vulnerabilities**: every CISA Known Exploited Vulnerability with an exploit probability, a priority score and a fix plan
 - 🧪 **indicators**: about 6,000 scored and aged IPs, networks, URLs, domains and file hashes from 11 public feeds
@@ -57,7 +57,7 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 | 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** |
+| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **59** |
 
 <sub>Figures from 24 December 2026. They change with every update.</sub>
 
@@ -113,7 +113,7 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 <br/>
 
-**Threat feed:** one stream from 57 sources
+**Threat feed:** one stream from 59 sources
 <img src="docs/assets/screenshots/threat-feed.jpg" alt="Threat feed"/>
 
 **Threat actors**
@@ -174,7 +174,7 @@ KRYPTIK has three parts: a **pipeline** that runs on GitHub, **static files** th
 flowchart LR
     subgraph SRC["🌐 Public sources"]
         direction TB
-        S1["News and advisories<br/>57 feeds"]
+        S1["News and advisories<br/>59 feeds"]
         S2["CISA KEV and FIRST EPSS"]
         S3["MITRE ATT and CK"]
         S4["Indicator feeds<br/>11 lists"]
@@ -272,7 +272,7 @@ flowchart LR
 | Module | Job |
 |---|---|
 | `build.py` | Indicator feeds, scoring, CISA KEV and EPSS, MITRE ATT&CK, exports, STIX, summary |
-| `news.py` and `live_news.py` | 57 news sources, actor, country and industry tagging, the fast five minute refresh |
+| `news.py` and `live_news.py` | 59 news sources, actor, country and industry tagging, the fast five minute refresh |
 | `live_alerts.py` | New CISA KEV entries and Microsoft Patch Tuesday, every five minutes |
 | `rulelib.py`, `community.py`, `sigma.py` | The detection rule library and the technique index |
 | `breaches.py` | Breach analysis: group, method, confirmation, response, country, industry |
@@ -356,7 +356,7 @@ sequenceDiagram
     participant B as Your browser
 
     T->>GH: every 5 minutes: run "Live news"
-    GH->>GH: pull 57 news feeds, CISA KEV, Patch Tuesday
+    GH->>GH: pull 59 news feeds, CISA KEV, Patch Tuesday
     GH->>PG: publish live/news.json and alerts.json
     T->>GH: every hour: run "Refresh feeds and deploy"
     GH->>GH: full build (indicators, actors, rules, breaches)
@@ -368,7 +368,7 @@ sequenceDiagram
 
 | Data | Refresh | Notes |
 |---|---|---|
-| News stories | every 5 minutes, checked in the page every 30 seconds | 57 sources |
+| News stories | every 5 minutes, checked in the page every 30 seconds | 59 sources |
 | New CISA KEV entries, Patch Tuesday | every 5 minutes | appears as a toast |
 | Indicators, exploited vulnerabilities, actors, headline numbers | every hour | many source lists only change daily |
 | Detection rules (16,811) | every hour | taken from the newest version of each repository |
