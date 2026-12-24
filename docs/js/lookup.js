@@ -166,9 +166,17 @@
   function ipPage(c, ctx) {
     var D = ctx.D, ip = c.v, view = ctx.view, v4 = isIPv4(ip);
     var scored = D.iocs.filter(function (i) { return i.t === "ip" && i.v === ip; })[0];
-    view.innerHTML = head("IP address", ip, c) + '<div id="lk-verdict"></div><div class="mt" id="lk-ext"></div><div class="grid g2 mt"><div id="lk-feeds"></div><div id="lk-net">' + card("Network", '<p class="muted">Looking up owner and location…</p>') + '</div></div><div class="grid g2 mt"><div id="lk-ports">' + card("Open ports", '<p class="muted">Asking Shodan InternetDB…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-more"></div><div class="mt" id="lk-logs"></div>';
+    view.innerHTML = head("IP address", ip, c) + '<div id="lk-verdict"></div><div class="mt" id="lk-ext"></div><div class="mt" id="lk-ni"></div><div class="grid g2 mt"><div id="lk-feeds"></div><div id="lk-net">' + card("Network", '<p class="muted">Looking up owner and location…</p>') + '</div></div><div class="grid g2 mt"><div id="lk-ports">' + card("Open ports", '<p class="muted">Asking Shodan InternetDB…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-more"></div><div class="mt" id="lk-logs"></div>';
     $("lk-ext").innerHTML = '<div class="card"><header><h2>Check it elsewhere</h2><span class="muted">opens another site. These hold more history than KRYPTIK</span></header><div class="filters">' + CHECKS.ip(encodeURIComponent(ip)).map(function (l) { return ext(l[1], l[0]); }).join("") + "</div></div>";
     mountLogs($("lk-logs"), "ip", ip);
+    if (v4) fetch("data/netintel.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (N) {
+      if (!N) return; var f = [];
+      if ((N.tor || []).indexOf(ip) >= 0) f.push(["critical", "Tor exit node", "Traffic from this address is anonymised. Treat logins and scans from it with extra care."]);
+      var a = (N.aws || []).filter(function (c) { return inCidr(ip, c[0]); })[0]; if (a) f.push(["low", "Amazon Web Services, " + a[1], "A cloud server. Attackers rent these too, so the address is cheap to rotate."]);
+      var g = (N.gcp || []).filter(function (c) { return inCidr(ip, c[0]); })[0]; if (g) f.push(["low", "Google Cloud, " + g[1], "A cloud server."]);
+      if ((N.cf || []).some(function (c) { return inCidr(ip, c); })) f.push(["low", "Cloudflare", "A proxy in front of another site, so the real server is hidden."]);
+      if (f.length) $("lk-ni").innerHTML = card("Hosting and anonymity", f.map(function (x) { return '<div class="rule"><span class="sev ' + x[0] + '">' + esc(x[1]) + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(x[2]) + "</span></div>"; }).join(""));
+    }).catch(function () { });
 
     loadLookup().then(function (L) {
       var rows = ipDetections(ip, v4, L, scored), flagged = rows.filter(function (r) { return r.flag; }), n = flagged.length;

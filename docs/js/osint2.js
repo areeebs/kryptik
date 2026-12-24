@@ -274,5 +274,5 @@
     f.onsubmit = function (e) { e.preventDefault(); fn(inp.value); };
     if (pre) { inp.value = pre; fn(pre); }
   }
-  G.Osint2 = { run: function (tool, pre, body, out) { bind(body.parentNode); bind(out); if (TOOLS[tool]) TOOLS[tool](pre, body, out); } };
+  G.Osint2 = { u: { fld: fld, area: area, kv: kv, card: card, copyBtn: copyBtn, run: run, download: download, dnsRaw: dnsRaw }, run: function (tool, pre, body, out, ctx) { bind(body.parentNode); bind(out); var f = TOOLS[tool] || (G.Osint3 && G.Osint3.tools[tool]); if (f) f(pre, body, out, ctx); } };
 })();

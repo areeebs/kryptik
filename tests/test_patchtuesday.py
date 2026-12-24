@@ -29,7 +29,7 @@ class PatchTuesday(unittest.TestCase):
         d = {"title": "Dec", "date": "2026-12-08", "critical": 1, "url": "https://x", "disclosed": [],
              "exploited": [{"id": "CVE-1", "title": "<b>x</b>", "severity": "Critical", "impact": "RCE", "cvss": 9, "fix": False, "kev": False, "mitigation": "", "steps": [], "url": "https://m/CVE-1"}]}
         html = patchtuesday.email_html(d)
-        self.assertIn("No fix listed", html)
+        self.assertIn("lists no fix", html)
         self.assertNotIn("<b>x</b>", html)
 
 

@@ -31,6 +31,7 @@ import hunts  # noqa: E402
 import news as newsmod  # noqa: E402
 import digest as digestmod
 import patchtuesday as patchmod
+import netintel as netmod
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data"
@@ -830,6 +831,10 @@ def main():
         summary["exports"].update(patchmod.run(ROOT, kev, now))
     except Exception as e:  # noqa: BLE001
         print(f"  patch tuesday failed: {e}", file=sys.stderr)
+    try:
+        summary["exports"].update(netmod.run(ROOT))
+    except Exception as e:  # noqa: BLE001
+        print(f"  netintel failed: {e}", file=sys.stderr)
     write_json(OUT / "summary.json", summary, compact=False)
     print(f"Done: {len(iocs)} IOCs, {len(kev)} KEV, {len(actors)} actors, {len(techs)} techniques")
 
