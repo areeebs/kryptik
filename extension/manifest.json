@@ -26,6 +26,6 @@
     "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'none'"
   },
   "browser_specific_settings": {
-    "gecko": { "id": "quickcheck@kryptik.invalid", "strict_min_version": "115.0" }
+    "gecko": { "id": "kryptik@areeebs.github.io", "strict_min_version": "115.0" }
   }
 }

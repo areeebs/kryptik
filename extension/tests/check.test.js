@@ -1,7 +1,7 @@
 /* Run: node extension/tests/check.test.js   Uses mocked network replies, so it needs no internet. */
 "use strict";
 var assert = require("assert");
-var C = require("../lib/checker.js"), U = require("../lib/usage.js");
+var C = require("../lib/checker.js");
 var fails = 0;
 function t(name, fn) { return Promise.resolve().then(fn).then(function () { console.log("ok   " + name); }, function (e) { fails++; console.log("FAIL " + name + "\n     " + (e && e.stack || e)); }); }
 
@@ -68,13 +68,6 @@ var NOW = Date.parse("2026-12-24T00:00:00Z");
     var allowed = /^https:\/\/(dns\.google|internetdb\.shodan\.io|ipwho\.is|rdap\.org|areeebs\.github\.io)\//;
     assert.ok(seen.length && seen.every(function (u) { return allowed.test(u); }), seen.join("\n"));
     assert.ok(!seen.some(function (u) { return u.indexOf("/path") > -1; }), "path leaked");
-  });
-  await t("usage counter: limit, day rollover", async function () {
-    var data = {}, store = { get: function (k) { var o = {}; o[k] = data[k]; return Promise.resolve(o); }, set: function (o) { Object.assign(data, o); return Promise.resolve(); } };
-    var d1 = new Date(2026, 11, 24, 10), d2 = new Date(2026, 11, 25, 9);
-    assert.ok((await U.consume(store, 2, d1)).ok); assert.ok((await U.consume(store, 2, d1)).ok);
-    var third = await U.consume(store, 2, d1); assert.ok(!third.ok && third.blocked);
-    assert.ok((await U.consume(store, 2, d2)).ok);
   });
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

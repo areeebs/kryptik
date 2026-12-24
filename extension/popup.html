@@ -10,7 +10,6 @@
 <header class="top">
   <img src="icons/k-48.png" alt="" width="28" height="28">
   <div><b>KRYPTIK</b><span>Quick Check</span></div>
-  <em id="left" class="left" title="Free checks left today"></em>
 </header>
 
 <main>
@@ -22,11 +21,6 @@
   <p class="hint">Looks the value up in public sources. The page itself is never opened.</p>
 
   <section id="out" aria-live="polite"></section>
-  <section id="paywall" hidden>
-    <h2>Daily limit reached</h2>
-    <p id="pw-text"></p>
-    <a id="pw-btn" class="btn pri" target="_blank" rel="noopener noreferrer" hidden>Upgrade</a>
-  </section>
 </main>
 
 <footer>
@@ -48,7 +42,6 @@
 
 <script src="config.js"></script>
 <script src="lib/checker.js"></script>
-<script src="lib/usage.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
