@@ -65,6 +65,7 @@
     if (!instant && window.KBG) KBG.burst();
     route();
     if (window.KBG) setTimeout(KBG.rescroll, 50);
+    if (!instant && window.Settings) Settings.welcome(u);
   }
   function doSignOut() {
     try { localStorage.removeItem("kryptik_user"); } catch (e) { }
@@ -80,14 +81,24 @@
     var s1 = $("#lg-step1"), s2 = $("#lg-step2");
     $("#enterk").onclick = function () { s1.hidden = true; s2.hidden = false; $("#login").classList.add("step2"); setTimeout(function () { var n = $("#lg-name"); if (n) n.focus(); }, 60); };
     $("#lg-back").onclick = function () { s2.hidden = true; s1.hidden = false; $("#login").classList.remove("step2"); };
+    var gd = $("#godark"), ld = $("#leavedark"); if (gd) gd.onclick = function () { location.hash = "#/osint/report"; }; if (ld) ld.onclick = function () { location.hash = "#/overview"; };
     $("#guest").onclick = function () { enter({ name: "Guest", provider: "guest" }); };
     $("#lg-form").onsubmit = function (e) { e.preventDefault(); var nm = $("#lg-name").value.trim().slice(0, 40); if (nm) enter({ name: nm, provider: "local" }); };
     var note = $("#g-note");
     if (CFG.googleClientId) {
       var sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
       sc.onload = function () {
-        google.accounts.id.initialize({ client_id: CFG.googleClientId, callback: function (r) { var p = jwt(r.credential); if (p) enter({ name: p.name || p.email, email: p.email, picture: p.picture, provider: "google" }); }, auto_select: false });
-        google.accounts.id.renderButton($("#g-btn"), { theme: "filled_black", size: "large", shape: "rectangular", width: 320, text: "continue_with" });
+        var tc = google.accounts.oauth2.initTokenClient({
+          client_id: CFG.googleClientId, scope: "openid email profile",
+          callback: function (r) {
+            if (!r || !r.access_token) { note.textContent = "Google sign in was cancelled."; return; }
+            fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + r.access_token } }).then(function (x) { return x.json(); }).then(function (p) {
+              if (!p || !p.email) throw 0; enter({ name: p.name || p.email, email: p.email, picture: p.picture, provider: "google" });
+            }).catch(function () { note.textContent = "Google sign in did not finish. Please try again."; });
+          },
+          error_callback: function () { note.textContent = "Google sign in was cancelled."; }
+        });
+        var gb = $("#g-btn"); gb.hidden = false; gb.onclick = function () { note.textContent = ""; tc.requestAccessToken({ prompt: "select_account" }); };
         note.textContent = "Your name and photo are read in your browser. KRYPTIK stores nothing on a server.";
       };
       sc.onerror = function () { note.textContent = "Google sign in could not load. You can still enter as a guest."; };
@@ -108,7 +119,7 @@
     cur = v;
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.r === v); });
     var og = v === "osint" && window.Osint ? Osint.groupOf(arg.split("/")[0]) : "";
-    $$("#nav2 a").forEach(function (a) { a.classList.toggle("on", v === "osint" && a.dataset.g === og); });
+    if (window.Ops) { Ops.sync(v === "osint"); if (v === "osint") Ops.mark(arg.split("/")[0] || "report"); }
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     fn(arg); window.scrollTo(0, 0);

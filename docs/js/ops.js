@@ -1,0 +1,59 @@
+/* KRYPTIK dark mode: the OSINT toolkit lives in its own world.
+   Entering it swaps the theme, the sidebar and the background. Leaving it brings the normal site back. */
+(function () {
+  "use strict";
+  var G = window, on = false, timer = 0, cv = null;
+  var CH = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ0123456789ABCDEF<>/{}#$%".split("");
+
+  function calm() { return document.body.classList.contains("calm") || (G.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  function fx(lines, ms) {
+    if (calm()) return;
+    var d = document.createElement("div"); d.id = "darkfx"; d.setAttribute("aria-hidden", "true"); d.innerHTML = '<div class="dfx-in"></div><div class="dfx-glitch"></div>'; document.body.appendChild(d);
+    var box = d.querySelector(".dfx-in"), i = 0;
+    (function next() { if (i < lines.length) { var p = document.createElement("div"); p.textContent = lines[i++]; box.appendChild(p); setTimeout(next, ms / (lines.length + 1)); } })();
+    setTimeout(function () { d.classList.add("out"); setTimeout(function () { d.remove(); }, 450); }, ms);
+  }
+  function startRain() {
+    if (cv || calm()) return;
+    cv = document.createElement("canvas"); cv.id = "rain"; cv.setAttribute("aria-hidden", "true"); document.body.insertBefore(cv, document.body.firstChild);
+    var g = cv.getContext("2d"), W = 0, H = 0, cols = [], fs = 15;
+    function fit() { W = cv.width = innerWidth; H = cv.height = innerHeight; cols = []; for (var i = 0; i < Math.ceil(W / fs); i++) cols.push(Math.random() * H / fs); g.fillStyle = "#020806"; g.fillRect(0, 0, W, H); }
+    fit(); addEventListener("resize", fit);
+    timer = setInterval(function () {
+      if (document.hidden) return;
+      g.fillStyle = "rgba(2,8,6,.14)"; g.fillRect(0, 0, W, H); g.font = fs + "px ui-monospace,Menlo,monospace";
+      for (var i = 0; i < cols.length; i++) {
+        var y = cols[i] * fs; g.fillStyle = Math.random() < .04 ? "#d9ffe9" : "#18ff9c"; g.fillText(CH[(Math.random() * CH.length) | 0], i * fs, y);
+        cols[i] = y > H && Math.random() > .975 ? 0 : cols[i] + 1;
+      }
+    }, 75);
+  }
+  function stopRain() { clearInterval(timer); timer = 0; if (cv) { cv.remove(); cv = null; } }
+
+  function buildNav() {
+    var O = G.Osint, host = document.getElementById("nav3"); if (!O || !host || host.getAttribute("data-built")) return;
+    var order = ["domains", "network", "brand", "people", "breach", "files", "research", "search"], html = "";
+    order.forEach(function (g) {
+      html += '<div class="n3g">$ ' + (O.groupNames[g] || g).toLowerCase() + "</div>";
+      O.tools.filter(function (t) { return t[2] === g; }).forEach(function (t) { html += '<a href="#/osint/' + t[0] + '" data-tool="' + t[0] + '"><i>›</i>' + t[1] + "</a>"; });
+    });
+    host.innerHTML = html; host.setAttribute("data-built", "1");
+  }
+  function mark(tool) { [].forEach.call(document.querySelectorAll("#nav3 [data-tool]"), function (a) { a.classList.toggle("on", a.getAttribute("data-tool") === tool); }); }
+
+  function sync(want) {
+    if (want === on) return;
+    on = want; G.__ops = want;
+    document.body.classList.toggle("ops", want); document.documentElement.classList.toggle("ops", want);
+    if (G.Settings) Settings.apply();
+    var lg = document.getElementById("leavedark"); if (lg) lg.hidden = !want;
+    if (want) {
+      fx(["> entering dark mode", "> loading the OSINT toolkit", "> 31 tools online", "> welcome, operator"], 1500);
+      buildNav(); startRain();
+    } else {
+      fx(["> leaving dark mode", "> back to the surface"], 800);
+      stopRain();
+    }
+  }
+  G.Ops = { sync: sync, mark: mark, isOn: function () { return on; } };
+})();
