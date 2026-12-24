@@ -14,34 +14,49 @@ GREY = "#6f6368"
 
 
 # ---------- shared email shell ----------
-def shell(heading: str, sub: str, rows: list[str]) -> str:
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+LINE = "#ece4e6"
+
+
+def shell(heading: str, sub: str, rows: list[str], stats: list[tuple[str, str]] | None = None) -> str:
+    tiles = ""
+    if stats:
+        cells = "".join(
+            f'<td align="center" style="padding:14px 8px;border:1px solid {LINE};border-radius:10px">'
+            f'<div style="font:800 26px/1 {FONT};color:{INK}">{h(n)}</div>'
+            f'<div style="font:12px/1.4 {FONT};color:{GREY};padding-top:5px">{h(label)}</div></td>' for n, label in stats)
+        tiles = f'<tr><td style="padding:4px 32px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="8"><tr>{cells}</tr></table></td></tr>'
     return (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
-        '<body style="margin:0;padding:0;background:#f3eff0">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3eff0"><tr><td align="center" style="padding:24px 12px">'
-        '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-top:6px solid ' + RED + '">'
-        f'<tr><td style="padding:26px 32px 4px;font:800 22px Arial,Helvetica,sans-serif;letter-spacing:.28em;color:{INK}">KRYPTIK</td></tr>'
-        f'<tr><td style="padding:14px 32px 2px;font:800 26px/1.2 Arial,Helvetica,sans-serif;color:{INK}">{h(heading)}</td></tr>'
-        f'<tr><td style="padding:0 32px 18px;font:15px/1.5 Arial,Helvetica,sans-serif;color:{GREY}">{sub}</td></tr>'
-        + "".join(rows) +
-        f'<tr><td style="padding:10px 32px 30px"><a href="{SITE}" style="display:inline-block;background:{RED};color:#ffffff;font:700 15px Arial,Helvetica,sans-serif;padding:14px 26px;text-decoration:none">Open KRYPTIK</a></td></tr>'
-        '<tr><td style="padding:18px 32px 28px;border-top:1px solid #eee4e6;font:12px/1.6 Arial,Helvetica,sans-serif;color:#9a8e93">You are getting this because you subscribed. Built from public feeds. The unsubscribe link is at the bottom of this email.</td></tr>'
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>'
+        '<body style="margin:0;padding:0;background:#f4f1f2">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1f2"><tr><td align="center" style="padding:28px 12px">'
+        '<table role="presentation" width="620" cellpadding="0" cellspacing="0" style="width:100%;max-width:620px;background:#ffffff;border-radius:14px;overflow:hidden">'
+        f'<tr><td style="background:{INK};padding:22px 32px"><span style="font:800 18px {FONT};letter-spacing:.34em;color:#ffffff">KRYPTIK</span>'
+        f'<span style="float:right;font:12px {FONT};color:#b8a9ae;padding-top:4px">Threat intelligence</span></td></tr>'
+        f'<tr><td style="height:4px;background:{RED};font-size:0;line-height:0">&nbsp;</td></tr>'
+        f'<tr><td style="padding:28px 32px 4px;font:800 28px/1.15 {FONT};color:{INK}">{h(heading)}</td></tr>'
+        f'<tr><td style="padding:2px 32px 16px;font:15px/1.55 {FONT};color:{GREY}">{sub}</td></tr>'
+        + tiles + "".join(rows) +
+        f'<tr><td style="padding:22px 32px 32px"><a href="{SITE}" style="display:inline-block;background:{RED};color:#ffffff;font:700 15px {FONT};padding:14px 28px;border-radius:999px;text-decoration:none">Open KRYPTIK</a></td></tr>'
+        f'<tr><td style="padding:18px 32px 26px;border-top:1px solid {LINE};font:12px/1.6 {FONT};color:#9a8e93">You are getting this because you subscribed. Built from public feeds; every story links to its publisher. The unsubscribe link is at the bottom of this email.</td></tr>'
         "</table></td></tr></table></body></html>"
     )
 
 
 def section(title: str) -> str:
-    return f'<tr><td style="padding:22px 32px 6px;font:700 13px Arial,Helvetica,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:{RED}">{h(title)}</td></tr>'
+    return (f'<tr><td style="padding:24px 32px 8px;font:800 12px {FONT};letter-spacing:.14em;text-transform:uppercase;color:{RED}">{h(title)}</td></tr>')
 
 
-def item(title: str, url: str, meta: str, badge: str = "") -> str:
-    return (f'<tr><td style="padding:10px 32px;border-bottom:1px solid #f0e8ea">'
-            f'<a href="{h(url)}" style="font:700 16px/1.35 Arial,Helvetica,sans-serif;color:{INK};text-decoration:none">{h(title)}</a>{badge}'
-            f'<div style="font:13px/1.5 Arial,Helvetica,sans-serif;color:{GREY};padding-top:3px">{meta}</div></td></tr>')
+def item(title: str, url: str, meta: str, badge: str = "", cta: str = "Read the source") -> str:
+    return (f'<tr><td style="padding:0 32px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-radius:10px"><tr><td style="padding:14px 16px">'
+            f'<a href="{h(url)}" style="font:700 16px/1.35 {FONT};color:{INK};text-decoration:none">{h(title)}</a>{badge}'
+            f'<div style="font:13px/1.5 {FONT};color:{GREY};padding-top:5px">{meta}</div>'
+            f'<div style="padding-top:8px"><a href="{h(url)}" style="font:700 13px {FONT};color:{RED};text-decoration:none">{h(cta)} &rarr;</a></div>'
+            "</td></tr></table></td></tr>")
 
 
 def badge(text: str, colour: str = RED) -> str:
-    return f' <span style="display:inline-block;background:{colour};color:#fff;font:700 11px Arial,sans-serif;padding:2px 7px;margin-left:6px;vertical-align:2px">{h(text)}</span>'
+    return f' <span style="display:inline-block;background:{colour};color:#fff;font:700 11px Arial,sans-serif;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:2px">{h(text)}</span>'
 
 
 # ---------- daily brief ----------
@@ -61,9 +76,9 @@ def brief_rows(names, stories, fresh):
     if fresh:
         rows.append(section("Newly exploited vulnerabilities"))
         for k in fresh:
-            b = badge("ransomware") if k.get("ransom") else ""
+            b = ""
             rows.append(item(f"{k['id']}  {k.get('name') or k['product']}", f"{SITE}#/vulns/{k['id']}",
-                             f"{h(k['vendor'])}. Priority {k['prio']} out of 100", b))
+                             f"{h(k['vendor'])}. Priority {k['prio']} out of 100", b, "See the fix plan"))
     if stories:
         rows.append(section("Top stories"))
         for n in stories:
@@ -74,7 +89,8 @@ def brief_rows(names, stories, fresh):
 
 def build_html(names, stories, fresh, counts, now):
     sub = f"{now.strftime('%A %d %B %Y')}. {counts[0]} stories in the last day and {counts[1]} newly exploited vulnerabilities this week."
-    return shell("Your daily threat brief", h(sub), brief_rows(names, stories, fresh))
+    return shell("Your daily threat brief", h(sub), brief_rows(names, stories, fresh),
+                 [(str(counts[0]), "stories in the last day"), (str(counts[1]), "newly exploited this week"), (str(len(fresh)), "listed below")])
 
 
 def build_text(names, stories, fresh, counts, now):

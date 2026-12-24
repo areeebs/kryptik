@@ -189,11 +189,13 @@
 
   /* ---------- page ---------- */
   var TOOLS = [
-    ["report", "Exposure report", "domains"], ["subs", "Subdomains", "domains"], ["dnsq", "DNS lookup", "domains"], ["certs", "Certificates", "domains"], ["rdap", "Registration", "domains"], ["mailsec", "Email security", "domains"],
+    ["report", "Exposure report", "domains"], ["subs", "Subdomains", "domains"], ["dnssec", "DNS health", "domains"], ["dangling", "Dangling DNS", "domains"], ["dnsq", "DNS lookup", "domains"], ["certs", "Certificates", "domains"], ["rdap", "Registration", "domains"], ["mailsec", "Email security", "domains"],
     ["brand", "Brand watch", "brand"], ["watch", "Daily watch", "brand"],
     ["email", "Email checker", "people"], ["headers", "Email headers", "people"], ["phone", "Phone number", "people"],
     ["breaches", "Breach explorer", "breach"], ["pwd", "Password check", "breach"],
-    ["secrets", "Secret finder", "files"], ["extract", "IOC extractor", "files"], ["defang", "Defang and refang", "files"], ["hash", "File and text hash", "files"], ["decode", "Decoder", "files"], ["urlx", "URL analyzer", "files"],
+    ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"], ["extract", "IOC extractor", "files"], ["defang", "Defang and refang", "files"], ["hash", "File and text hash", "files"], ["decode", "Decoder", "files"], ["urlx", "URL analyzer", "files"],
+    ["rdns", "Reverse DNS", "network"], ["asn", "ASN and network", "network"], ["dnsbl", "Blocklist check", "network"], ["netcheck", "Tor and cloud check", "network"], ["cidr", "CIDR calculator", "network"],
+    ["cve", "CVE lookup", "research"], ["wayback", "Website history", "research"],
     ["dorks", "Search dork builder", "search"]
   ];
   var OLD = ["report", "brand", "secrets", "watch"];
@@ -206,7 +208,7 @@
     var body = document.getElementById("os-body"), out = document.getElementById("os-out");
     function form(label, btn, note) { body.innerHTML = '<div class="card"><form id="osf" class="sub"><label class="sr" for="osd">' + label + '</label><input id="osd" placeholder="' + label + '" value="' + esc(pre) + '" required><button class="btn pri" type="submit">' + btn + '</button></form><p class="muted">' + note + "</p></div>"; }
     var last = null, isNew = OLD.indexOf(tab) < 0;
-    if (isNew) { if (G.Osint2) G.Osint2.run(tab, pre, body, out); }
+    if (isNew) { if (G.Osint2) G.Osint2.run(tab, pre, body, out, ctx); }
     else if (tab === "report") { form("yourcompany.com", "Run report", "Only look at domains you own or have permission to assess. It uses public DNS, certificate logs, registration data, Shodan InternetDB and the Have I Been Pwned breach catalogue. The domain name is sent to those services."); }
     else if (tab === "brand") { form("yourcompany.com", "Find look-alikes", "Enter your own brand domain. The generated names are sent to Google's public DNS to see which are registered."); }
     else if (tab === "secrets") {
