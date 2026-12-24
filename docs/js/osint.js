@@ -245,6 +245,6 @@
     };
     if (tab === "watch") { var w4 = wload(); w4.seen = w4.ev.length; wsave(w4); setTimeout(badge, 0); }
   }
-  G.Osint = { groupOf: groupOf, h: { dns: dns, timed: timed, certrows: certrows, subdomains: subdomains, rdap: rdap, breaches: breaches, pool: pool, cleanDomain: cleanDomain, ports: ports }, render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
+  G.Osint = { tools: TOOLS, groupNames: { domains: "domains", network: "ip and network", brand: "brand and watch", people: "email and phone", breach: "breaches", files: "files and text", research: "research", search: "search helpers" }, groupOf: groupOf, h: { dns: dns, timed: timed, certrows: certrows, subdomains: subdomains, rdap: rdap, breaches: breaches, pool: pool, cleanDomain: cleanDomain, ports: ports }, render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
   if (typeof module !== "undefined") module.exports = G.Osint;
 })();

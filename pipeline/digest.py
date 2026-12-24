@@ -50,7 +50,7 @@ def shell(heading: str, sub: str, rows: list[str], stats: list[tuple[str, str]] 
         f'<tr><td class="kgrey" style="padding:2px 32px 16px;font:15px/1.55 {FONT};color:{GREY}">{sub}</td></tr>'
         + tiles + "".join(rows) +
         f'<tr><td style="padding:22px 32px 32px"><a href="{SITE}" style="display:inline-block;background:{RED};color:#ffffff;font:700 15px {FONT};padding:14px 28px;border-radius:999px;text-decoration:none">Open KRYPTIK</a></td></tr>'
-        f'<tr><td class="kline kfoot" style="padding:18px 32px 26px;border-top:1px solid {LINE};font:12px/1.6 {FONT};color:#9a8e93">You are getting this because you subscribed. Built from public feeds; every story links to its publisher. The unsubscribe link is at the bottom of this email.</td></tr>'
+        f'<tr><td class="kline kfoot" style="padding:18px 32px 26px;border-top:1px solid {LINE};font:12px/1.6 {FONT};color:#9a8e93">You are getting this because you subscribed. Built from public feeds; every story links to its publisher. <a href="{{ unsubscribe_url }}" style="color:#9a8e93;text-decoration:underline">Unsubscribe</a> at any time.</td></tr>'
         "</table></td></tr></table></body></html>"
     )
 
