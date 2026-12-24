@@ -92,7 +92,7 @@
   function card(title, body, note) { return '<div class="card"><header><h2>' + title + "</h2>" + (note ? '<span class="muted">' + note + "</span>" : "") + "</header>" + body + "</div>"; }
   function ext(href, text) { return '<a class="btn" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + "</a>"; }
   function kv(rows) { return rows.filter(function (r) { return r[1] !== "" && r[1] != null; }).map(function (r) { return '<div class="gap"><span class="muted" style="min-width:120px">' + esc(r[0]) + '</span><b style="flex:1;font-weight:500;word-break:break-word">' + r[1] + "</b></div>"; }).join(""); }
-  function newsList(l) { return l.length ? l.slice(0, 6).map(function (n) { return '<div class="rule"><b><a href="' + esc(n.u) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a></b><span class="muted">' + esc(n.d.slice(0, 10)) + "</span></div>"; }).join("") : '<p class="muted">No story in the last two weeks mentions it.</p>'; }
+  function newsList(l) { return l.length ? l.slice(0, 6).map(function (n) { return '<div class="rule"><b><a href="' + esc(window.safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a></b><span class="muted">' + esc(n.d.slice(0, 10)) + "</span></div>"; }).join("") : '<p class="muted">No story in the last two weeks mentions it.</p>'; }
   function mentions(D, needle) { var n = needle.toLowerCase(); return (D.news.items || []).filter(function (i) { return (i.t + " " + i.x).toLowerCase().indexOf(n) >= 0; }); }
   function kqlFor(ip) { return "// Any connection to or from " + ip + "\nDeviceNetworkEvents\n| where RemoteIP == \"" + ip + "\" or LocalIP == \"" + ip + "\"\n| summarize Connections=count(), First=min(Timestamp), Last=max(Timestamp) by DeviceName, RemotePort, InitiatingProcessFileName\n| order by Connections desc"; }
   function pre(t) { return '<pre class="code"><code>' + esc(t) + "</code></pre>"; }
@@ -289,7 +289,7 @@
     if (techs.length) out += '<div class="card mt"><header><h2>ATT&amp;CK techniques</h2></header>' + techs.map(function (t) { return '<div class="rule"><span class="mono"><a href="#/hunts/' + esc(t.id) + '">' + esc(t.id) + "</a></span><b>" + esc(t.name) + '</b><span class="muted">' + t.actors + " actors</span></div>"; }).join("") + "</div>";
     if (inds.length) out += '<div class="card mt"><header><h2>Indicators</h2></header>' + inds.map(function (i) { return '<div class="rule"><span class="mono"><a href="#/iocs" data-ioc="' + esc(i.t + "|" + i.v) + '">' + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp") : i.v) + "</a></span>" + sev(i.b) + "</div>"; }).join("") + "</div>";
     if (news.length) out += '<div class="card mt"><header><h2>News</h2><span class="muted">' + news.length + " stories</span></header>" + news.slice(0, 25).map(function (n) {
-      return '<div class="rule"><b><a href="' + esc(n.u) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a></b><span class="muted">' + esc((n.co || []).concat(n["in"] || []).join(" · ")) + " " + esc(n.d.slice(0, 10)) + "</span></div>";
+      return '<div class="rule"><b><a href="' + esc(window.safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a></b><span class="muted">' + esc((n.co || []).concat(n["in"] || []).join(" · ")) + " " + esc(n.d.slice(0, 10)) + "</span></div>";
     }).join("") + "</div>";
     ctx.view.innerHTML = out;
   }

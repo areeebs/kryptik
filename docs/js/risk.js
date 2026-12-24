@@ -231,7 +231,7 @@
         '<h4 style="margin:12px 0 6px">Groups seen in these stories</h4><div class="tags">' + actors(seen) + "</div>" +
         (ind ? '<h4 style="margin:14px 0 6px">Groups whose profiles list ' + esc(ind) + "-like targets</h4><div class=\"tags\">" + actors(target) + "</div>" : "") +
         (cl.length ? '<h4 style="margin:14px 0 6px">Vulnerabilities named in these stories</h4><div class="tags">' + cl.map(function (c) { return '<a class="pill" href="#/vulns/' + esc(c) + '">' + esc(c) + (kevById[c] ? " exploited" : "") + "</a>"; }).join(" ") + "</div>" : "") +
-        '<h4 style="margin:14px 0 6px">Stories</h4>' + m.slice(0, 8).map(function (s) { return '<div class="rule"><b><a href="' + esc(s.u) + '" target="_blank" rel="noopener noreferrer">' + esc(s.t) + '</a></b><span class="muted">' + esc(s.d.slice(0, 10)) + "</span></div>"; }).join("") + (m.length ? "" : '<p class="muted">No stories in the last two weeks match both.</p>') + "</div>";
+        '<h4 style="margin:14px 0 6px">Stories</h4>' + m.slice(0, 8).map(function (s) { return '<div class="rule"><b><a href="' + esc(window.safeUrl(s.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(s.t) + '</a></b><span class="muted">' + esc(s.d.slice(0, 10)) + "</span></div>"; }).join("") + (m.length ? "" : '<p class="muted">No stories in the last two weeks match both.</p>') + "</div>";
     }
 
     function draw() {

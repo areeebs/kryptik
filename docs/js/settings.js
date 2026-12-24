@@ -67,6 +67,7 @@
     f_send: ["Send", "发送", "Enviar", "भेजें", "Envoyer", "إرسال", "Enviar", "Отправить", "Senden", "送信", "Gönder"],
     f_thanks: ["Thank you. Your message was sent.", "谢谢。你的留言已发送。", "Gracias. Tu mensaje fue enviado.", "धन्यवाद। आपका संदेश भेज दिया गया।", "Merci. Votre message a été envoyé.", "شكراً لك. تم إرسال رسالتك.", "Obrigado. Sua mensagem foi enviada.", "Спасибо. Сообщение отправлено.", "Danke. Deine Nachricht wurde gesendet.", "ありがとうございます。送信しました。", "Teşekkürler. Mesajın gönderildi."]
   };
+  var ENG = {"en": "English", "zh": "Chinese", "es": "Spanish", "hi": "Hindi", "fr": "French", "ar": "Arabic", "pt": "Portuguese", "ru": "Russian", "de": "German", "ja": "Japanese", "tr": "Turkish"};
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
   function load() { var p = {}; try { p = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { } var o = {}; Object.keys(DEF).forEach(function (k) { o[k] = p[k] === undefined ? DEF[k] : p[k]; }); return o; }
   var P = load();
@@ -76,6 +77,7 @@
   function sysDark() { return !G.matchMedia || G.matchMedia("(prefers-color-scheme: dark)").matches; }
   function applyLang() {
     document.documentElement.lang = P.lang;
+    document.documentElement.dir = P.lang === "ar" ? "rtl" : "ltr";
     [].forEach.call(document.querySelectorAll("[data-t]"), function (el) { el.textContent = t(el.getAttribute("data-t")); });
     [].forEach.call(document.querySelectorAll("[data-tp]"), function (el) { el.setAttribute("placeholder", t(el.getAttribute("data-tp"))); });
   }
@@ -83,7 +85,7 @@
     var d = document.documentElement, th = P.theme === "system" ? (sysDark() ? "dark" : "light") : P.theme;
     if (G.__ops) th = "dark";
     d.setAttribute("data-theme", th);
-    var a = ACCENTS[P.accent] || ACCENTS.red; d.style.setProperty("--y", G.__ops ? "#b78cff" : a[0]); d.style.setProperty("--accent", a[0]);
+    var a = ACCENTS[P.accent] || ACCENTS.red; d.style.setProperty("--y", a[0]); d.style.setProperty("--accent", a[0]);
     d.style.setProperty("--ui-zoom", String(P.size / 100));
     document.body && document.body.classList.toggle("dense", !!P.dense);
     document.body && document.body.classList.toggle("calm", !!P.calm);
@@ -168,7 +170,7 @@
       row(esc(t("r_motion")), "Turns off animation, including the moving logo.", sw("calm", P.calm));
     if (sec === "notifications") return '<h3 class="kh">' + esc(t("s_notif")) + "</h3>" + row(esc(t("nt_toast")), "A small notice when new stories arrive while you are on the site.", sw("toasts", P.toasts)) +
       row(esc(t("nt_desk")), "A system notification when something new arrives and this tab is in the background. Your browser asks permission.", sw("desktop", P.desktop)) + '<p class="ks" style="margin-top:14px">Email alerts need a subscription. Use the sign-up on the Integrations page.</p>';
-    if (sec === "language") return '<h3 class="kh">' + esc(t("l_display")) + '</h3><div class="klang">' + LANGS.map(function (l) { return '<button type="button" data-set="lang" data-v="' + l[0] + '"' + (P.lang === l[0] ? ' class="on"' : "") + ">" + esc(l[1]) + "</button>"; }).join("") + '</div><p class="ks" style="margin-top:16px;max-width:520px">The menus, settings, search box and welcome message are translated. News, vulnerability data and the tool pages stay in English because they come from public sources. Use your browser\'s translate feature to read those in your language. Indicators, CVE numbers and code never change.</p>';
+    if (sec === "language") return '<h3 class="kh">' + esc(t("l_display")) + '</h3><div class="klang">' + LANGS.map(function (l) { return '<button type="button" data-set="lang" data-v="' + l[0] + '"' + (P.lang === l[0] ? ' class="on"' : "") + '><span class="ln">' + esc(l[1]) + '</span><span class="le">' + esc(ENG[l[0]]) + '</span><svg class="lc" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>'; }).join("") + '</div><p class="ks" dir="auto" style="margin-top:16px;max-width:520px">The menus, settings, search box and welcome message are translated. News, vulnerability data and the tool pages stay in English because they come from public sources. Use your browser\'s translate feature to read those in your language. Indicators, CVE numbers and code never change.</p>';
     var it = stored();
     return '<h3 class="kh">' + esc(t("s_privacy")) + '</h3><p class="ks" style="margin-bottom:12px">KRYPTIK has no server and no account database. Everything below is stored only in this browser. Nothing is sent to us.</p>' +
       '<div class="kstore">' + (it.length ? it.map(function (x) { return '<div class="krow slim"><div class="kt">' + esc(LABEL[x[0]] || x[0]) + '</div><div class="ks">' + (x[1] > 1024 ? Math.round(x[1] / 1024) + " KB" : x[1] + " bytes") + "</div></div>"; }).join("") : '<div class="ks">Nothing is stored yet.</div>') + "</div>" +

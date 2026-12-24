@@ -10,6 +10,7 @@
   var GCOL = { "News": "#ff9a8a", "Threat intel": "#3f8cff", "Advisories": "#ff2e3f" };
 
   /* ---------- helpers ---------- */
+  window.safeUrl = safeUrl;
   function safeUrl(u) { try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch (e) { return "#"; } }
   function ext(u, text, cls) { return '<a class="' + (cls || "") + '" href="' + esc(safeUrl(u)) + '" target="_blank" rel="noopener noreferrer">' + text + "</a>"; }
   function ago(iso) { var s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; var d = Math.round(s / 86400); return d + (d === 1 ? " day ago" : " days ago"); }
@@ -19,7 +20,7 @@
   function download(name, text, type) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }
   function code(text, lang) { return '<div class="code"><button class="cp" data-copy>Copy</button><pre aria-label="' + esc(lang || "code") + '">' + esc(text) + "</pre></div>"; }
   function pill(t, cls, href) { return href ? '<a class="pill ' + (cls || "") + '" href="' + esc(href) + '">' + esc(t) + "</a>" : '<span class="pill ' + (cls || "") + '">' + esc(t) + "</span>"; }
-  function srcBadge(s) { var m = IDX.src[s] || {}; return '<span class="st-src" style="color:' + (GCOL[m.group] || "#dbe9f7") + '" data-tip="' + esc(m.name || s) + '">' + esc(SRC[s] || s) + "</span>"; }
+  function srcBadge(s) { var m = IDX.src[s] || {}; return '<span class="st-src' + ((SRC[s] || s).length > 3 ? ' long' : '') + '" style="color:' + (GCOL[m.group] || "#dbe9f7") + '" data-tip="' + esc(m.name || s) + '">' + esc(SRC[s] || s) + "</span>"; }
   function load(u, d) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }).catch(function () { return d; }); }
 
   function story(n, o) {
