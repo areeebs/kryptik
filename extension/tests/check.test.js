@@ -38,6 +38,19 @@ var NOW = Date.parse("2026-12-24T00:00:00Z");
     var d = await C.check("159.65.1.1", Object.assign({ fetch: base("159.65.1.1") }, o)); assert.deepStrictEqual(d.anon, []); assert.ok(d.ranges.indexOf("DigitalOcean") >= 0 && /Data center/.test(d.network.usage));
     var e = await C.check("130.35.9.9", Object.assign({ fetch: base("130.35.9.9") }, o)); assert.ok(e.ranges[0] === "Oracle Cloud us-ashburn-1");
   });
+  await t("provider VPN server lists and Tor entry relays are named", async function () {
+    var N3 = { tor: ["5.5.5.5"], torguard: ["6.6.6.0/24"], vpn: { nord: ["7.7.7.0/24"], mullvad: ["8.8.8.0/25"], proton: ["9.9.9.9/32"], surfshark: [], pia: ["4.4.4.4/32"] }, aws: [], gcp: [], cf: [], updated: "x" };
+    var mk = function () { return mock({ "internetdb": { ports: [], vulns: [], tags: [] }, "ipwho.is": { success: true, connection: { org: "Hosting Co" } }, "dns.google": { Status: 3 }, "netintel": N3 }); };
+    var o = { fetch: mk(), now: NOW, netintelUrl: "https://x/netintel" };
+    var n = await C.check("7.7.7.20", o); assert.ok(n.anon.some(function (a) { return a.kind === "NordVPN server" && a.sure; }) && n.network.usage === "Commercial VPN server");
+    var m = await C.check("8.8.8.100", o); assert.ok(m.anon.some(function (a) { return a.kind === "Mullvad VPN server"; }));
+    var pr = await C.check("9.9.9.9", o); assert.ok(pr.anon.some(function (a) { return a.kind === "Proton VPN server"; }));
+    var pi = await C.check("4.4.4.4", o); assert.ok(pi.anon.some(function (a) { return /Private Internet Access/.test(a.kind); }));
+    var g = await C.check("6.6.6.6", o); assert.ok(g.anon.some(function (a) { return /Tor entry/.test(a.kind); }));
+    var tx = await C.check("5.5.5.5", o); assert.ok(tx.anon.some(function (a) { return a.kind === "Tor exit node"; }));
+    var dedupe = await C.check("7.7.7.21", Object.assign({}, o, { fetch: mock({ "internetdb": { ports: [], vulns: [], tags: ["vpn", "proxy"] }, "ipwho.is": { success: true }, "dns.google": { Status: 3 }, "netintel": N3 }) })); assert.strictEqual(dedupe.anon.length, 1, JSON.stringify(dedupe.anon));
+    var none = await C.check("1.2.3.4", o); assert.deepStrictEqual(none.anon, []);
+  });
   await t("URL result shows the domain only but keeps the full URL for feed matching", async function () {
     var L = { ip: {}, cidr: [], url: ["http://bad.example/login.php"], ipsum_level: {} };
     var r = await C.check("http://bad.example/login.php?x=1", { fetch: mock({ "dns.google": { Status: 3 }, "rdap.org": {} }), now: NOW, getLookup: function () { return L; } });

@@ -61,7 +61,7 @@
   };
   T.netcheck = function (pre, body, out) {
     var u = U();
-    body.innerHTML = u.area("t", "IP addresses", "One IPv4 address per line", '<button class="btn pri" data-go type="button">Check addresses</button>', "Tells you which of your addresses are Tor exit nodes or belong to AWS, Google Cloud or Cloudflare. The lists refresh with each data update.");
+    body.innerHTML = u.area("t", "IP addresses", "One IPv4 address per line", '<button class="btn pri" data-go type="button">Check addresses</button>', "Tells you which of your addresses are Tor exit or entry nodes, commercial VPN servers (NordVPN, Mullvad, Proton, Surfshark, Private Internet Access), Apple iCloud Private Relay, or belong to AWS, Google Cloud, Oracle, DigitalOcean, Fastly or Cloudflare. IPv4 only. The lists refresh with each data update.");
     function go() {
       var ips = (body.querySelector("#t").value.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) || []).filter(ip4).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 200);
       if (!ips.length) return out.innerHTML = u.card("Network check", '<div class="empty">Enter at least one IPv4 address.</div>');
@@ -70,9 +70,17 @@
         var tor = {}; (N.tor || []).forEach(function (x) { tor[x] = 1; });
         var rows = ips.map(function (ip) {
           var f = []; if (tor[ip]) f.push(["Tor exit node", "critical"]);
+          function hit(list) { return (list || []).some(function (c) { return inCidr(ip, Array.isArray(c) ? c[0] : c); }); }
+          if (hit(N.torguard)) f.push(["Tor entry relay", "high"]);
+          var VN = { nord: "NordVPN server", mullvad: "Mullvad VPN server", proton: "Proton VPN server", surfshark: "Surfshark VPN server", pia: "Private Internet Access VPN server" };
+          Object.keys(N.vpn || {}).forEach(function (k) { if (hit(N.vpn[k])) f.push([VN[k] || k, "medium"]); });
+          if (hit(N.icloud)) f.push(["Apple iCloud Private Relay", "low"]);
           var a = (N.aws || []).filter(function (c) { return inCidr(ip, c[0]); })[0]; if (a) f.push(["AWS " + a[1], "low"]);
           var g = (N.gcp || []).filter(function (c) { return inCidr(ip, c[0]); })[0]; if (g) f.push(["Google Cloud " + g[1], "low"]);
-          if ((N.cf || []).some(function (c) { return inCidr(ip, c); })) f.push(["Cloudflare", "low"]);
+          var oc = (N.oracle || []).filter(function (c) { return inCidr(ip, c[0]); })[0]; if (oc) f.push(["Oracle Cloud " + oc[1], "low"]);
+          if (hit(N.do)) f.push(["DigitalOcean", "low"]);
+          if (hit(N.fastly)) f.push(["Fastly", "low"]);
+          if (hit(N.cf)) f.push(["Cloudflare", "low"]);
           return { ip: ip, f: f };
         });
         var hit = rows.filter(function (r) { return r.f.length; }).length;

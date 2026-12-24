@@ -235,7 +235,7 @@
     addExtras(r, out);
   }
 
-  function checkOpts() { return { fetch: window.fetch.bind(window), getLookup: getLookup, kevUrl: CFG.kevUrl, netintelUrl: CFG.netintelUrl }; }
+  function checkOpts() { return { fetch: window.fetch.bind(window), getLookup: getLookup, getNetintel: function () { return getData("netintel", CFG.netintelUrl); }, kevUrl: CFG.kevUrl, netintelUrl: CFG.netintelUrl }; }
   // A sentence or a copied block: pick out the indicator instead of failing.
   function pickFromText(value) {
     var ex = EXT.extractIocs(value, 12), out = $("out"); out.textContent = "";

@@ -141,19 +141,24 @@
     return get(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
   }
   // VPN, proxy and relay detection. "published" means the operator or Tor Project publishes the list; "likely" is a hint only.
-  var VPN_BRANDS = /(nord ?vpn|nord security|express ?vpn|surfshark|proton ?(vpn|ag)|mullvad|windscribe|cyberghost|ipvanish|tunnelbear|private internet access|hide\.me|hotspot shield|hidemyass|purevpn|vyprvpn|opera software)/i;
+  var VPN_BRANDS = /(nord ?vpn|nord security|express ?vpn|surfshark|proton ?(vpn|ag)|mullvad|windscribe|cyberghost|ipvanish|tunnelbear|private internet access|hide\.me|hotspot shield|hidemyass|purevpn|vyprvpn|opera software|surfeasy)/i;
   function anonymizers(ranges, tags, net) {
     var out = [], r = ranges.join(" ");
     if (/Tor exit/.test(r)) out.push({ kind: "Tor exit node", basis: "Tor Project's published list", sure: true });
     if (/iCloud Private Relay/.test(r)) out.push({ kind: "Apple iCloud Private Relay", basis: "Apple's published ranges", sure: true });
-    (tags || []).forEach(function (t) { if (/^(vpn|proxy)$/i.test(t)) out.push({ kind: t.toUpperCase() + " server", basis: "Shodan tag, not confirmed", sure: false }); });
+    if (/Tor entry relay/.test(r)) out.push({ kind: "Tor entry (guard) relay", basis: "Tor Project's relay list", sure: true });
+    ranges.forEach(function (x) { if (/ server$/.test(x) && /VPN|Private Internet Access/.test(x)) out.push({ kind: x, basis: "the provider's own server list", sure: true }); });
+    var named = out.some(function (a) { return /VPN|Private Internet Access|Private Relay/.test(a.kind); });
+    (tags || []).forEach(function (t) { if (!named && /^(vpn|proxy)$/i.test(t)) out.push({ kind: t.toUpperCase() + " server", basis: "Shodan tag, not confirmed", sure: false }); });
     var text = net ? [net.org, net.isp, net.domain].join(" ") : "", m = VPN_BRANDS.exec(text);
     if (m) out.push({ kind: "Network owned by " + m[1], basis: "network owner name, a hint only", sure: false });
     return out;
   }
   function usageType(ranges) {
     var r = ranges.join(" ");
-    if (/Tor/.test(r)) return "Tor exit node";
+    if (/Tor exit/.test(r)) return "Tor exit node";
+    if (/Tor entry/.test(r)) return "Tor entry relay";
+    if (/VPN|Private Internet Access/.test(r)) return "Commercial VPN server";
     if (/iCloud Private Relay/.test(r)) return "Apple iCloud Private Relay (shared by many real users)";
     if (/Cloudflare|Fastly/.test(r)) return "CDN / proxy";
     if (/AWS|Google Cloud|DigitalOcean|Oracle Cloud/.test(r)) return "Data center / cloud (" + ranges.filter(function (x) { return !/Tor/.test(x); }).join(", ") + ")";
@@ -221,7 +226,7 @@
     var isIpTarget = !!p.ip, domain = isIpTarget ? null : registrable(p.host);
     var dnsP = isIpTarget ? Promise.resolve({ ips: [p.ip], status: 0 }) : dnsA(get, p.host);
     var ageP = isIpTarget ? Promise.resolve(null) : rdapAge(get, domain, now);
-    var niP = netintel(get, opts.netintelUrl || (G.KRYPTIK_CONFIG && G.KRYPTIK_CONFIG.netintelUrl));
+    var niP = opts.getNetintel ? Promise.resolve().then(opts.getNetintel).catch(function () { return null; }) : netintel(get, opts.netintelUrl || (G.KRYPTIK_CONFIG && G.KRYPTIK_CONFIG.netintelUrl));
     var lkP = opts.getLookup ? Promise.resolve().then(opts.getLookup).catch(function () { return null; }) : Promise.resolve(null);
 
     return Promise.all([dnsP, ageP, niP, lkP]).then(function (r) {
@@ -252,6 +257,9 @@
         if ((N.do || []).some(function (c) { return inCidr(first, c); })) ranges.push("DigitalOcean");
         if ((N.fastly || []).some(function (c) { return inCidr(first, c); })) ranges.push("Fastly");
         var oc = (N.oracle || []).filter(function (c) { return inCidr(first, c[0]); })[0]; if (oc) ranges.push("Oracle Cloud " + oc[1]);
+        if ((N.torguard || []).some(function (c) { return inCidr(first, c); })) ranges.push("Tor entry relay");
+        var VPNN = { nord: "NordVPN", mullvad: "Mullvad VPN", proton: "Proton VPN", surfshark: "Surfshark VPN", pia: "Private Internet Access VPN" };
+        Object.keys(N.vpn || {}).forEach(function (k) { if ((N.vpn[k] || []).some(function (c) { return inCidr(first, c); })) ranges.push((VPNN[k] || k) + " server"); });
         if (N.tor && !N.tor.length) notes.push("The Tor exit list is empty in the current KRYPTIK data, so Tor was not checked.");
       } else if (!N) failed.push("network ranges (KRYPTIK data)");
       out.ranges = ranges;
