@@ -712,3 +712,21 @@ body.tv .main-col{width:100%}
 #tv-exit{position:fixed;right:14px;bottom:14px;z-index:90;opacity:.25;transition:opacity .2s;background:rgba(0,0,0,.6);color:#fff;border:1px solid var(--line2);border-radius:4px;padding:8px 14px;font:inherit;cursor:pointer}
 #tv-exit:hover,body.tv:hover #tv-exit{opacity:1}
 .tvbtn{border-color:var(--y)!important;color:var(--y)}
+
+/* the OSINT groups live only inside Go dark */
+.side nav.nav3{display:none}
+body.ops .side nav.nav3{display:block}
+
+/* compact coverage matrix */
+.hm{display:grid;gap:10px}
+.hm-row{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:start}
+.hm-lab{padding-top:4px}.hm-lab b{display:block;font:700 15px var(--disp);letter-spacing:.04em}.hm-lab span{font-size:12px;color:var(--mute)}
+.hm-cells{display:flex;flex-wrap:wrap;gap:5px}
+.hm-c{min-width:64px;padding:6px 8px;border-radius:4px;border:1px solid var(--line2);background:rgba(255,255,255,.03);font:600 11.5px ui-monospace,Menlo,monospace;color:var(--dim);text-align:center;transition:transform .1s,border-color .1s}
+.hm-c:hover{transform:translateY(-1px);border-color:var(--ink);color:var(--ink)}
+.hm-c.cov{background:rgba(63,140,255,.34);border-color:rgba(63,140,255,.7);color:var(--ink)}
+.hm-c.gapx{background:rgba(255,46,63,.16);border-color:rgba(255,46,63,.9);color:var(--ink)}
+@media(max-width:760px){.hm-row{grid-template-columns:1fr;gap:4px}}
+html[data-theme=light] .hm-c{background:#fff;color:#5f4c52}
+html[data-theme=light] .hm-c.cov{background:#cfe0ff;color:#102a5c}
+html[data-theme=light] .hm-c.gapx{background:#ffdadd;color:#7d0c1b}

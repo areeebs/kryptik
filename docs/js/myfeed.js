@@ -169,7 +169,7 @@
     function draw() {
       var b = board(), cfg = S.cfg, accent = cfg.accent || "";
       ctx.view.innerHTML = '<div class="ph"><h1 contenteditable="false">' + esc(cfg.title || "My feed") + '</h1><p>Build any page you like. Add widgets, size them, colour them, drag them into place and point them at your own sources. Saved in this browser only.</p></div>' +
-        '<div class="tags" style="margin-bottom:12px">' + S.boards.map(function (x) { return '<button class="pill' + (x.id === S.active ? " on" : "") + '" data-act="board" data-b="' + x.id + '" type="button">' + esc(x.name) + "</button>"; }).join("") + '<button class="pill" data-act="newboard" type="button">+ New board</button><button class="pill" data-act="preset" type="button">+ SOC wall preset</button><button class="pill tvbtn" data-act="tv" type="button">TV mode</button><button class="pill" data-act="renameboard" type="button">Rename</button>' + (S.boards.length > 1 ? '<button class="pill" data-act="delboard" type="button">Delete board</button>' : "") + "</div>" +
+        '<div class="tags" style="margin-bottom:12px">' + S.boards.map(function (x) { return '<button class="pill' + (x.id === S.active ? " on" : "") + '" data-act="board" data-b="' + x.id + '" type="button">' + esc(x.name) + "</button>"; }).join("") + '<select id="mf-nb" class="pill" aria-label="Add a board"><option value="">+ Add a board</option><option value="blank">Blank board</option><option value="soc">SOC wall (made for a TV)</option></select><button class="pill tvbtn" data-act="tv" type="button">TV mode</button><button class="pill" data-act="renameboard" type="button">Rename</button>' + (S.boards.length > 1 ? '<button class="pill" data-act="delboard" type="button">Delete board</button>' : "") + "</div>" +
         '<div class="filters" style="margin-bottom:14px"><select id="mf-type">' + Object.keys(TYPES).map(function (k) { return '<option value="' + k + '">' + esc(TYPES[k]) + "</option>"; }).join("") + '</select><button class="btn pri" data-act="add" type="button">Add widget</button><button class="btn" data-act="theme" type="button">Page style</button><button class="btn" data-act="export" type="button">Copy setup</button><button class="btn" data-act="import" type="button">Paste setup</button><button class="btn" data-act="reset" type="button">Reset</button></div>' +
         (open.__theme ? '<div class="card" style="margin-bottom:14px"><header><h2>Page style</h2></header><label class="muted">Page title</label><input data-cfg="title" value="' + esc(cfg.title || "") + '" style="width:100%"><label class="muted" style="display:block;margin-top:10px">Accent colour</label><select data-cfg="accent">' + Object.keys(COLORS).map(function (k) { return '<option value="' + k + '"' + (accent === k ? " selected" : "") + ">" + (k ? COLORS[k] : "KRYPTIK red") + "</option>"; }).join("") + '</select><label style="display:block;margin:12px 0"><input type="checkbox" data-cfg="dense"' + (cfg.dense ? " checked" : "") + '> Compact spacing</label><button class="btn pri" data-act="applytheme" type="button">Apply</button></div>' : "") +
         '<div id="mf-grid" style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:' + (cfg.dense ? 10 : 18) + 'px;' + (accent ? "--y:" + accent + ";" : "") + '">' + b.w.map(function (w) {
@@ -183,7 +183,7 @@
       var chk = e.target.closest("[data-chk]");
       if (chk) { var cw = board().w.filter(function (x) { return x.id === chk.closest("[data-id]").getAttribute("data-id"); })[0], idx = +chk.getAttribute("data-chk"); cw.o = cw.o || {}; var dn = cw.o.done || []; var p = dn.indexOf(idx); if (p >= 0) dn.splice(p, 1); else dn.push(idx); cw.o.done = dn; save(S); draw(); return; }
       var bt = e.target.closest("[data-act]"); if (!bt) return; var act = bt.getAttribute("data-act"), card = bt.closest("[data-id]"), id = card && card.getAttribute("data-id"), bd = board(), i = bd.w.findIndex(function (x) { return x.id === id; });
-      if (act === "tv") { startTv(); return; }
+      if (act === "tv") { tvIntro(); return; }
       if (act === "preset") { var pw = function (type, title, w, o, c, h) { return { id: uid(), type: type, title: title, o: o || {}, w: w, c: c || "", h: h || "" }; }; var nb = { id: uid(), name: "SOC wall", w: [pw("stat", "Newly exploited this week", 3, { metric: "kev_week" }, "#ff2e3f"), pw("stat", "Stories in the last day", 3, { metric: "stories24" }, "#3f8cff"), pw("stat", "Critical indicators", 3, { metric: "crit" }, "#f2b230"), pw("patch", "Patch Tuesday", 3, {}, "#34c77b"), pw("pressure", "Threat pressure", 4, {}, "#ff2e3f"), pw("stories", "Top stories", 8, { n: 6 }, ""), pw("kev", "Newly exploited", 4, { n: 6 }, ""), pw("newioc", "New indicators", 4, { n: 6 }, "#f2b230"), pw("toptech", "Techniques in new exploits", 4, { n: 6 }, "#3f8cff"), pw("ransom", "Ransomware linked", 6, { n: 5 }, "#ff7a3d"), pw("topactors", "Highest risk groups", 6, { n: 5 }, ""), pw("feedhealth", "Source health", 4, {}, "")] }; S.boards.push(nb); S.active = nb.id; save(S); draw(); return; }
       if (act === "add") { var t = document.getElementById("mf-type").value, w = { id: uid(), type: t, title: TYPES[t].replace(/ \(.*/, ""), o: { n: 6 }, w: t === "stat" || t === "clock" || t === "countdown" || t === "lookup" ? 4 : 6 }; bd.w.push(w); open[w.id] = ["stories", "kev"].indexOf(t) < 0; }
       else if (act === "del") bd.w.splice(i, 1);
@@ -233,6 +233,21 @@
       tick(); tv.a = setInterval(tick, 1000); tv.b = setInterval(draw, 60000);
       if (S.boards.length > 1) tv.c = setInterval(function () { var i = S.boards.findIndex(function (x) { return x.id === S.active; }); S.active = S.boards[(i + 1) % S.boards.length].id; draw(); }, 30000);
       document.addEventListener("keydown", tvKey); addEventListener("hashchange", stopTv); draw();
+    }
+    function tvIntro() {
+      var n = S.boards.length, shown = window.Ops && Ops.fx ? Ops.fx(["> entering TV mode", "> " + n + (n === 1 ? " board" : " boards") + " ready", "> data refreshes every minute", "> press Esc to leave"], 1800) : false;
+      if (shown) setTimeout(startTv, 950); else startTv();
+    }
+    ctx.view.addEventListener("change", function (e) {
+      if (e.target.id !== "mf-nb" || !e.target.value) return;
+      var kind = e.target.value; e.target.value = "";
+      if (kind === "blank") { var nm = prompt("Name the new board"); if (!nm) return; var b1 = { id: uid(), name: nm.slice(0, 30), w: [] }; S.boards.push(b1); S.active = b1.id; save(S); draw(); }
+      else if (kind === "soc") { var bt = ctx.view.querySelector('[data-act="preset"]'); presetBoard(); }
+    });
+    function presetBoard() {
+      var pw = function (type, title, w, o, c, h) { return { id: uid(), type: type, title: title, o: o || {}, w: w, c: c || "", h: h || "" }; };
+      var nb = { id: uid(), name: "SOC wall", w: [pw("stat", "Newly exploited this week", 3, { metric: "kev_week" }, "#ff2e3f"), pw("stat", "Stories in the last day", 3, { metric: "stories24" }, "#3f8cff"), pw("stat", "Critical indicators", 3, { metric: "crit" }, "#f2b230"), pw("patch", "Patch Tuesday", 3, {}, "#34c77b"), pw("pressure", "Threat pressure", 4, {}, "#ff2e3f"), pw("stories", "Top stories", 8, { n: 6 }, ""), pw("kev", "Newly exploited", 4, { n: 6 }, ""), pw("newioc", "New indicators", 4, { n: 6 }, "#f2b230"), pw("toptech", "Techniques in new exploits", 4, { n: 6 }, "#3f8cff"), pw("ransom", "Ransomware linked", 6, { n: 5 }, "#ff7a3d"), pw("topactors", "Highest risk groups", 6, { n: 5 }, ""), pw("feedhealth", "Source health", 4, {}, "")] };
+      S.boards.push(nb); S.active = nb.id; save(S); draw();
     }
     draw();
   }

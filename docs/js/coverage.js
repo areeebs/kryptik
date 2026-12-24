@@ -110,12 +110,12 @@
         return '<div class="cbar"><span>' + esc(IDX.names[tac] || tac) + '</span><i><u style="width:' + p.toFixed(1) + '%"></u></i><b>' + n + "/" + l.length + "</b></div>";
       }).join("") + '</div><div class="card"><header><h2>Where to focus</h2><span class="muted">techniques actors use most that no rule of yours covers</span></header>' + gaps() + "</div></div>";
 
-      html += '<div class="card mt"><header><h2>Your matrix</h2><span class="muted"><span class="sw cov"></span> covered &nbsp; <span class="sw gapx"></span> used by 3 or more actors and not covered</span></header><div class="matrix" id="cm">' + order.map(function (tac) {
+      html += '<div class="card mt"><header><h2>Your matrix</h2><span class="muted"><span class="sw cov"></span> covered &nbsp; <span class="sw gapx"></span> used by 3 or more actors and not covered &nbsp; grey: not covered, fewer actors</span></header><div class="hm" id="cm">' + order.map(function (tac) {
         var l = parents.filter(function (t) { return t.tactics.indexOf(tac) >= 0; }).sort(function (a, b) { return b.actors - a.actors; });
-        return '<div class="mcol"><div class="mh"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.filter(function (t) { return cov[t.id]; }).length + "/" + l.length + "</span></div>" + l.map(function (t) {
+        return '<div class="hm-row"><div class="hm-lab"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.filter(function (t) { return cov[t.id]; }).length + "/" + l.length + '</span></div><div class="hm-cells">' + l.map(function (t) {
           var c = cov[t.id], tip = c ? c + " rule(s) cover this" : t.actors + " actors use this, no rule of yours covers it";
-          return '<a class="mt-c' + (c ? " cov" : t.actors >= 3 ? " gapx" : "") + '" href="#/hunts/' + esc(t.id) + '" data-tip="' + esc(t.name + ": " + tip) + '">' + esc(t.name) + "<small>" + esc(t.id) + (c ? " · " + c : "") + "</small></a>";
-        }).join("") + "</div>";
+          return '<a class="hm-c' + (c ? " cov" : t.actors >= 3 ? " gapx" : "") + '" href="#/hunts/' + esc(t.id) + '" data-tip="' + esc(t.id + " " + t.name + ": " + tip) + '" aria-label="' + esc(t.name + ", " + tip) + '">' + esc(t.id) + "</a>";
+        }).join("") + "</div></div>";
       }).join("") + "</div></div>";
 
       /* hunts */

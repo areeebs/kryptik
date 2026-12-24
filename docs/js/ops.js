@@ -7,11 +7,12 @@
 
   function calm() { return document.body.classList.contains("calm") || (G.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
   function fx(lines, ms) {
-    if (calm()) return;
+    if (calm()) return false;
     var d = document.createElement("div"); d.id = "darkfx"; d.setAttribute("aria-hidden", "true"); d.innerHTML = '<div class="dfx-in"></div><div class="dfx-glitch"></div>'; document.body.appendChild(d);
     var box = d.querySelector(".dfx-in"), i = 0;
     (function next() { if (i < lines.length) { var p = document.createElement("div"); p.textContent = lines[i++]; box.appendChild(p); setTimeout(next, ms / (lines.length + 1)); } })();
     setTimeout(function () { d.classList.add("out"); setTimeout(function () { d.remove(); }, 450); }, ms);
+    return true;
   }
   function startRain() {
     if (cv || calm()) return;
@@ -70,5 +71,5 @@
       stopRain();
     }
   }
-  G.Ops = { sync: sync, mark: mark, isOn: function () { return on; } };
+  G.Ops = { fx: function (l, ms) { var r = fx(l, ms); return r !== false; }, sync: sync, mark: mark, isOn: function () { return on; } };
 })();
