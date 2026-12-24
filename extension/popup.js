@@ -39,14 +39,20 @@
     if (r.error) { out.appendChild(el("p", "warn", r.error)); return; }
 
     var v = card(null, "verdict " + r.verdict);
-    v.appendChild(el("div", "v", r.verdictLabel));
+    var head = el("div", "risk"), left = el("div"), pct = el("span", "pct", String(r.risk)); pct.appendChild(el("small", null, "%"));
+    left.appendChild(pct); left.appendChild(el("span", "lvl", r.verdictLabel)); head.appendChild(left);
+    var rep = el("div", "reports"), nsig = r.signals.length;
+    rep.appendChild(el("b", null, nsig + (nsig === 1 ? " warning" : " warnings")));
+    rep.appendChild(el("span", null, r.blocklists.listed.length + " of " + r.blocklists.checked + " blocklists, " + r.feeds.length + " feed match" + (r.feeds.length === 1 ? "" : "es")));
+    head.appendChild(rep); v.appendChild(head);
+    var bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.max(2, r.risk) + "%"; bar.appendChild(fill); v.appendChild(bar);
     v.appendChild(el("div", "target", r.input));
-    var subs = { clean: r.signals.length ? "Small things worth knowing, nothing alarming." : "", suspicious: "Several warning signs. Be careful and look closer.", malicious: "Strong warning signs from several sources. Do not trust it." };
-    if (subs[r.verdict]) v.appendChild(el("div", "sub", subs[r.verdict]));
+    var subs = { clean: r.signals.length ? "Small things worth knowing, nothing alarming." : "No warning signs found. That is not a guarantee it is safe.", suspicious: "Several warning signs. Be careful and look closer.", malicious: "Strong warning signs from several sources. Do not trust it." };
+    v.appendChild(el("div", "sub", subs[r.verdict]));
     if (r.signals.length) {
       var ul = el("ul"); v.appendChild(ul); ul.style.marginTop = "8px";
       r.signals.forEach(function (s) { var li = el("li"); li.appendChild(el("span", "sev " + s.sev, s.sev)); li.appendChild(document.createTextNode(s.text)); ul.appendChild(li); });
-    } else v.appendChild(el("p", "muted", "No warning signs in the sources we can reach. That is not a guarantee the target is safe."));
+    }
     if (r.confidenceNote) v.appendChild(el("p", "warn", r.confidenceNote));
     out.appendChild(v);
 
@@ -67,16 +73,19 @@
       var w = r.whois;
       row("Domain age", r.age ? r.age.created + " (" + r.age.days + " days)" : "unknown");
       if (w) { row("Registrar", w.registrar); row("Expires", w.expires); row("Last changed", w.changed); row("Nameservers", (w.ns || []).join(", ")); row("Status", (w.status || []).join(", ")); }
+      row("Resolves to", r.ips.join(", "));
     }
+    var nw = r.network || {};
+    row("ISP", nw.isp); row("Usage type", nw.usage); row("ASN", nw.asn ? "AS" + nw.asn : ""); row("Hostname", r.hostname); row("Domain name", nw.domain);
+    row("Country", nw.country); row("City", nw.city); row("Range", r.ranges && r.ranges.length ? r.ranges.join(", ") : "");
     if (r.feedsChecked) row("Threat feeds", r.feeds.length ? "Listed: " + r.feeds.join(", ") : "No match in OpenPhish, Feodo, IPsum, Spamhaus DROP");
-    if (r.type !== "ip" && r.ips.length) row("Resolves to", r.ips.join(", "));
     if (r.blocklists.checked) {
       var n = r.blocklists.listed.length;
       row("Blocklists", n ? "Listed on " + r.blocklists.listed.join(", ") : "Not listed on " + (r.blocklists.checked - r.blocklists.failed - r.blocklists.refused) + " of " + r.blocklists.checked + " checked");
     }
-    if (r.network) { row("Location", [r.network.city, r.network.country].filter(Boolean).join(", ")); row("Network", [r.network.asn ? "AS" + r.network.asn : "", r.network.org].filter(Boolean).join(" ")); }
-    if (r.ranges && r.ranges.length) row("Range", r.ranges.join(", "));
-    if (r.vulns.length) row("Known CVEs", r.vulns.slice(0, 5).join(", ") + (r.vulns.length > 5 ? " +" + (r.vulns.length - 5) : ""));
+    if (r.vulns.length && r.targetIp) {
+      dl.appendChild(el("dt", null, "Known CVEs")); var dd = el("dd", null, r.vulns.length + " matched. "); dd.appendChild(link("See them on Shodan", "https://www.shodan.io/host/" + encodeURIComponent(r.targetIp))); dl.appendChild(dd);
+    }
     out.appendChild(facts);
     if (!dl.childNodes.length) facts.remove();
 
@@ -84,6 +93,7 @@
 
     var more = card("Go deeper");
     var full = el("div", "links"); full.appendChild(link("Full KRYPTIK lookup", CFG.lookupBase + encodeURIComponent(r.host)));
+    full.appendChild(link("WHOIS", "https://www.whois.com/whois/" + encodeURIComponent(r.host)));
     more.appendChild(full);
     more.appendChild(el("p", "muted", "This tool does not open the page or run a sandbox. For a remote scan or detonation, use an outside service (opens only when you click):"));
     more.appendChild(scannerLinks(r));
