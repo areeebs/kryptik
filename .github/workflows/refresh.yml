@@ -67,7 +67,10 @@ jobs:
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
 
       - name: Package the browser extension for download
-        run: (cd extension && zip -qr ../docs/kryptik-quick-check.zip . -x "tests/*" "*.DS_Store")
+        run: |
+          sh extension/package.sh
+          cp extension/dist/kryptik-quick-check-*.zip docs/kryptik-quick-check.zip
+          (cd docs && sha256sum kryptik-quick-check.zip > kryptik-quick-check.zip.sha256)
 
       - name: Stamp asset versions so browsers never mix old and new files
         run: sed -i "s/__V__/${GITHUB_RUN_ID}/g" docs/index.html

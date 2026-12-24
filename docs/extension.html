@@ -16,6 +16,8 @@
 <h2>Install in Firefox (115 or newer)</h2>
 <ol><li>Unzip the download.</li><li>Open <code>about:debugging#/runtime/this-firefox</code>.</li><li>Click <b>Load Temporary Add-on</b> and choose <code>manifest.json</code> inside the folder.</li></ol>
 <p>Firefox removes temporary add-ons when it closes, so load it again next time. A one click Firefox version needs a Mozilla signature, which is planned.</p>
+<h2>Check the download</h2>
+<p>The SHA-256 checksum of the zip is published at <a href="kryptik-quick-check.zip.sha256">kryptik-quick-check.zip.sha256</a>. On Mac or Linux run <code>shasum -a 256 kryptik-quick-check.zip</code>, on Windows run <code>certutil -hashfile kryptik-quick-check.zip SHA256</code>, and compare the result. A checksum catches a damaged download. If this site itself were compromised an attacker could change both, so for full trust read the code on GitHub.</p>
 <h2>What it sends, and where</h2>
 <p>Only the value you check, and only to free public services: Google public DNS, Shodan InternetDB, ipwho.is, RDAP, Certspotter, the US NVD and FIRST for CVEs, and this site for the Tor and cloud lists. For a URL it sends only the host name. Hash checks send nothing unless you click a link out. The full list is in the <a href="https://github.com/areeebs/kryptik/blob/main/extension/NOTES.md">notes</a>.</p>
 <p>The code is open source under the MIT license: <a href="https://github.com/areeebs/kryptik/tree/main/extension">github.com/areeebs/kryptik</a>.</p>

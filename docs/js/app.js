@@ -112,7 +112,11 @@
           }
         });
         var inApp = /LinkedInApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|; wv\)/i.test(navigator.userAgent);
-        if (inApp) { note.textContent = "Google blocks sign in inside this app. Open this page in Chrome or Safari to use Google, or continue as a guest."; }
+        if (inApp) {
+          note.textContent = "Google blocks sign in inside this app. Open this page in Chrome or Safari to use Google, or continue as a guest.";
+          var cb = $("#g-fb"); cb.hidden = false; cb.innerHTML = '<button class="btn" type="button" id="g-copy">Copy page link</button>';
+          $("#g-copy").onclick = function () { var u = location.origin + location.pathname; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { $("#g-copy").textContent = "Link copied. Paste it in Chrome or Safari."; }).catch(function () { $("#g-copy").textContent = u; }); };
+        }
         var gb = $("#g-btn"); gb.hidden = false; gb.onclick = function () { note.textContent = ""; tc.requestAccessToken({ prompt: "select_account" }); };
         if (!inApp) note.textContent = "Your name and photo are read in your browser. KRYPTIK stores nothing on a server.";
       };
@@ -538,7 +542,7 @@
     }
     function pollBranch() {
       if (busy || document.hidden || !USER) return; busy = true;
-      fetch(LIVE_URL + "?m=" + Math.floor(Date.now() / 30000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      fetch(LIVE_URL + "?m=" + Math.floor(Date.now() / 30000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : (LIVE.errs = (LIVE.errs || 0) + 1, null); }).then(function (j) {
         LIVE.checked = Date.now();
         if (!j || !Array.isArray(j.items) || !j.generated || j.generated <= (D.news.generated || "")) return;
         var h = have(), fresh = j.items.filter(function (n) { return !h[n.id] && !h[key(n.u)]; });
@@ -572,7 +576,7 @@
     function seenGet() { try { return JSON.parse(localStorage.getItem("kryptik_seen") || "null"); } catch (e) { return null; } }
     function pollAlerts() {
       if (document.hidden || !USER) return;
-      fetch(ALERTS_URL + "?m=" + Math.floor(Date.now() / 30000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      fetch(ALERTS_URL + "?m=" + Math.floor(Date.now() / 30000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : (LIVE.errs = (LIVE.errs || 0) + 1, null); }).then(function (j) {
         if (!j || !Array.isArray(j.kev)) return; LIVE.checked = Date.now();
         var seen = seenGet(), first = !seen; seen = seen || { kev: [], patch: "" };
         var known = {}; (D.kev || []).forEach(function (k) { known[k.id] = 1; }); seen.kev.forEach(function (k) { known[k] = 1; });
@@ -587,8 +591,10 @@
         try { localStorage.setItem("kryptik_seen", JSON.stringify(seen)); } catch (e) { }
       }).catch(function () { });
     }
-    setInterval(pollAlerts, 30000); setTimeout(pollAlerts, 4000);
-    setInterval(pollBranch, 30000); setInterval(pollDirect, 60000);
+    /* If a source starts refusing us (busy or rate limited), wait longer before asking again instead of hammering it. */
+    function polite(fn, every) { var fails = 0, skip = 0; setInterval(function () { if (skip > 0) { skip--; return; } var before = LIVE.errs || 0; fn(); setTimeout(function () { if ((LIVE.errs || 0) > before) { fails = Math.min(fails + 1, 5); skip = Math.pow(2, fails) - 1; } else fails = 0; }, 8000); }, every + Math.floor(Math.random() * 4000)); }
+    polite(pollAlerts, 30000); setTimeout(pollAlerts, 4000);
+    polite(pollBranch, 30000); polite(pollDirect, 60000);
     setInterval(tickerTick, 1000);
     setInterval(function () { [].forEach.call(document.querySelectorAll("[data-ago]"), function (e) { e.textContent = ago(e.getAttribute("data-ago")); }); }, 15000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { pollBranch(); pollDirect(); } });
