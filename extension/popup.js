@@ -70,14 +70,15 @@
     out.appendChild(v);
 
     if (r.type !== "ip" || r.ports.length) {
-      var pc = card("Ports Shodan has seen open" + (r.ips.length && r.type !== "ip" ? " on " + r.ips[0] : ""));
+      var pc = card("Open ports" + (r.ips.length && r.type !== "ip" ? " on " + r.ips[0] : ""));
       if (r.ports.length) {
         var box = el("div", "ports"), sorted = r.ports.slice().sort(function (a, b) { return (b.risky ? 1 : 0) - (a.risky ? 1 : 0) || a.port - b.port; });
         function pills(list) { list.forEach(function (p) { box.appendChild(el("span", "pill" + (p.risky ? " risky" : ""), String(p.port))); }); }
         pills(sorted.slice(0, 12)); pc.appendChild(box);
         if (sorted.length > 12) { var more = el("button", "copy", "Show all " + sorted.length + " ports"); more.type = "button"; more.style.marginTop = "6px"; more.onclick = function () { pills(sorted.slice(12)); more.remove(); }; pc.appendChild(more); }
-        pc.appendChild(el("p", "muted", "From Shodan's internet scans, not a live check. The port may have changed since." + (sorted.length > 30 ? " This many open ports is unusual. It can mean a honeypot or a device that answers on every port, so treat this list with care." : "")));
-      } else pc.appendChild(el("p", "muted", "None recorded by Shodan InternetDB. That does not mean nothing is open."));
+        var many = sorted.length > 30, vpn = (r.tags || []).some(function (t) { return /vpn|proxy|tor/i.test(t); });
+        pc.appendChild(el("p", "muted", "Shodan scan data." + (many ? " This many open ports is unusual. It is common on " + (vpn ? "VPN and proxy servers" : "VPN, proxy and honeypot servers") + " and on devices that answer on every port." : "")));
+      } else pc.appendChild(el("p", "muted", "None recorded by Shodan. That does not mean nothing is open."));
       out.appendChild(pc);
     }
 
@@ -92,7 +93,7 @@
     }
     var nw = r.network || {};
     row("ISP", nw.isp); row("Usage type", nw.usage); row("ASN", nw.asn ? "AS" + nw.asn : ""); row("Hostname", r.hostname); row("Domain name", nw.domain);
-    row("Country", nw.country); row("City", nw.city); row("Range", r.ranges && r.ranges.length ? r.ranges.join(", ") : "");
+    row("Country", nw.country); row("City", nw.city); row("Shodan tags", (r.tags || []).join(", ")); row("Range", r.ranges && r.ranges.length ? r.ranges.join(", ") : "");
     if (r.feedsChecked) row("Threat feeds", r.feeds.length ? "Listed: " + r.feeds.join(", ") : "No match in OpenPhish, Feodo, IPsum, Spamhaus DROP");
     if (r.blocklists.checked) {
       var n = r.blocklists.listed.length;
@@ -115,7 +116,7 @@
     out.appendChild(more);
     lastText = "KRYPTIK Quick Check: " + r.input + "\nRisk: " + r.risk + "% " + r.verdictLabel + " (" + r.signals.length + (r.signals.length === 1 ? " warning)" : " warnings)") +
       (r.signals.length ? "\n" + r.signals.map(function (s) { return "- [" + s.sev + "] " + s.text; }).join("\n") : "") +
-      "\nPorts seen open by Shodan scans (not live): " + (r.ports.map(function (p) { return p.port; }).join(", ") || "none recorded") + (summary.length ? "\n" + summary.join("\n") : "");
+      "\nOpen ports (Shodan): " + (r.ports.map(function (p) { return p.port; }).join(", ") || "none recorded") + (summary.length ? "\n" + summary.join("\n") : "");
     var cp = el("button", "copy", "Copy summary"); cp.type = "button";
     cp.onclick = function () { navigator.clipboard.writeText(lastText).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy failed"; }); };
     var cd = el("button", "copy", "Copy defanged"); cd.type = "button"; cd.style.marginLeft = "8px";

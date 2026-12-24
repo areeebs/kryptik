@@ -23,6 +23,11 @@ var NOW = Date.parse("2026-12-24T00:00:00Z");
     assert.strictEqual(C.parseInput("2001:db8::1").type, "ip");
     assert.ok(C.parseInput("ftp://x.com").error); assert.ok(C.parseInput("not a thing").error); assert.ok(C.parseInput("999.1.1.1").error || C.parseInput("999.1.1.1").type !== "ip");
   });
+  await t("parseInput rejects junk and private addresses (nothing is sent for them)", function () {
+    ["1.2.3", "evil.com\nsecond.com", "-bad.com", "10.0.0.1", "192.168.1.5", "127.0.0.1", "http://[::1]/x", "http://172.16.0.9/a", "1.1.1.1/24", "fe80::1", "100.64.0.1", "ftp://x.com", "localhost", "a b.com"].forEach(function (x) { assert.ok(C.parseInput(x).error, x); });
+    assert.strictEqual(C.parseInput("[2001:db8::1]:443").type, "ip"); assert.strictEqual(C.parseInput("mailto:a@b.com").type, "email"); assert.strictEqual(C.parseInput("example.com:8080").host, "example.com");
+    assert.strictEqual(C.parseInput("bücher.de").host, "xn--bcher-kva.de"); assert.strictEqual(C.parseInput("8.8.8.8").type, "ip"); assert.strictEqual(C.parseInput("http://1.2.3.4:8080/a").ip, "1.2.3.4");
+  });
   await t("inCidr", function () { assert.ok(C.inCidr("3.5.141.2", "3.5.140.0/22")); assert.ok(!C.inCidr("3.5.144.2", "3.5.140.0/22")); });
   await t("url heuristics flag phishing pattern as malicious", async function () {
     var f = mock({ "dns.google/resolve?name=a.b.c.d.login-verify.xn--abc.top": { Status: 3 }, "rdap.org": { events: [{ eventAction: "registration", eventDate: "2026-12-20T00:00:00Z" }] }, "netintel": NI });

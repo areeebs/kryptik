@@ -24,7 +24,7 @@ Load it unpacked: Chrome or Edge, open `chrome://extensions` (or `edge://extensi
 
 No `tabs`, no `activeTab`, no `<all_urls>`, no content scripts, no remote code. Extension pages use a strict CSP (`script-src 'self'`) and all page text is written with `textContent`.
 
-Ports: they come from Shodan InternetDB scan data, not a live scan, and a browser cannot port scan without contacting the target (which this extension never does). The popup labels them "seen open by Shodan" and warns when an address shows more than 30, which usually means a honeypot or an always answering device.
+Ports: they come from Shodan InternetDB scan data, not a live scan, and a browser cannot port scan without contacting the target (which this extension never does). The card says "Shodan scan data". For an address with more than 30 ports it adds that this is common on VPN, proxy and honeypot servers. The Shodan tags (for example `vpn`) are shown in Details.
 
 ## What it can check
 
@@ -96,6 +96,10 @@ Not done:
 - Node's default user agent is blocked by rdap.org (HTTP 403), so the Node live run could not show domain age. In Chrome the popup did show it (bit.ly, 6794 days).
 - Range and blocklist checks are IPv4 only (IPv6 ports and owner work live).
 - No store packaging, review, or publishing. No accounts created, no keys used.
+
+## Audit (24 Dec 2026)
+
+Checked against the raw sources: Shodan InternetDB ports and tags match what the popup shows; all five blocklists return a listing for the standard test address 127.0.0.2, and the 12 KRYPTIK listed compromised IPs sampled were each on at least one of them (so the blocklist path works for positives, not only negatives); RDAP age and registrar for .com and .co.uk match. Input handling was tightened after an edge case sweep: `1.2.3` was read as 1.2.0.3, two lines were joined into one domain, `-bad.com` was accepted, and private or reserved addresses (10.x, 192.168.x, 127.x, 100.64.x, ::1, fe80:) would have been sent to outside services. They are now refused before anything is sent. Scoring sanity run: 7 well known sites and IPs scored 0%, 5 samples from KRYPTIK's own threat feeds scored 60 to 100% (those samples come from the same feeds the tool reads, so that half is a consistency check, not independent proof). rdap.org returns HTTP 429 when asked many times in a row, so a retry was added; domain endings it has no record for (.de, .io, .ru in my run) now say registration data is not available instead of showing an error.
 
 ## Known limits and ideas
 

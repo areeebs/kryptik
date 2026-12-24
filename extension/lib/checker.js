@@ -16,17 +16,31 @@
     return !!m && m.slice(1).every(function (x) { return +x <= 255; });
   }
   function isIPv6(s) { return s.indexOf(":") > -1 && /^[0-9a-f:.]+$/i.test(s) && /^[0-9a-f:]*:[0-9a-f:.]*$/i.test(s) && s.split(":").length >= 3 && s.split(":").length <= 9; }
-  function isDomain(s) { return /^([a-z0-9_-]{1,63}\.)+[a-z0-9-]{2,63}$/i.test(s) && s.length <= 253; }
+  function isDomain(s) { return /^([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(s) && s.length <= 253 && /[a-z]{2,}$|xn--/i.test(s.split(".").pop()); }
 
+  function isPrivateAddr(ip) {
+    return /^(10\.|127\.|192\.168\.|169\.254\.|0\.|22[4-9]\.|23\d\.|24\d\.|25[0-5]\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip) || /^(::1?$|fe[89ab][0-9a-f]:|f[cd][0-9a-f]{2}:|::ffff:)/i.test(ip);
+  }
   // Accepts an IP, domain or URL, including defanged forms such as hxxp://evil[.]com
   function parseInput(raw) {
-    var s = String(raw == null ? "" : raw).trim().replace(/^["'<(\[]+|["'>)\],.;]+$/g, "");
+    var p = parseInner(raw);
+    if (p && p.ip && isPrivateAddr(p.ip)) return { error: "That is a private or reserved address. Public databases know nothing about it, and it is not sent anywhere." };
+    return p;
+  }
+  function parseInner(raw) {
+    var s = String(raw == null ? "" : raw).trim(), v6p = /^\[([0-9a-f:.]+)\]:\d{1,5}$/i.exec(s); if (v6p) s = v6p[1];
+    s = s.replace(/^["'<(\[]+|["'>)\],.;]+$/g, "");
     if (!s) return { error: "Enter an IP, domain, URL, email, CVE ID or file hash." };
     s = s.replace(/hxxp/i, "http").replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/\[:\]/g, ":").replace(/\[@\]|\[at\]/gi, "@");
+    s = s.replace(/^mailto:/i, "");
+    if (/\s/.test(s)) return { error: "Enter one value at a time. To check many, use the Bulk tab." };
+    var v6port = /^\[([0-9a-f:.]+)\]:\d{1,5}$/i.exec(s); if (v6port) s = v6port[1];
     if (/^CVE-\d{4}-\d{4,}$/i.test(s)) return { type: "cve", id: s.toUpperCase(), host: s.toUpperCase() };
     if (/^([0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{128})$/i.test(s)) return { type: "hash", hash: s.toLowerCase(), host: s.toLowerCase() };
     var em = /^[^\s@\/:?#]+@((?:[a-z0-9-]+\.)+[a-z]{2,})$/i.exec(s);
     if (em) return { type: "email", email: s.toLowerCase(), host: em[1].toLowerCase() };
+    if (/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(s)) return { error: "Network ranges are not supported. Enter a single IP address." };
+    if (/^[\d.]+$/.test(s) && !isIPv4(s)) return { error: "That is not a valid IPv4 address." };
     var bare = s.replace(/^\[|\]$/g, "");
     if (isIPv4(s)) return { type: "ip", host: s, ip: s, v: 4 };
     if (isIPv6(bare)) return { type: "ip", host: bare.toLowerCase(), ip: bare.toLowerCase(), v: 6 };
@@ -106,7 +120,12 @@
     }).catch(function () { return ""; });
   }
   function rdapAge(get, domain, nowMs) {
-    return get("https://rdap.org/domain/" + encodeURIComponent(domain)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+    var url = "https://rdap.org/domain/" + encodeURIComponent(domain);
+    function ask(retry) { return get(url).then(function (r) {
+      if (r.status === 429 && retry) return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return ask(false); });
+      return r; }); }
+    return ask(true).then(function (r) { if (r.status === 404) return { __none: true }; if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      if (j.__none) return { unknown: true, unsupported: true };
       var ev = {}; (j.events || []).forEach(function (e) { ev[e.eventAction] = e.eventDate; });
       var registrar = ""; (j.entities || []).forEach(function (e) { if ((e.roles || []).indexOf("registrar") >= 0 && e.vcardArray) (e.vcardArray[1] || []).forEach(function (v) { if (v[0] === "fn") registrar = v[3]; }); });
       var info = { registrar: registrar, expires: ev.expiration ? ev.expiration.slice(0, 10) : "", changed: ev["last changed"] ? ev["last changed"].slice(0, 10) : "",
@@ -188,7 +207,7 @@
         else if (dns.status === 3) sig("medium", "The domain does not exist in DNS (NXDOMAIN).");
         else if (!dns.ips.length) notes.push("The name has no IPv4 address record.");
         if (!age) failed.push("domain age (RDAP)");
-        else if (age.unknown) { out.whois = age; notes.push("Registration date is hidden for this ending."); }
+        else if (age.unknown) { out.whois = age; notes.push(age.unsupported ? "No RDAP registration data is available for this domain ending, so age and registrar are not shown." : "Registration date is hidden for this ending."); }
         else {
           out.age = age; out.whois = age;
           if (age.days != null && age.days < 30) sig("high", "Domain registered only " + age.days + " day" + (age.days === 1 ? "" : "s") + " ago.");
