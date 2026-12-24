@@ -225,7 +225,7 @@
           if (db.none) notes.push("Shodan has no scan data for this address. That does not mean nothing is open.");
           var risky = out.ports.filter(function (x) { return x.risky; });
           if (risky.length) sig("medium", "Risky services exposed: " + risky.map(function (x) { return x.port + (x.name ? " " + x.name : ""); }).join(", ") + ".");
-          if (out.vulns.length) sig(out.vulns.length > 20 ? "medium" : "low", out.vulns.length + " known CVE" + (out.vulns.length === 1 ? "" : "s") + " matched by Shodan (version based guesses, not proof of exposure).");
+          // Shodan CVE matches come from software versions it detected, not from testing. Shown as a fact in Details, never scored.
           var bad = out.tags.filter(function (x) { return /malware|compromised|c2|botnet/i.test(x); });
           if (bad.length) sig("high", "Shodan tags this address: " + bad.join(", ") + ".");
         }

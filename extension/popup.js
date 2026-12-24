@@ -67,8 +67,8 @@
       out.appendChild(pc);
     }
 
-    var facts = card("Details"), dl = el("dl", "kv"); facts.appendChild(dl);
-    function row(k, val) { if (!val) return; dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, val)); }
+    var summary = [], facts = card("Details"), dl = el("dl", "kv"); facts.appendChild(dl);
+    function row(k, val) { if (!val) return; summary.push(k + ": " + val); dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, val)); }
     if (r.type !== "ip") {
       var w = r.whois;
       row("Domain age", r.age ? r.age.created + " (" + r.age.days + " days)" : "unknown");
@@ -84,7 +84,7 @@
       row("Blocklists", n ? "Listed on " + r.blocklists.listed.join(", ") : "Not listed on " + (r.blocklists.checked - r.blocklists.failed - r.blocklists.refused) + " of " + r.blocklists.checked + " checked");
     }
     if (r.vulns.length && r.targetIp) {
-      dl.appendChild(el("dt", null, "Known CVEs")); var dd = el("dd", null, r.vulns.length + " matched. "); dd.appendChild(link("See them on Shodan", "https://www.shodan.io/host/" + encodeURIComponent(r.targetIp))); dl.appendChild(dd);
+      summary.push("Known CVEs: " + r.vulns.length + " listed by Shodan"); dl.appendChild(el("dt", null, "Known CVEs")); var dd = el("dd", null, r.vulns.length + " listed by Shodan. "); dd.appendChild(link("See them on Shodan", "https://www.shodan.io/host/" + encodeURIComponent(r.targetIp))); dl.appendChild(dd);
     }
     out.appendChild(facts);
     if (!dl.childNodes.length) facts.remove();
@@ -98,7 +98,9 @@
     more.appendChild(el("p", "muted", "This tool does not open the page or run a sandbox. For a remote scan or detonation, use an outside service (opens only when you click):"));
     more.appendChild(scannerLinks(r));
     out.appendChild(more);
-    lastText = "KRYPTIK Quick Check: " + r.input + "\nVerdict: " + r.verdictLabel + (r.signals.length ? "\n" + r.signals.map(function (s) { return "- [" + s.sev + "] " + s.text; }).join("\n") : "") + "\nPorts: " + (r.ports.map(function (p) { return p.port; }).join(", ") || "none recorded") + "\nFull lookup: " + CFG.lookupBase + encodeURIComponent(r.host);
+    lastText = "KRYPTIK Quick Check: " + r.input + "\nRisk: " + r.risk + "% " + r.verdictLabel + " (" + r.signals.length + (r.signals.length === 1 ? " warning)" : " warnings)") +
+      (r.signals.length ? "\n" + r.signals.map(function (s) { return "- [" + s.sev + "] " + s.text; }).join("\n") : "") +
+      "\nOpen ports: " + (r.ports.map(function (p) { return p.port; }).join(", ") || "none recorded") + (summary.length ? "\n" + summary.join("\n") : "");
     var cp = el("button", "copy", "Copy summary"); cp.type = "button";
     cp.onclick = function () { navigator.clipboard.writeText(lastText).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy failed"; }); };
     out.appendChild(cp);
