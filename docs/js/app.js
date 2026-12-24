@@ -210,7 +210,7 @@
       kpi("#/feed", fmt(n24), "stories in the last 24 hours", C.spark(npd, "#ff2e3f")) +
       kpi("#/iocs", fmt(s.counts.iocs), "scored indicators", C.spark([3, 5, 4, 7, 6, 9, 8, 10], "#3f8cff")) +
       kpi("#/actors", fmt(s.counts.actors), "threat actors with reports", "") +
-      kpi("#/hunts", fmt((D.community.totals || {}).sigma_rules + (D.community.totals || {}).sentinel_rules + s.counts.hunt_templates), "detection rules indexed", "") + "</div>" +
+      kpi("#/hunts", fmt(s.counts.rules || ((D.community.totals || {}).sigma_rules + (D.community.totals || {}).sentinel_rules + s.counts.hunt_templates)), "detection rules indexed", "") + "</div>" +
 
       '<div class="grid g21 mt"><div class="card"><header><h2>Top stories</h2><a href="#/feed">All stories</a></header>' +
       (top ? '<div class="story-lead"><div class="st-m">' + srcBadge(top.s) + "<span>" + esc((IDX.src[top.s] || {}).name || top.s) + "</span><span>" + ago(top.d) + '</span></div><h3><a href="' + esc(safeUrl(top.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(top.t) + "</a></h3>" + (top.x ? '<p class="muted">' + esc(top.x) + "</p>" : "") + "</div>" : "") +

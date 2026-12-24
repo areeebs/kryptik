@@ -830,6 +830,7 @@ def main():
 
     print("Indexing community detection rules")
     comm_totals = {"sigma_rules": 0, "sentinel_rules": 0, "techniques": 0}
+    rule_total = 0
     try:
         sigma_blob = fetch(community_urls()["sigma"], timeout=180)
         sentinel_dir = fetch_sentinel()
@@ -859,6 +860,7 @@ def main():
             if len(lib["rules"]) > 1000:
                 write_json(OUT / "rules.json", lib)
                 write_json(OUT / "suricata.json", bodies)
+                rule_total = len(lib["rules"])
                 print(f"  rule library: {len(lib['rules'])} rules")
         except Exception as e:  # noqa: BLE001
             print(f"  rule library failed: {e}", file=sys.stderr)
@@ -911,7 +913,7 @@ def main():
             "aging": sum(1 for i in iocs if i["st"] == "aging"),
             "kev": len(kev), "kev_ransomware": sum(1 for k in kev if k["ransom"]),
             "actors": len(actors), "techniques": len(techs),
-            "techniques_with_hunt": covered, "hunt_templates": len(hunts.HUNTS),
+            "techniques_with_hunt": covered, "hunt_templates": len(hunts.HUNTS), "rules": rule_total,
         },
         "feeds": feed_status,
         "kev_version": kev_version, "attack_version": attack_version,

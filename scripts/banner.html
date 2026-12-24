@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>KRYPTIK banner</title>
+<style>
+@font-face{font-family:BC;font-weight:800;src:url(../docs/fonts/BarlowCondensed-800.woff2)}
+@font-face{font-family:B;font-weight:500;src:url(../docs/fonts/Barlow-500.woff2)}
+@font-face{font-family:B;font-weight:600;src:url(../docs/fonts/Barlow-600.woff2)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1600px;height:520px;background:#060306;overflow:hidden;font-family:B,sans-serif;color:#f3e9ec}
+canvas{position:absolute;inset:0}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse at 28% 50%,rgba(255,46,63,.16),transparent 55%),radial-gradient(ellipse at 50% 50%,transparent 45%,#060306 118%),repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px 4px)}
+.row{position:absolute;left:96px;top:0;bottom:0;display:flex;align-items:center}
+.logo{display:flex;align-items:center;gap:10px}
+.logo img{width:168px;height:168px;filter:drop-shadow(0 0 34px rgba(255,46,63,.55))}
+h1{font:800 168px/0.86 BC,sans-serif;letter-spacing:.04em;text-shadow:0 0 44px rgba(255,46,63,.45)}
+h1 span{color:#ff2e3f}
+.tag{margin-top:20px;font:600 30px/1.3 B;color:#f3e9ec;letter-spacing:.01em}
+.sub{margin-top:12px;font:500 22px/1.4 B;color:#a58f96}
+.sub b{color:#ff5f6c;font-weight:600}
+.corner{position:absolute;width:34px;height:34px;border:3px solid #ff2e3f}
+.c1{left:36px;top:36px;border-right:0;border-bottom:0}.c2{right:36px;bottom:36px;border-left:0;border-top:0}
+</style>
+<canvas id="c" width="1600" height="520"></canvas><div class="vig"></div>
+<div class="corner c1"></div><div class="corner c2"></div>
+<div class="row"><div><div class="logo"><img src="../docs/img/k-512.png" alt="K"><h1>RYP<span>T</span>IK</h1></div><div class="tag">Live, open threat intelligence that is awake when you are.</div>
+<div class="sub">Threat actors <b>·</b> Breaches <b>·</b> Exploited vulnerabilities <b>·</b> 16,800+ detection rules <b>·</b> OSINT toolkit</div></div></div>
+<script>
+// A radar of the newest threats, drawn with a fixed seed so the banner is the same every time.
+var c=document.getElementById('c'),x=c.getContext('2d'),s=7;function r(){s=(s*16807)%2147483647;return s/2147483647}
+var cx=1290,cy=262;x.lineWidth=1.2;
+for(var i=1;i<=6;i++){x.strokeStyle='rgba(255,46,63,'+(0.5-i*0.06)+')';x.beginPath();x.arc(cx,cy,i*48,0,7);x.stroke()}
+for(var a=0;a<12;a++){x.strokeStyle='rgba(255,46,63,.16)';x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a*Math.PI/6)*300,cy+Math.sin(a*Math.PI/6)*300);x.stroke()}
+var g=x.createRadialGradient(cx,cy,0,cx,cy,300);g.addColorStop(0,'rgba(255,46,63,.34)');g.addColorStop(1,'rgba(255,46,63,0)');
+x.fillStyle=g;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,300,-1.25,-0.45);x.closePath();x.fill();
+for(var i=0;i<150;i++){var an=r()*7,d=Math.pow(r(),.7)*290,px=cx+Math.cos(an)*d,py=cy+Math.sin(an)*d,big=r()>.9,hot=an>-1.25&&an<-.45&&r()>.35;
+ x.fillStyle=hot?'rgba(255,120,130,.95)':(r()>.82?'rgba(63,140,255,.85)':'rgba(255,95,138,.55)');x.beginPath();x.arc(px,py,big?5:2.4,0,7);x.fill();
+ if(big||hot){x.strokeStyle='rgba(255,95,138,.35)';x.beginPath();x.arc(px,py,11,0,7);x.stroke()}}
+for(var i=0;i<260;i++){x.fillStyle='rgba(255,255,255,'+(r()*.22)+')';x.fillRect(r()*1600,r()*520,1.5,1.5)}
+</script>
