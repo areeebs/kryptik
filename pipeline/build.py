@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community  # noqa: E402
 import rulelib  # noqa: E402
+import breaches as breachmod  # noqa: E402
 import enrich  # noqa: E402
 import hunts  # noqa: E402
 import news as newsmod  # noqa: E402
@@ -867,6 +868,21 @@ def main():
         print(f"  community rules failed: {e}", file=sys.stderr)
         comm_totals = read_json(OUT / "community.json", {}).get("totals", comm_totals)
     print(f"  {comm_totals}")
+
+    print("Collecting breached companies")
+    try:
+        raw_b = json.loads(fetch("https://haveibeenpwned.com/api/v3/breaches", timeout=90))
+        bl = breachmod.build(raw_b, actors, news_items, now.isoformat())
+        if bl["n"] > 500:
+            write_json(OUT / "breaches.json", bl)
+            print(f"  breaches: {bl['n']}")
+    except Exception as e:  # noqa: BLE001
+        print(f"  breaches failed: {e}", file=sys.stderr)
+        try:  # keep the last published list rather than an empty page
+            (OUT / "breaches.json").write_bytes(fetch(LIVE_URL + "data/breaches.json", timeout=60))
+            print("  breaches: reusing the last deploy")
+        except Exception as e2:  # noqa: BLE001
+            print(f"  could not reuse old breaches: {e2}", file=sys.stderr)
 
     # Summary for the dashboard
     by_src = Counter(s for i in iocs for s in i["src"])

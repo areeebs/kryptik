@@ -20,6 +20,7 @@
     nh_know: ["Know the threat"],
     nh_detect: ["Detections"],
     nh_yours: ["Yours"],
+    n_breaches: ["Breaches"],
     n_rules: ["Detection rules"],
     n_hunts: ["Hunt library", "威胁狩猎库", "Biblioteca de caza", "हंट लाइब्रेरी", "Bibliothèque de chasse", "مكتبة الصيد", "Biblioteca de caça", "Библиотека охоты", "Hunting-Bibliothek", "ハンティングライブラリ", "Avlanma kütüphanesi"],
     godark: ["Go dark", "进入暗黑模式", "Modo sigilo", "डार्क मोड में जाएँ", "Mode furtif", "الوضع الخفي", "Modo furtivo", "В тень", "Stealth-Modus", "ダークモードへ", "Gizli mod"],
