@@ -1,0 +1,278 @@
+/* KRYPTIK OSINT tools, part two. Free public sources and local-only utilities. No KRYPTIK server. */
+(function () {
+  "use strict";
+  var G = window, esc = G.Charts.esc, H = null;
+  function h() { return H || (H = G.Osint.h); }
+  function fld(id, label, ph, btn, note) { return '<div class="card"><form data-f class="sub"><label class="sr" for="' + id + '">' + label + '</label><input id="' + id + '" placeholder="' + ph + '" autocomplete="off" required><button class="btn pri" type="submit">' + btn + "</button></form>" + (note ? '<p class="muted">' + note + "</p>" : "") + "</div>"; }
+  function area(id, label, ph, btns, note) { return '<div class="card"><label class="sr" for="' + id + '">' + label + '</label><textarea id="' + id + '" rows="8" style="width:100%" placeholder="' + ph + '"></textarea><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">' + btns + "</div>" + (note ? '<p class="muted" style="margin-top:8px">' + note + "</p>" : "") + "</div>"; }
+  function kv(rows) { return rows.filter(function (r) { return r[1] !== "" && r[1] != null; }).map(function (r) { return '<div class="rule"><b>' + esc(r[0]) + '</b><span class="muted" style="word-break:break-all;max-width:70%;text-align:right">' + esc(r[1]) + "</span></div>"; }).join(""); }
+  function card(title, inner, note) { return '<div class="card mt"><header><h2>' + title + "</h2>" + (note ? '<span class="muted">' + note + "</span>" : "") + "</header>" + inner + "</div>"; }
+  function copyBtn(txt, label) { return '<button class="btn" data-copy="' + esc(txt) + '" type="button">' + (label || "Copy") + "</button>"; }
+  function bind(root) {
+    root.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-copy]"); if (!b) return; var v = b.getAttribute("data-copy"), old = b.textContent;
+      function done() { b.textContent = "Copied"; setTimeout(function () { b.textContent = old; }, 1300); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function () { prompt("Copy", v); }); else prompt("Copy", v);
+    });
+  }
+  function download(name, text) { var u = URL.createObjectURL(new Blob([text], { type: "text/plain" })), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 400); }
+  function dnsRaw(name, type) { return h().timed("https://dns.google/resolve?name=" + encodeURIComponent(name) + "&type=" + type, 9000).then(function (r) { return r.json(); }).catch(function () { return null; }); }
+  function txt(d) { return h().dns(d, "TXT"); }
+  function hex(buf) { return [].map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function sha(alg, data) { return crypto.subtle.digest(alg, data).then(hex); }
+  function enc(s) { return new TextEncoder().encode(s); }
+  function fmtDate(s) { return s ? String(s).slice(0, 10) : ""; }
+
+  var TOOLS = {};
+
+  /* ---- domains ---- */
+  TOOLS.subs = function (pre, body, out) {
+    body.innerHTML = fld("t", "Domain", "yourcompany.com", "Find subdomains", "Reads public certificate logs (crt.sh). Only use domains you own or may assess.");
+    run(body, pre, function (v) {
+      var d = h().cleanDomain(v); if (!d) return out.innerHTML = card("Subdomains", '<div class="empty">Enter a domain like example.com.</div>');
+      out.innerHTML = card("Subdomains", '<p class="muted">Searching certificate logs for ' + esc(d) + "…</p>");
+      h().subdomains(d).then(function (s) {
+        if (!s) return out.innerHTML = card("Subdomains", '<p class="muted">The certificate service (crt.sh) is busy or down right now. Try again in a few minutes.</p>');
+        out.innerHTML = card(s.length + " subdomains", '<div style="display:flex;gap:10px;margin-bottom:10px">' + copyBtn(s.join("\n"), "Copy all") + '<button class="btn" data-dl type="button">Download list</button></div><div class="tags">' + s.slice(0, 300).map(function (x) { return '<a class="pill" href="#/lookup/' + esc(x) + '">' + esc(x) + "</a>"; }).join("") + "</div>" + (s.length > 300 ? '<p class="muted">Showing 300 of ' + s.length + ". Download the list for all.</p>" : ""));
+        out.querySelector("[data-dl]").onclick = function () { download(d + "-subdomains.txt", s.join("\n")); };
+      });
+    });
+  };
+  TOOLS.dnsq = function (pre, body, out) {
+    body.innerHTML = '<div class="card"><form data-f class="sub"><label class="sr" for="t">Name</label><input id="t" placeholder="example.com" required><select id="ty" aria-label="Record type">' + ["ALL", "A", "AAAA", "MX", "NS", "TXT", "CNAME", "SOA", "CAA", "SRV", "DS", "DNSKEY"].map(function (t) { return "<option>" + t + "</option>"; }).join("") + '</select><button class="btn pri" type="submit">Look up</button></form><p class="muted">Uses Google public DNS. Pick ALL for the common records at once.</p></div>';
+    run(body, pre, function (v) {
+      var name = String(v).trim().replace(/\.$/, "").toLowerCase(), ty = body.querySelector("#ty").value, types = ty === "ALL" ? ["A", "AAAA", "MX", "NS", "TXT", "CAA", "SOA"] : [ty];
+      if (!/^[a-z0-9_.-]+$/.test(name)) return out.innerHTML = card("DNS", '<div class="empty">Enter a valid name.</div>');
+      out.innerHTML = card("DNS", '<p class="muted">Asking…</p>');
+      Promise.all(types.map(function (t) { return dnsRaw(name, t).then(function (j) { return [t, j]; }); })).then(function (rs) {
+        out.innerHTML = rs.map(function (r) { var j = r[1], a = (j && j.Answer) || []; return card(r[0], a.length ? a.map(function (x) { return '<div class="rule"><span class="mono" style="word-break:break-all">' + esc(String(x.data).replace(/^"|"$/g, "")) + '</span><span class="muted">TTL ' + x.TTL + "</span></div>"; }).join("") : '<p class="muted">' + (j ? (j.Status === 3 ? "Name does not exist." : "No records.") : "No answer.") + "</p>"); }).join("");
+      });
+    });
+  };
+  TOOLS.certs = function (pre, body, out) {
+    body.innerHTML = fld("t", "Domain", "yourcompany.com", "List certificates", "Certificate transparency logs show every public certificate issued, which exposes forgotten hosts and rogue certificates.");
+    run(body, pre, function (v) {
+      var d = h().cleanDomain(v); if (!d) return out.innerHTML = card("Certificates", '<div class="empty">Enter a domain like example.com.</div>');
+      out.innerHTML = card("Certificates", '<p class="muted">Searching…</p>');
+      h().timed("https://crt.sh/?q=" + encodeURIComponent(d) + "&output=json", 25000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        var seen = {}, l = j.filter(function (c) { var k = c.serial_number; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return a.not_before < b.not_before ? 1 : -1; });
+        var soon = l.filter(function (c) { var dd = (Date.parse(c.not_after) - Date.now()) / 864e5; return dd > 0 && dd < 30; }).length;
+        out.innerHTML = card(l.length + " certificates", (soon ? '<p><span class="sev high">' + soon + " expire within 30 days</span></p>" : "") + l.slice(0, 60).map(function (c) { return '<div class="rule"><b style="word-break:break-all">' + esc(String(c.name_value).split("\n")[0]) + '</b><span class="muted">' + esc(fmtDate(c.not_before)) + " to " + esc(fmtDate(c.not_after)) + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc((c.issuer_name || "").replace(/^.*O=([^,]+).*$/, "$1")) + "</span></div>"; }).join("") + (l.length > 60 ? '<p class="muted">Showing the newest 60.</p>' : ""));
+      }).catch(function () { out.innerHTML = card("Certificates", '<p class="muted">The certificate service (crt.sh) is busy or down right now. Try again in a few minutes.</p>'); });
+    });
+  };
+  TOOLS.rdap = function (pre, body, out) {
+    body.innerHTML = fld("t", "Domain or IP", "example.com or 8.8.8.8", "Look up registration", "Uses RDAP, the modern replacement for WHOIS. Some endings hide owner details.");
+    run(body, pre, function (v) {
+      v = String(v).trim().toLowerCase(); var ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(v) || /^[0-9a-f:]+:[0-9a-f:]+$/.test(v), d = ip ? v : h().cleanDomain(v);
+      if (!d) return out.innerHTML = card("Registration", '<div class="empty">Enter a domain or an IP address.</div>');
+      out.innerHTML = card("Registration", '<p class="muted">Asking RDAP…</p>');
+      h().timed("https://rdap.org/" + (ip ? "ip/" : "domain/") + encodeURIComponent(d), 15000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        var ev = {}; (j.events || []).forEach(function (e) { ev[e.eventAction] = e.eventDate; });
+        var ents = (j.entities || []).map(function (e) { var n = ""; (e.vcardArray && e.vcardArray[1] || []).forEach(function (x) { if (x[0] === "fn") n = x[3]; }); return n ? (e.roles || []).join("/") + ": " + n : ""; }).filter(Boolean);
+        out.innerHTML = card(esc(d), kv([["Name", j.ldhName || j.name || ""], ["Handle", j.handle || ""], ["Status", (j.status || []).join(", ")], ["Registered", fmtDate(ev.registration)], ["Last changed", fmtDate(ev["last changed"])], ["Expires", fmtDate(ev.expiration)], ["Name servers", (j.nameservers || []).map(function (n) { return n.ldhName; }).join(", ")], ["Range", j.startAddress ? j.startAddress + " to " + j.endAddress : ""], ["Country", j.country || ""], ["Contacts", ents.slice(0, 6).join("; ")]]) || '<p class="muted">No details returned.</p>', "RDAP");
+      }).catch(function () { out.innerHTML = card("Registration", '<p class="muted">No registration record was returned. The ending may not support RDAP.</p>'); });
+    });
+  };
+  TOOLS.mailsec = function (pre, body, out) {
+    body.innerHTML = fld("t", "Domain", "yourcompany.com", "Check email security", "Checks the DNS records that stop other people sending email as you.");
+    run(body, pre, function (v) {
+      var d = h().cleanDomain(v); if (!d) return out.innerHTML = card("Email security", '<div class="empty">Enter a domain like example.com.</div>');
+      out.innerHTML = card("Email security", '<p class="muted">Checking…</p>');
+      var sel = ["google", "selector1", "selector2", "default", "k1", "s1", "mail", "dkim", "smtp", "mandrill", "mxvault"];
+      Promise.all([txt(d), txt("_dmarc." + d), txt("_mta-sts." + d), txt("_smtp._tls." + d), txt("default._bimi." + d), h().dns(d, "MX"), Promise.all(sel.map(function (s) { return txt(s + "._domainkey." + d); }))]).then(function (r) {
+        var spf = (r[0] || []).filter(function (t) { return /^v=spf1/i.test(t); })[0], dm = (r[1] || []).filter(function (t) { return /^v=DMARC1/i.test(t); })[0], mx = r[5] || [], dk = sel.filter(function (s, i) { return r[6][i] && r[6][i].length; });
+        var tag = function (k) { var m = dm && new RegExp("(?:^|;)\\s*" + k + "=([^;]+)", "i").exec(dm); return m ? m[1].trim() : ""; };
+        var inc = spf ? (spf.match(/\b(include|a|mx|ptr|exists|redirect)[:=]?/gi) || []).length : 0;
+        var rows = [
+          ["SPF", spf ? (/-all/.test(spf) ? "good" : /~all/.test(spf) ? "ok" : "weak") : "missing", spf || "No SPF record. Anyone can claim to send as this domain.", spf && inc > 10 ? "More than 10 lookups, which breaks SPF." : ""],
+          ["DMARC", dm ? (/p=reject/i.test(dm) ? "good" : /p=quarantine/i.test(dm) ? "ok" : "weak") : "missing", dm || "No DMARC record. Receivers cannot tell what to do with spoofed mail.", dm ? "Policy " + tag("p") + (tag("rua") ? ", reports to " + tag("rua") : ", no reports address") : ""],
+          ["DKIM", dk.length ? "good" : "unknown", dk.length ? "Found selectors: " + dk.join(", ") : "No common selector found. This only tries eleven usual names.", ""],
+          ["MTA-STS", (r[2] || []).length ? "good" : "missing", (r[2] || [])[0] || "Not set. Optional, forces TLS for inbound mail.", ""],
+          ["TLS-RPT", (r[3] || []).length ? "good" : "missing", (r[3] || [])[0] || "Not set. Optional, reports delivery problems.", ""],
+          ["BIMI", (r[4] || []).length ? "good" : "missing", (r[4] || [])[0] || "Not set. Optional, shows your logo in inboxes.", ""]
+        ];
+        out.innerHTML = card("Email security for " + esc(d), (mx.length ? "" : '<p class="muted">No mail servers (MX). If the domain sends no email, set SPF to v=spf1 -all and DMARC to p=reject.</p>') + rows.map(function (x) { return '<div class="rule"><b>' + x[0] + '</b><span class="sev ' + (x[1] === "good" ? "low" : x[1] === "ok" ? "medium" : x[1] === "unknown" ? "low" : "high") + '">' + x[1] + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400;word-break:break-all">' + esc(x[2]) + (x[3] ? " " + esc(x[3]) : "") + "</span></div>"; }).join(""));
+      });
+    });
+  };
+
+  /* ---- email and phone ---- */
+  var DISP = "mailinator.com,guerrillamail.com,10minutemail.com,tempmail.com,temp-mail.org,yopmail.com,trashmail.com,throwawaymail.com,sharklasers.com,getnada.com,dispostable.com,maildrop.cc,fakeinbox.com,moakt.com,mohmal.com,emailondeck.com,mintemail.com,spamgourmet.com,mytemp.email,tempail.com".split(",");
+  var FREE = "gmail.com,yahoo.com,outlook.com,hotmail.com,live.com,icloud.com,aol.com,proton.me,protonmail.com,gmx.com,mail.com,zoho.com,yandex.com".split(",");
+  var ROLE = "admin,administrator,info,support,sales,contact,help,billing,noreply,no-reply,postmaster,webmaster,abuse,security,hr,office,team".split(",");
+  TOOLS.email = function (pre, body, out) {
+    body.innerHTML = fld("t", "Email address", "name@company.com", "Check address", "Checks the address and its domain. It does not tell you whether the mailbox exists or whether it appeared in a breach. A per-address breach check needs a paid key, so the link below opens Have I Been Pwned for you.");
+    run(body, pre, function (v) {
+      v = String(v).trim().toLowerCase(); var m = /^([^\s@]+)@([a-z0-9.-]+\.[a-z]{2,})$/.exec(v);
+      if (!m) return out.innerHTML = card("Email", '<div class="empty">That is not a valid email address.</div>');
+      out.innerHTML = card("Email", '<p class="muted">Checking…</p>');
+      Promise.all([h().dns(m[2], "MX"), txt(m[2]), txt("_dmarc." + m[2]), h().rdap(m[2])]).then(function (r) {
+        var mx = r[0] || [], spf = (r[1] || []).some(function (t) { return /^v=spf1/i.test(t); }), dm = (r[2] || []).some(function (t) { return /^v=DMARC1/i.test(t); }), rd = r[3], age = rd && rd.created ? Math.round((Date.now() - Date.parse(rd.created)) / 864e5) : null;
+        var flags = [];
+        if (!mx.length) flags.push(["high", "The domain has no mail servers, so mail to this address would bounce."]);
+        if (DISP.indexOf(m[2]) >= 0) flags.push(["high", "A disposable email service. Often used to hide identity."]);
+        if (ROLE.indexOf(m[1]) >= 0) flags.push(["low", "A shared role address, not a person."]);
+        if (age != null && age < 90) flags.push(["medium", "The domain is only " + age + " days old."]);
+        if (!spf && !dm && mx.length) flags.push(["medium", "The domain has no SPF or DMARC, so it is easy to spoof."]);
+        if (/[0-9]{5,}/.test(m[1]) || m[1].length > 28) flags.push(["low", "The name looks machine-generated."]);
+        out.innerHTML = card(esc(v), kv([["Domain", m[2]], ["Mail servers", mx.join(", ") || "none"], ["Type", FREE.indexOf(m[2]) >= 0 ? "Free consumer mailbox" : DISP.indexOf(m[2]) >= 0 ? "Disposable" : "Company or custom domain"], ["Domain registered", rd ? fmtDate(rd.created) + (age != null ? " (" + age + " days ago)" : "") : "unknown"], ["Registrar", rd ? rd.registrar || "" : ""], ["SPF", spf ? "present" : "missing"], ["DMARC", dm ? "present" : "missing"]]) +
+          (flags.length ? '<h4 style="margin:14px 0 6px">Things to notice</h4>' + flags.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted" style="margin-top:12px">Nothing unusual about the domain.</p>') +
+          '<p style="margin-top:14px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://haveibeenpwned.com/account/' + encodeURIComponent(v) + '">Check this address on Have I Been Pwned</a></p>');
+      });
+    });
+  };
+  TOOLS.headers = function (pre, body, out) {
+    body.innerHTML = area("t", "Email headers", "Paste the full raw headers of a suspicious email (in most mail apps: Show original or View source)", '<button class="btn pri" data-go type="button">Analyse headers</button>', "Everything is read in your browser. Nothing is uploaded.");
+    body.querySelector("[data-go]").onclick = function () {
+      var raw = body.querySelector("#t").value.replace(/\r/g, ""), un = raw.replace(/\n[ \t]+/g, " "), L = un.split("\n"), hd = {}; var rec = [];
+      L.forEach(function (l) { var i = l.indexOf(":"); if (i > 0) { var k = l.slice(0, i).toLowerCase(), v = l.slice(i + 1).trim(); if (k === "received") rec.push(v); else if (!hd[k]) hd[k] = v; } });
+      if (!Object.keys(hd).length) return out.innerHTML = card("Headers", '<div class="empty">No headers found. Paste the raw headers, not the message body.</div>');
+      var dom = function (s) { var m = /@([a-z0-9.-]+\.[a-z]{2,})/i.exec(s || ""); return m ? m[1].toLowerCase() : ""; };
+      var ar = (hd["authentication-results"] || "") + " " + (hd["received-spf"] || ""), res = function (k) { var m = new RegExp(k + "=(\\w+)", "i").exec(ar); return m ? m[1].toLowerCase() : "not shown"; };
+      var from = dom(hd.from), rp = dom(hd["return-path"]), rt = dom(hd["reply-to"]), flags = [];
+      if (rp && from && rp !== from && !(rp.endsWith("." + from) || from.endsWith("." + rp))) flags.push(["high", "The sender domain (" + from + ") differs from the return path (" + rp + "). Common in spoofed mail."]);
+      if (rt && from && rt !== from) flags.push(["medium", "Replies go to a different domain (" + rt + ") than the sender (" + from + ")."]);
+      ["spf", "dkim", "dmarc"].forEach(function (k) { var r = res(k); if (r !== "pass" && r !== "not shown") flags.push(["high", k.toUpperCase() + " result is " + r + "."]); if (r === "not shown") flags.push(["low", k.toUpperCase() + " result is not in these headers."]); });
+      var ips = []; rec.forEach(function (r) { (r.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g) || []).forEach(function (ip) { if (!/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) && ips.indexOf(ip) < 0) ips.push(ip); }); });
+      var hops = rec.slice().reverse().map(function (r, i) { var by = /by\s+([^\s;]+)/i.exec(r), fr = /from\s+([^\s;]+)/i.exec(r), tm = /;\s*(.+)$/.exec(r); return '<div class="rule"><b>Hop ' + (i + 1) + '</b><span class="muted">' + esc((fr ? fr[1] : "?") + " to " + (by ? by[1] : "?")) + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(tm ? tm[1] : "") + "</span></div>"; }).join("");
+      out.innerHTML = card("Summary", kv([["From", hd.from], ["Return-Path", hd["return-path"]], ["Reply-To", hd["reply-to"]], ["Subject", hd.subject], ["Date", hd.date], ["Message-ID", hd["message-id"]], ["SPF", res("spf")], ["DKIM", res("dkim")], ["DMARC", res("dmarc")]])) +
+        card("Things to notice", flags.length ? flags.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted">Nothing suspicious in the fields checked.</p>') +
+        card("Route the message took", hops || '<p class="muted">No Received lines.</p>', "oldest first") +
+        (ips.length ? card("Public IP addresses in the route", '<div class="tags">' + ips.map(function (ip) { return '<a class="pill" href="#/lookup/' + esc(ip) + '">' + esc(ip) + "</a>"; }).join("") + "</div>", "click to look up") : "");
+    };
+  };
+  var CC = "1:United States, Canada and other +1 regions,7:Russia or Kazakhstan,20:Egypt,27:South Africa,30:Greece,31:Netherlands,32:Belgium,33:France,34:Spain,36:Hungary,39:Italy,40:Romania,41:Switzerland,43:Austria,44:United Kingdom,45:Denmark,46:Sweden,47:Norway,48:Poland,49:Germany,51:Peru,52:Mexico,53:Cuba,54:Argentina,55:Brazil,56:Chile,57:Colombia,58:Venezuela,60:Malaysia,61:Australia,62:Indonesia,63:Philippines,64:New Zealand,65:Singapore,66:Thailand,81:Japan,82:South Korea,84:Vietnam,86:China,90:Turkey,91:India,92:Pakistan,93:Afghanistan,94:Sri Lanka,95:Myanmar,98:Iran,212:Morocco,213:Algeria,216:Tunisia,218:Libya,221:Senegal,233:Ghana,234:Nigeria,249:Sudan,251:Ethiopia,254:Kenya,255:Tanzania,256:Uganda,260:Zambia,263:Zimbabwe,351:Portugal,352:Luxembourg,353:Ireland,354:Iceland,358:Finland,359:Bulgaria,370:Lithuania,371:Latvia,372:Estonia,380:Ukraine,381:Serbia,385:Croatia,386:Slovenia,420:Czechia,421:Slovakia,852:Hong Kong,853:Macau,855:Cambodia,880:Bangladesh,886:Taiwan,960:Maldives,961:Lebanon,962:Jordan,963:Syria,964:Iraq,965:Kuwait,966:Saudi Arabia,967:Yemen,968:Oman,971:United Arab Emirates,972:Israel,973:Bahrain,974:Qatar,975:Bhutan,976:Mongolia,977:Nepal,992:Tajikistan,993:Turkmenistan,994:Azerbaijan,995:Georgia,996:Kyrgyzstan,998:Uzbekistan".split(",").reduce(function (o, x) { var i = x.indexOf(":"); o[x.slice(0, i)] = x.slice(i + 1); return o; }, {});
+  TOOLS.phone = function (pre, body, out) {
+    body.innerHTML = fld("t", "Phone number", "+971 50 123 4567", "Analyse number", "Works out the country from the calling code and checks the length. It cannot tell you who owns a number or whether it is a mobile or a landline.");
+    run(body, pre, function (v) {
+      var raw = String(v).trim(), digits = raw.replace(/\D/g, ""), plus = raw.charAt(0) === "+" || raw.slice(0, 2) === "00";
+      if (raw.slice(0, 2) === "00") digits = digits.slice(2);
+      if (!plus) return out.innerHTML = card("Phone", '<div class="empty">Start the number with + and the country code, such as +61 for Australia.</div>');
+      var code = ""; for (var n = 3; n >= 1; n--) if (CC[digits.slice(0, n)]) { code = digits.slice(0, n); break; }
+      var rest = digits.slice(code.length), notes = [];
+      if (!code) notes.push(["high", "The calling code is not one this tool knows."]);
+      if (digits.length < 8 || digits.length > 15) notes.push(["high", "A valid international number has between 8 and 15 digits. This one has " + digits.length + "."]);
+      if (/^(\d)\1{6,}$/.test(rest)) notes.push(["medium", "A run of repeated digits, typical of fake numbers."]);
+      if (/^(0123456|1234567|9876543)/.test(rest)) notes.push(["medium", "A simple sequence, often a placeholder."]);
+      if (["1", "7"].indexOf(code) >= 0) notes.push(["low", "This code is shared by several countries, so the country cannot be named from it."]);
+      out.innerHTML = card("Phone number", kv([["International format", "+" + digits], ["Calling code", code ? "+" + code : "unknown"], ["Country or region", CC[code] || "unknown"], ["Digits after the code", rest.length]]) + (notes.length ? '<h4 style="margin:14px 0 6px">Things to notice</h4>' + notes.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted" style="margin-top:12px">The length and code look plausible.</p>'));
+    });
+  };
+
+  /* ---- breaches ---- */
+  TOOLS.breaches = function (pre, body, out) {
+    body.innerHTML = '<div class="card"><div class="filters"><input id="q" placeholder="Search by name or domain" value="' + esc(pre || "") + '" style="flex:1"><select id="cl"><option value="">Any data type</option></select><select id="so"><option value="d">Newest first</option><option value="n">Most accounts first</option></select></div><p class="muted">The public Have I Been Pwned catalogue of known breaches. It lists breaches of services, not individual people.</p></div>';
+    out.innerHTML = card("Breaches", '<p class="muted">Loading the catalogue…</p>');
+    h().breaches().then(function (all) {
+      if (!all) return out.innerHTML = card("Breaches", '<p class="muted">The catalogue did not load. Try again in a minute.</p>');
+      var cls = {}; all.forEach(function (b) { (b.DataClasses || []).forEach(function (c) { cls[c] = (cls[c] || 0) + 1; }); });
+      body.querySelector("#cl").innerHTML = '<option value="">Any data type</option>' + Object.keys(cls).sort(function (a, b) { return cls[b] - cls[a]; }).slice(0, 40).map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("");
+      function draw() {
+        var q = body.querySelector("#q").value.toLowerCase().trim(), c = body.querySelector("#cl").value, so = body.querySelector("#so").value;
+        var l = all.filter(function (b) { return (!q || (b.Name + " " + b.Title + " " + b.Domain).toLowerCase().indexOf(q) >= 0) && (!c || (b.DataClasses || []).indexOf(c) >= 0); });
+        l.sort(function (a, b) { return so === "n" ? b.PwnCount - a.PwnCount : a.BreachDate < b.BreachDate ? 1 : -1; });
+        var tot = l.reduce(function (s, b) { return s + b.PwnCount; }, 0);
+        out.innerHTML = card(l.length + " breaches, " + tot.toLocaleString() + " accounts", l.slice(0, 80).map(function (b) {
+          var d = document.createElement("div"); d.innerHTML = b.Description || ""; var t = (d.textContent || "").slice(0, 400);
+          return '<details class="rule" style="display:block"><summary style="cursor:pointer"><b>' + esc(b.Title) + '</b> <span class="muted">' + esc(b.Domain || "") + " " + esc(fmtDate(b.BreachDate)) + ", " + b.PwnCount.toLocaleString() + ' accounts</span></summary><p class="muted" style="margin-top:8px">' + esc(t) + '</p><div class="tags">' + (b.DataClasses || []).map(function (x) { return '<span class="pill">' + esc(x) + "</span>"; }).join("") + "</div></details>";
+        }).join("") + (l.length > 80 ? '<p class="muted">Showing 80. Narrow the search to see others.</p>' : ""));
+      }
+      body.addEventListener("input", draw); body.addEventListener("change", draw); draw();
+    });
+  };
+  TOOLS.pwd = function (pre, body, out) {
+    body.innerHTML = '<div class="card"><form data-f class="sub"><label class="sr" for="t">Password</label><input id="t" type="password" placeholder="Type a password to test" autocomplete="off" required><button class="btn pri" type="submit">Check</button></form><p class="muted">Only the first five characters of a one-way hash leave your browser (a method called k-anonymity), so the password itself is never sent. Even so, test a similar password, not one you use today.</p></div>';
+    run(body, "", function (v) {
+      out.innerHTML = card("Password check", '<p class="muted">Checking…</p>');
+      sha("SHA-1", enc(v)).then(function (hs) { var u = hs.toUpperCase(); return h().timed("https://api.pwnedpasswords.com/range/" + u.slice(0, 5), 12000).then(function (r) { return r.text(); }).then(function (t) { var hit = t.split("\n").filter(function (l) { return l.slice(0, 35) === u.slice(5); })[0]; return hit ? parseInt(hit.split(":")[1], 10) : 0; }); }).then(function (n) {
+        var weak = v.length < 12 ? "It is also short. Aim for 14 or more characters." : "";
+        out.innerHTML = card("Password check", n ? '<p><span class="sev critical">found</span> This password has appeared in <b>' + n.toLocaleString() + "</b> known breaches. Never use it. " + esc(weak) + "</p>" : '<p><span class="sev low">not found</span> It is not in the known breach list. That does not make it strong. ' + esc(weak) + "</p>");
+      }).catch(function () { out.innerHTML = card("Password check", '<p class="muted">The check did not answer. Try again.</p>'); });
+    });
+  };
+
+  /* ---- files and text ---- */
+  TOOLS.extract = function (pre, body, out) {
+    body.innerHTML = area("t", "Text", "Paste a report, email or log. IPs, domains, URLs, emails, hashes and CVEs are pulled out.", '<button class="btn pri" data-go type="button">Extract indicators</button>', "Defanged text such as hxxp and [.] is understood.");
+    body.querySelector("[data-go]").onclick = function () {
+      var t = body.querySelector("#t").value.replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/hxxp/gi, "http").replace(/\[@\]|\[at\]/gi, "@"), U = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
+      var s = {
+        "IP addresses": U(t.match(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g) || []), "URLs": U((t.match(/https?:\/\/[^\s"'<>)\]]+/gi) || []).map(function (x) { return x.replace(/[.,;]+$/, ""); })),
+        "Email addresses": U((t.match(/\b[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+\b/gi) || []).map(function (x) { return x.toLowerCase(); })), "SHA-256": U((t.match(/\b[a-f0-9]{64}\b/gi) || []).map(function (x) { return x.toLowerCase(); })),
+        "SHA-1": U((t.match(/\b[a-f0-9]{40}\b/gi) || []).map(function (x) { return x.toLowerCase(); })), "MD5": U((t.match(/\b[a-f0-9]{32}\b/gi) || []).map(function (x) { return x.toLowerCase(); })), "CVEs": U((t.match(/\bCVE-\d{4}-\d{4,}\b/gi) || []).map(function (x) { return x.toUpperCase(); }))
+      };
+      var mails = s["Email addresses"].map(function (e) { return e.split("@")[1]; }), urlh = s["URLs"].map(function (u) { return (u.split("/")[2] || "").toLowerCase().replace(/:\d+$/, ""); });
+      s["Domains"] = U((t.match(/\b(?:[a-z0-9-]{1,63}\.)+[a-z]{2,}\b/gi) || []).map(function (x) { return x.toLowerCase(); }).filter(function (d) { return !/\.(exe|dll|js|ps1|bat|py|sh|png|jpg|gif|css|html|txt|pdf|zip)$/.test(d) && mails.indexOf(d) < 0 && urlh.indexOf(d) < 0 && !/^\d/.test(d); }));
+      var all = []; Object.keys(s).forEach(function (k) { s[k].forEach(function (v) { all.push('"' + k + '","' + String(v).replace(/"/g, '""') + '"'); }); });
+      out.innerHTML = card("Found " + all.length + " indicators", (all.length ? '<div style="display:flex;gap:10px;margin-bottom:10px">' + copyBtn("type,value\n" + all.join("\n"), "Copy as CSV") + '<button class="btn" data-dl type="button">Download CSV</button></div>' : '<div class="empty">Nothing found.</div>') + Object.keys(s).filter(function (k) { return s[k].length; }).map(function (k) { return '<h4 style="margin:12px 0 6px">' + k + " (" + s[k].length + ')</h4><div class="tags">' + s[k].slice(0, 200).map(function (v) { return /^\d+\.\d+\.\d+\.\d+$/.test(v) || (k === "Domains") ? '<a class="pill" href="#/lookup/' + esc(v) + '">' + esc(v) + "</a>" : '<span class="pill">' + esc(v.length > 70 ? v.slice(0, 70) + "…" : v) + "</span>"; }).join("") + "</div>"; }).join(""));
+      var dl = out.querySelector("[data-dl]"); if (dl) dl.onclick = function () { download("indicators.csv", "type,value\n" + all.join("\n")); };
+    };
+  };
+  TOOLS.defang = function (pre, body, out) {
+    body.innerHTML = area("t", "Indicators", "Paste URLs, domains, IPs or emails, one or many", '<button class="btn pri" data-d type="button">Defang (make safe to share)</button><button class="btn" data-r type="button">Refang (make clickable again)</button>', "Defanging stops links and mail clients from acting on dangerous text, for example hxxps://evil[.]com.");
+    function show(t, label) { out.innerHTML = card(label, '<pre class="code"><code id="o"></code></pre><div style="margin-top:8px">' + copyBtn(t) + "</div>"); out.querySelector("#o").textContent = t; }
+    body.querySelector("[data-d]").onclick = function () { var t = body.querySelector("#t").value; show(t.replace(/https?:\/\//gi, function (m) { return m.replace(/^http/i, "hxxp"); }).replace(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi, function (m) { return m.replace(/\./g, "[.]"); }).replace(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, "$1[.]$2[.]$3[.]$4").replace(/@/g, "[@]"), "Defanged"); };
+    body.querySelector("[data-r]").onclick = function () { var t = body.querySelector("#t").value; show(t.replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/hxxp/gi, "http").replace(/\[@\]|\[at\]/gi, "@").replace(/\[:\]/g, ":"), "Refanged"); };
+  };
+  TOOLS.hash = function (pre, body, out) {
+    body.innerHTML = '<div class="card"><label class="sr" for="t">Text</label><textarea id="t" rows="4" style="width:100%" placeholder="Type or paste text to hash, or choose a file below"></textarea><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" data-go type="button">Hash the text</button><label class="btn" style="cursor:pointer">Choose a file<input id="f" type="file" style="display:none"></label></div><p class="muted" style="margin-top:8px">Files are hashed inside your browser and never uploaded. Up to about 500 MB.</p></div>';
+    function show(name, buf) { Promise.all([sha("SHA-256", buf), sha("SHA-1", buf), sha("SHA-512", buf)]).then(function (r) { out.innerHTML = card(esc(name), r.map(function (x, i) { return '<div class="rule"><b>' + ["SHA-256", "SHA-1", "SHA-512"][i] + '</b><span class="mono" style="word-break:break-all;flex:1">' + x + "</span>" + copyBtn(x) + "</div>"; }).join("") + '<p style="margin-top:10px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.virustotal.com/gui/file/' + r[0] + '">Look up this SHA-256 on VirusTotal</a></p>'); }); }
+    body.querySelector("[data-go]").onclick = function () { show("Text", enc(body.querySelector("#t").value)); };
+    body.querySelector("#f").onchange = function (e) { var f = e.target.files[0]; if (!f) return; if (f.size > 5e8) return out.innerHTML = card("File", '<div class="empty">That file is too large for the browser.</div>'); out.innerHTML = card(esc(f.name), '<p class="muted">Hashing…</p>'); f.arrayBuffer().then(function (b) { show(f.name + " (" + f.size.toLocaleString() + " bytes)", b); }); };
+  };
+  TOOLS.decode = function (pre, body, out) {
+    body.innerHTML = area("t", "Text to decode", "Paste an encoded string, a JWT, a timestamp or a URL", ["Base64 decode", "Base64 encode", "URL decode", "URL encode", "Hex decode", "ROT13", "HTML decode", "JWT", "Unix time"].map(function (x) { return '<button class="btn" data-op="' + x + '" type="button">' + x + "</button>"; }).join(""), "Runs entirely in your browser.");
+    var ops = {
+      "Base64 decode": function (s) { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "")))); }, "Base64 encode": function (s) { return btoa(unescape(encodeURIComponent(s))); },
+      "URL decode": function (s) { return decodeURIComponent(s.replace(/\+/g, " ")); }, "URL encode": function (s) { return encodeURIComponent(s); },
+      "Hex decode": function (s) { return s.replace(/0x|\\x|\s/g, "").match(/.{1,2}/g).map(function (b) { return String.fromCharCode(parseInt(b, 16)); }).join(""); },
+      "ROT13": function (s) { return s.replace(/[a-z]/gi, function (c) { var b = c <= "Z" ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - b + 13) % 26 + b); }); },
+      "HTML decode": function (s) { var d = document.createElement("textarea"); d.innerHTML = s; return d.value; },
+      "JWT": function (s) { var p = s.trim().split("."); if (p.length < 2) throw 0; var j = function (x) { return JSON.stringify(JSON.parse(decodeURIComponent(escape(atob(x.replace(/-/g, "+").replace(/_/g, "/"))))), null, 2); }; var pl = JSON.parse(decodeURIComponent(escape(atob(p[1].replace(/-/g, "+").replace(/_/g, "/"))))); var tm = ["exp", "iat", "nbf"].filter(function (k) { return pl[k]; }).map(function (k) { return k + ": " + new Date(pl[k] * 1000).toISOString(); }).join("\n"); return "HEADER\n" + j(p[0]) + "\n\nPAYLOAD\n" + j(p[1]) + (tm ? "\n\nTIMES\n" + tm : "") + "\n\nThe signature is not checked."; },
+      "Unix time": function (s) { var n = parseFloat(s); if (isNaN(n)) throw 0; var ms = n > 1e11 ? n : n * 1000; return new Date(ms).toISOString() + "\n" + new Date(ms).toString(); }
+    };
+    body.addEventListener("click", function (e) { var b = e.target.closest("[data-op]"); if (!b) return; var res; try { res = ops[b.getAttribute("data-op")](body.querySelector("#t").value); } catch (x) { res = "That text could not be processed with " + b.getAttribute("data-op") + "."; } out.innerHTML = card(esc(b.getAttribute("data-op")), '<pre class="code"><code id="o"></code></pre><div style="margin-top:8px">' + copyBtn(res) + "</div>"); out.querySelector("#o").textContent = res; });
+  };
+  TOOLS.urlx = function (pre, body, out) {
+    body.innerHTML = fld("t", "URL", "https://example.com/login?id=1", "Analyse URL", "Looks at the link itself without visiting it.");
+    run(body, pre, function (v) {
+      var raw = String(v).trim().replace(/hxxp/i, "http").replace(/\[\.\]/g, "."), u; try { u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : "http://" + raw); } catch (e) { return out.innerHTML = card("URL", '<div class="empty">That is not a valid URL.</div>'); }
+      var host = u.hostname, flags = [], tld = host.split(".").pop(), SHORT = "bit.ly,tinyurl.com,t.co,goo.gl,ow.ly,is.gd,buff.ly,rebrand.ly,cutt.ly,shorturl.at,tiny.cc,rb.gy".split(","), BADTLD = "zip,mov,top,xyz,click,tk,ml,ga,cf,gq,icu,cyou,rest,support,country,work,live".split(",");
+      if (/^xn--|\.xn--/.test(host)) flags.push(["high", "The host uses punycode, which can hide look-alike characters (an IDN homograph)."]);
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) flags.push(["high", "The link uses a raw IP address instead of a name."]);
+      if (/@/.test(u.href.split("?")[0].replace(/^[a-z]+:\/\//i, "").split("/")[0])) flags.push(["high", "The link contains an @ sign, which can disguise the real destination."]);
+      if (SHORT.indexOf(host) >= 0) flags.push(["medium", "A link shortener. The real destination is hidden."]);
+      if (BADTLD.indexOf(tld) >= 0) flags.push(["medium", "The ending .'" + tld + "' is cheap and often abused."]);
+      if (host.split(".").length > 4) flags.push(["medium", "Many subdomain levels, a common phishing pattern."]);
+      if (u.href.length > 120) flags.push(["low", "A very long link."]);
+      if (u.protocol === "http:") flags.push(["low", "Not encrypted (http)."]);
+      if (/login|verify|secure|account|update|wallet|password/i.test(u.pathname + host)) flags.push(["low", "Contains words often used in phishing, such as login or verify."]);
+      var params = []; u.searchParams.forEach(function (val, k) { params.push([k, val]); });
+      out.innerHTML = card("URL breakdown", kv([["Scheme", u.protocol.replace(":", "")], ["Host", host], ["Port", u.port], ["Path", u.pathname], ["Fragment", u.hash]]) + (params.length ? '<h4 style="margin:12px 0 6px">Parameters</h4>' + kv(params) : "")) +
+        card("Things to notice", flags.length ? flags.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted">Nothing unusual in the link itself. That does not prove the site is safe.</p>') +
+        card("Safe to share", '<pre class="code"><code id="o"></code></pre><div style="display:flex;gap:10px;margin-top:8px"><a class="btn" href="#/lookup/' + esc(host) + '">Look up host</a><a class="btn" target="_blank" rel="noopener noreferrer" href="https://urlscan.io/search/#' + encodeURIComponent(host) + '">urlscan</a><a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.virustotal.com/gui/domain/' + encodeURIComponent(host) + '">VirusTotal</a></div>');
+      out.querySelector("#o").textContent = u.href.replace(/^http/i, "hxxp").replace(/\./g, "[.]");
+    });
+  };
+
+  /* ---- search helpers ---- */
+  TOOLS.dorks = function (pre, body, out) {
+    body.innerHTML = fld("t", "Domain or company name", "yourcompany.com", "Build searches", "Builds ready-made searches that find your own exposed files, logins and leaked code. Only search for domains you own or may assess. Each link opens in a new tab.");
+    run(body, pre, function (v) {
+      var d = h().cleanDomain(v) || String(v).trim(); if (!d) return; var q = encodeURIComponent, g = function (s) { return "https://www.google.com/search?q=" + q(s); };
+      var G1 = [["Exposed documents", "site:" + d + " (filetype:pdf OR filetype:docx OR filetype:xlsx OR filetype:pptx)"], ["Configuration and backups", "site:" + d + " (ext:env OR ext:cfg OR ext:conf OR ext:bak OR ext:sql OR ext:log)"], ["Login and admin pages", "site:" + d + " (inurl:login OR inurl:admin OR inurl:signin OR inurl:portal)"], ["Open directory listings", "site:" + d + ' intitle:"index of"'], ["Passwords in files", "site:" + d + ' (filetype:txt OR filetype:log OR filetype:env) "password"'], ["Subdomains", "site:*." + d + " -www"], ["Exposed repositories", "site:" + d + " inurl:.git"], ["Error messages", "site:" + d + ' ("sql syntax" OR "stack trace" OR "fatal error")'], ["Pastes mentioning the domain", '"' + d + '" (site:pastebin.com OR site:ghostbin.com OR site:paste.ee)'], ["Employee emails", '"@' + d + '" -site:' + d]];
+      var O = [["GitHub code: passwords", "https://github.com/search?type=code&q=" + q('"' + d + '" password')], ["GitHub code: API keys", "https://github.com/search?type=code&q=" + q('"' + d + '" (api_key OR secret OR token)')], ["GitHub code: config", "https://github.com/search?type=code&q=" + q('"' + d + '" filename:.env')], ["Shodan: certificate names", "https://www.shodan.io/search?query=" + q('ssl:"' + d + '"')], ["Shodan: hostname", "https://www.shodan.io/search?query=" + q("hostname:" + d)], ["Censys hosts", "https://search.censys.io/search?resource=hosts&q=" + q(d)], ["Certificate logs (crt.sh)", "https://crt.sh/?q=" + q("%." + d)], ["Wayback Machine", "https://web.archive.org/web/*/" + d + "/*"], ["urlscan history", "https://urlscan.io/search/#domain:" + d], ["VirusTotal domain", "https://www.virustotal.com/gui/domain/" + d], ["Bing: the domain", "https://www.bing.com/search?q=" + q(d)], ["DuckDuckGo: the domain", "https://duckduckgo.com/?q=" + q(d)]];
+      var row = function (a) { return '<div class="rule"><b>' + esc(a[0]) + '</b><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(a[1]) + '">Open</a></div>'; };
+      out.innerHTML = card("Google searches", G1.map(function (a) { return row([a[0], g(a[1])]); }).join("") + '<p class="muted" style="margin-top:8px">Google may ask you to confirm you are not a robot.</p>') + card("Other sources", O.map(row).join(""));
+    });
+  };
+
+  /* shared: wire a single-field form, prefill and auto-run */
+  function run(body, pre, fn) {
+    var f = body.querySelector("form[data-f]"); if (!f) return; var inp = f.querySelector("input");
+    f.onsubmit = function (e) { e.preventDefault(); fn(inp.value); };
+    if (pre) { inp.value = pre; fn(pre); }
+  }
+  G.Osint2 = { run: function (tool, pre, body, out) { bind(body.parentNode); bind(out); if (TOOLS[tool]) TOOLS[tool](pre, body, out); } };
+})();

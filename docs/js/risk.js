@@ -94,6 +94,10 @@
     yh.forEach(function (v, i) { s += '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="7" fill="transparent"><title>' + lbl(kh[i]) + ": " + v + "</title></circle>"; });
     fc.forEach(function (f, i) { s += '<circle cx="' + X(yh.length + i) + '" cy="' + Y(f.v) + '" r="3.5" fill="#ff2e3f"><title>' + lbl(kf[i]) + " forecast: " + Math.round(f.v) + " (" + Math.round(f.lo) + " to " + Math.round(f.hi) + ")</title></circle>"; });
     kh.concat(kf).forEach(function (k, i) { if (i % 4 === 0 && n - 1 - i > 1 || i === n - 1) s += '<text x="' + X(i) + '" y="' + (H - 10) + '" text-anchor="middle" fill="#8f8087" font-size="11">' + lbl(k) + "</text>"; });
+    var pts = []; yh.forEach(function (v, i) { pts.push({ k: kh[i], v: v, x: X(i) / W, f: false }); }); fc.forEach(function (f, i) { pts.push({ k: kf[i], v: f.v, lo: f.lo, hi: f.hi, x: X(yh.length + i) / W, f: true }); });
+    chart.pts = pts; var bw = (W - pl - pr) / (n - 1);
+    s += '<line id="fc-line" x1="0" x2="0" y1="' + pt + '" y2="' + (H - pb) + '" stroke="#fff" stroke-opacity=".5" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"/>';
+    pts.forEach(function (p, i) { s += '<rect data-mi="' + i + '" x="' + (X(i) - bw / 2) + '" y="0" width="' + bw + '" height="' + H + '" fill="transparent" style="cursor:pointer"/>'; });
     return s + "</svg>";
   }
 
@@ -105,25 +109,44 @@
     var sr = series(D.kev, new Date(now).toISOString()), st = { h: 6 };
     var bt = backtest(sr.y), fit = sr.y.length >= 30 ? hwBest(sr.y, 12) : null;
 
+    function monthDetail() {
+      var p = st.sel != null && chart.pts ? chart.pts[st.sel] : null;
+      if (!p) return '<p class="muted" style="margin-top:8px">Hover over the chart to read any month. Click a month to see what CISA added then.</p>';
+      if (p.f) return '<div class="rule" style="margin-top:10px"><b>' + esc(lbl(p.k)) + ' forecast</b><span class="muted">about ' + Math.round(p.v) + " expected, likely range " + Math.round(p.lo) + " to " + Math.round(p.hi) + ". These have not happened yet.</span></div>";
+      var rows = D.kev.filter(function (k) { return k.added && k.added.slice(0, 7) === p.k; }).sort(function (a, b) { return b.prio - a.prio; }), vend = {};
+      rows.forEach(function (k) { vend[k.vendor] = (vend[k.vendor] || 0) + 1; });
+      var tv = Object.keys(vend).sort(function (a, b) { return vend[b] - vend[a]; }).slice(0, 6), ran = rows.filter(function (k) { return k.ransom; }).length;
+      return '<div class="card" style="margin-top:12px;background:rgba(255,46,63,.05)"><header><h2>' + esc(lbl(p.k)) + ": " + rows.length + ' added</h2><span class="muted">' + ran + " tied to ransomware</span></header>" +
+        (tv.length ? '<div class="tags" style="margin-bottom:10px">' + tv.map(function (v) { return '<span class="pill">' + esc(v) + " " + vend[v] + "</span>"; }).join("") + "</div>" : "") +
+        rows.slice(0, 8).map(function (k) { return '<div class="rule"><b><a href="#/vulns/' + esc(k.id) + '">' + esc(k.id) + "</a> " + esc(k.name || k.product) + '</b><span class="muted">' + esc(k.vendor) + ", priority " + k.prio + "</span></div>"; }).join("") + (rows.length > 8 ? '<p class="muted">Showing the 8 highest priority. <a href="#/vulns">Open all vulnerabilities</a></p>' : "") + "</div>";
+    }
     function forecastCard() {
       if (!fit) return '<div class="card"><div class="empty">Not enough history to forecast yet.</div></div>';
       var fc = hwForecast(fit, st.h), nk = nextKeys(sr.keys[sr.keys.length - 1], st.h), nm = fc[0];
       var sel = '<span class="tags">' + [3, 6, 12].map(function (h) { return '<button class="pill' + (st.h === h ? " on" : "") + '" data-h="' + h + '" type="button">' + h + " months</button>"; }).join("") + "</span>";
       return '<div class="card"><header><h2>Exploited vulnerabilities per month</h2>' + sel + "</header>" +
         '<div class="det" style="margin-bottom:10px"><div class="big">' + Math.round(nm.v) + '<small> expected in ' + esc(lbl(nk[0])) + '</small></div><div class="muted" style="flex:1;min-width:240px">Likely range ' + Math.round(nm.lo) + " to " + Math.round(nm.hi) + ". " + sr.thisMonth + " added so far this month" + (sr.thisMonth > nm.hi ? ", already above that range, so CISA is adding more than usual. " : ". ") + "The white line is what CISA added each month, the red dashed line is the forecast and the shaded area is the likely range (80 percent).</div></div>" +
-        chart(sr, fc, 36) +
+        '<div id="fc-wrap" style="position:relative">' + chart(sr, fc, 36) + '<div id="fc-tip" hidden></div></div><div id="fc-detail">' + monthDetail() + "</div>" +
         '<p class="muted" style="margin-top:8px">' + (bt ? "Checked against the last 6 months it had not seen, the forecast missed by " + bt.model.toFixed(1) + " a month on average, against " + bt.naive.toFixed(1) + " for simply repeating the last year's average. " + (bt.model < bt.naive ? "So it beats the simple guess." : "So it does not beat the simple guess, treat it as a rough guide.") : "") + " This forecasts CISA's exploited list, not attacker activity in general. KRYPTIK holds a few weeks of news, which is too little to forecast actors.</p></div>";
     }
 
+    st.rq = ""; st.ro = ""; st.ri = ""; st.rn = 15;
+    var RC = ["#ff7a3d", "#6aa2ff", "#ff2e3f"], RN = ["Recent activity", "Capability", "Exploitation"];
+    function riskRows() {
+      var q = st.rq.toLowerCase().trim();
+      var l = scored.filter(function (s) { var a = s.a; return (!q || (a.name + " " + (a.aliases || []).join(" ")).toLowerCase().indexOf(q) >= 0) && (!st.ro || a.origin === st.ro) && (!st.ri || (a.industries || []).some(function (x) { return x[0] === st.ri; })); });
+      var show = l.slice(0, st.rn);
+      return '<p class="muted" style="margin:0 0 8px">' + l.length + " of " + scored.length + " groups</p>" + (show.length ? show.map(function (s, i) {
+        var bar = s.f.map(function (v, k) { return '<span title="' + RN[k] + " " + v + " of " + [3.5, 3.5, 3][k] + '" style="display:inline-block;height:100%;width:' + (v / 10 * 100) + "%;background:" + RC[k] + '"></span>'; }).join("");
+        return '<a class="rule" href="#/actors/' + esc(s.a.id) + '" style="text-decoration:none;color:inherit"><span class="mono" style="width:26px;color:var(--mute)">' + (i + 1) + '</span><b style="min-width:150px">' + esc(s.a.name) + '</b><span style="flex:1;min-width:160px;height:12px;background:rgba(255,255,255,.06);display:flex">' + bar + '</span><b style="width:44px;text-align:right">' + s.total.toFixed(1) + '</b><span class="muted" style="flex:1 1 100%;order:9;font-weight:400;font-size:13px;margin-left:26px">' + esc(s.a.origin || "Unknown origin") + ". " + esc(s.why.join(". ")) + ".</span></a>";
+      }).join("") : '<div class="empty">No group matches those filters.</div>') + (l.length > st.rn ? '<button class="btn" data-more type="button" style="margin-top:10px">Show 15 more</button>' : "");
+    }
     function riskCard() {
-      var top = scored.slice(0, 15), max = 10;
-      var cols = ["#ff7a3d", "#6aa2ff", "#ff2e3f"], names = ["Recent activity", "Capability", "Exploitation"];
-      var legend = '<div class="tags" style="margin-bottom:12px">' + names.map(function (n, i) { return '<span class="pill"><i style="display:inline-block;width:9px;height:9px;background:' + cols[i] + ';margin-right:6px"></i>' + n + "</span>"; }).join("") + "</div>";
+      var origins = {}, inds = {}; scored.forEach(function (s) { if (s.a.origin) origins[s.a.origin] = 1; (s.a.industries || []).forEach(function (x) { inds[x[0]] = (inds[x[0]] || 0) + 1; }); });
+      var il = Object.keys(inds).sort(function (a, b) { return inds[b] - inds[a]; }).slice(0, 30);
+      var legend = '<div class="tags" style="margin-bottom:12px">' + RN.map(function (n, i) { return '<span class="pill"><i style="display:inline-block;width:9px;height:9px;background:' + RC[i] + ';margin-right:6px"></i>' + n + "</span>"; }).join("") + "</div>";
       return '<div class="card mt"><header><h2>Adversary risk</h2><span class="muted">score out of 10 from three factors</span></header>' + legend +
-        top.map(function (s, r) {
-          var bar = s.f.map(function (v, i) { return '<span title="' + names[i] + " " + v + " of " + [3.5, 3.5, 3][i] + '" style="display:inline-block;height:100%;width:' + (v / max * 100) + "%;background:" + cols[i] + '"></span>'; }).join("");
-          return '<a class="rule" href="#/actors/' + esc(s.a.id) + '" style="text-decoration:none;color:inherit"><span class="mono" style="width:26px;color:var(--mute)">' + (r + 1) + "</span><b style=\"min-width:150px\">" + esc(s.a.name) + '</b><span style="flex:1;min-width:160px;height:12px;background:rgba(255,255,255,.06);display:flex">' + bar + '</span><b style="width:44px;text-align:right">' + s.total.toFixed(1) + '</b><span class="muted" style="flex:1 1 100%;order:9;font-weight:400;font-size:13px;margin-left:26px">' + esc(s.a.origin || "Unknown origin") + ". " + esc(s.why.join(". ")) + ".</span></a>";
-        }).join("") +
+        '<div class="filters" style="margin-bottom:12px"><input id="rk-q" placeholder="Search a group or alias" style="flex:1;min-width:180px"><select id="rk-o"><option value="">Any country of origin</option>' + Object.keys(origins).sort().map(function (o) { return "<option>" + esc(o) + "</option>"; }).join("") + '</select><select id="rk-i"><option value="">Any industry targeted</option>' + il.map(function (o) { return "<option>" + esc(o) + "</option>"; }).join("") + '</select></div><div id="rk-list">' + riskRows() + "</div>" +
         '<p class="muted" style="margin-top:10px">Recent activity (up to 3.5): stories in the last 14 days and how recently MITRE updated the profile. Capability (up to 3.5): techniques and tools on record. Exploitation (up to 3): exploited vulnerabilities linked to the group, with extra weight for ransomware use. It ranks groups by what is publicly known, it does not predict who will attack you.</p></div>';
     }
 
@@ -156,7 +179,7 @@
     function pressureCard() {
       var p = pressure();
       return '<div class="card"><header><h2>Threat pressure today</h2><span class="muted">our own index, 0 to 100</span></header><div class="det"><div style="text-align:center;flex:0 0 auto">' + gauge(p) + '<div style="font:800 22px var(--disp);letter-spacing:.1em;text-transform:uppercase">' + p.lab + "</div></div><div style=\"flex:1;min-width:260px\">" +
-        p.comps.map(function (c) { return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><b>' + c[0] + '</b><span class="muted">' + Math.round(c[1]) + '</span></div><div style="height:8px;background:rgba(255,255,255,.07)"><div style="height:100%;width:' + c[1] + '%;background:#ff2e3f"></div></div><div class="muted" style="font-size:13px;margin-top:3px">' + esc(c[2]) + "</div></div>"; }).join("") + '<p class="muted">Pressure is the average of three signals: how fast CISA is adding exploited bugs against the usual pace, how many of them are tied to ransomware, and how busy the news is. It describes the world today, not your own network.</p></div></div></div>';
+        p.comps.map(function (c) { return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><b>' + c[0] + '</b><span class="muted">' + Math.round(c[1]) + '</span></div><div style="height:8px;background:rgba(255,255,255,.07)"><div style="height:100%;width:' + c[1] + '%;background:#ff2e3f"></div></div><div class="muted" style="font-size:13px;margin-top:3px">' + esc(c[2]) + "</div></div>"; }).join("") + '<p class="muted">Pressure is the average of three signals: how fast CISA is adding exploited bugs against the usual pace, how many of them are tied to ransomware, and how busy the news is. It describes the world today, not your own network. It is recalculated whenever new data arrives, a few minutes for news and every three hours for exploited vulnerabilities, so it moves through the day.</p></div></div></div>';
     }
 
     /* Adversary constellation: every group as a star */
@@ -178,11 +201,15 @@
     }
 
     /* Where it is hitting: country by industry heatmap, plus a focused view */
-    function cell(c, i) { var n = news.filter(function (s) { return (s.co || []).indexOf(c) >= 0 && (s["in"] || []).indexOf(i) >= 0; }).length; return n; }
     function heatCard() {
-      var mx = 1, grid = COS.map(function (c) { return INS.map(function (i) { var n = cell(c, i); if (n > mx) mx = n; return n; }); });
-      return '<div class="card mt"><header><h2>Where it is hitting</h2><span class="muted">stories by country and industry, last two weeks. Click a square.</span></header><div style="overflow:auto"><table style="border-collapse:separate;border-spacing:3px;width:100%"><tr><td></td>' + INS.map(function (i) { return '<td style="font-size:12px;color:var(--dim);text-align:center;padding:4px;max-width:90px">' + esc(i) + "</td>"; }).join("") + "</tr>" +
-        COS.map(function (c, ci) { return '<tr><td style="font-size:13px;color:var(--ink);white-space:nowrap;padding-right:8px">' + esc(c) + "</td>" + INS.map(function (i, ii) { var n = grid[ci][ii]; return '<td><button type="button" data-co="' + esc(c) + '" data-in="' + esc(i) + '" title="' + esc(c + ", " + i + ": " + n + " stories") + '" style="width:100%;height:34px;border:0;background:rgba(255,46,63,' + (n ? (.12 + .78 * n / mx).toFixed(2) : .03) + ');color:#fff;font-weight:700;cursor:pointer">' + (n || "") + "</button></td>"; }).join("") + "</tr>"; }).join("") + "</table></div></div>";
+      function bars(o, list, key) {
+        var m = o[list[0]] || 1;
+        return list.map(function (x) {
+          var on = st[key] === x;
+          return '<button type="button" class="rule" data-pick="' + key + '" data-v="' + esc(x) + '" style="width:100%;text-align:left;cursor:pointer;background:' + (on ? "rgba(255,46,63,.12)" : "transparent") + ";" + (on ? "outline:1px solid var(--y);" : "") + '"><b style="min-width:160px">' + esc(x) + '</b><span style="flex:1;height:10px;background:rgba(255,255,255,.07)"><span style="display:block;height:100%;width:' + (o[x] / m * 100) + '%;background:#ff2e3f"></span></span><span class="muted" style="width:34px;text-align:right">' + o[x] + "</span></button>";
+        }).join("");
+      }
+      return '<div class="card mt"><header><h2>Where it is hitting</h2><span class="muted">stories in the last two weeks</span></header><div class="grid g2"><div><h4 style="margin-bottom:6px">Countries</h4>' + bars(NEWS_CO, top(NEWS_CO, 10), "co") + '</div><div><h4 style="margin-bottom:6px">Industries</h4>' + bars(NEWS_IN, top(NEWS_IN, 10), "in") + '</div></div><p class="muted" style="margin-top:8px">Each bar counts the stories that mention that country or industry. Click one, or one of each such as Australia and Healthcare, and the risk for it appears underneath. Click again to clear.</p></div>';
     }
     function focusCard() {
       var co = st.co, ind = st["in"];
@@ -208,15 +235,31 @@
     }
 
     function draw() {
-      ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>How hot the threat world is today, what to expect next, which groups matter and where the attacks are landing.</p></div>' + pressureCard() + '<div id="fc" class="mt">' + forecastCard() + "</div>" + constellationCard() + riskCard() + heatCard() + '<div id="rk-focus">' + focusCard() + "</div>";
+      ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>How hot the threat world is today, where it is hitting, what to expect next, and which groups matter.</p></div>' + pressureCard() + '<div id="rk-heat">' + heatCard() + '</div><div id="rk-focus">' + focusCard() + '</div><div id="fc" class="mt">' + forecastCard() + "</div>" + riskCard() + constellationCard();
     }
     draw();
-    function redrawFocus() { document.getElementById("rk-focus").innerHTML = focusCard(); }
+    function redrawFocus() { document.getElementById("rk-heat").innerHTML = heatCard(); document.getElementById("rk-focus").innerHTML = focusCard(); }
     ctx.view.onclick = function (e) {
-      var b = e.target.closest("[data-h]"); if (b) { st.h = +b.getAttribute("data-h"); document.getElementById("fc").innerHTML = forecastCard(); return; }
-      var c = e.target.closest("[data-co]"); if (c) { st.co = c.getAttribute("data-co"); st["in"] = c.getAttribute("data-in"); redrawFocus(); document.getElementById("rk-focus").scrollIntoView({ behavior: "smooth", block: "start" }); }
+      var b = e.target.closest("[data-h]"); if (b) { st.h = +b.getAttribute("data-h"); st.sel = null; document.getElementById("fc").innerHTML = forecastCard(); return; }
+      var m = e.target.closest("[data-mi]"); if (m) { st.sel = +m.getAttribute("data-mi"); document.getElementById("fc-detail").innerHTML = monthDetail(); return; }
+      var p = e.target.closest("[data-pick]"); if (p) { var k = p.getAttribute("data-pick") === "co" ? "co" : "in", v = p.getAttribute("data-v"); st[k] = st[k] === v ? "" : v; redrawFocus(); return; }
+      if (e.target.closest("[data-more]")) { st.rn += 15; document.getElementById("rk-list").innerHTML = riskRows(); }
     };
-    ctx.view.onchange = function (e) { if (e.target.id === "rk-co") { st.co = e.target.value; redrawFocus(); } else if (e.target.id === "rk-in") { st["in"] = e.target.value; redrawFocus(); } };
+    ctx.view.onchange = function (e) {
+      var id = e.target.id;
+      if (id === "rk-co") { st.co = e.target.value; redrawFocus(); } else if (id === "rk-in") { st["in"] = e.target.value; redrawFocus(); }
+      else if (id === "rk-o") { st.ro = e.target.value; st.rn = 15; document.getElementById("rk-list").innerHTML = riskRows(); } else if (id === "rk-i") { st.ri = e.target.value; st.rn = 15; document.getElementById("rk-list").innerHTML = riskRows(); }
+    };
+    ctx.view.oninput = function (e) { if (e.target.id === "rk-q") { st.rq = e.target.value; st.rn = 15; document.getElementById("rk-list").innerHTML = riskRows(); } };
+    ctx.view.onmousemove = function (e) {
+      var tip = document.getElementById("fc-tip"); if (!tip) return;
+      var r0 = e.target.closest && e.target.closest("[data-mi]"), line = document.getElementById("fc-line");
+      if (!r0) { tip.hidden = true; if (line) line.setAttribute("visibility", "hidden"); return; }
+      var p = chart.pts[+r0.getAttribute("data-mi")], wrap = document.getElementById("fc-wrap"), x = p.x * wrap.clientWidth;
+      tip.innerHTML = "<b>" + esc(lbl(p.k)) + "</b><br>" + (p.f ? Math.round(p.v) + " forecast<br>range " + Math.round(p.lo) + " to " + Math.round(p.hi) : p.v + " added<br>click for details");
+      tip.style.left = Math.max(0, Math.min(wrap.clientWidth - 150, x + 12)) + "px"; tip.hidden = false;
+      if (line) { line.setAttribute("x1", p.x * 880); line.setAttribute("x2", p.x * 880); line.setAttribute("visibility", "visible"); }
+    };
   }
   G.Risk = { render: render, scoreActor: scoreActor, hwBest: hwBest, hwForecast: hwForecast, series: series };
   if (typeof module !== "undefined") module.exports = G.Risk;
