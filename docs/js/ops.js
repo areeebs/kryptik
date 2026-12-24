@@ -36,7 +36,7 @@
   var GI = { domains: "◍", network: "⇅", brand: "◈", people: "✉", breach: "⚑", files: "⌘", research: "⚗", search: "⌕" };
   function buildNav() {
     var O = G.Osint, host = document.getElementById("nav3"); if (!O || !host || host.getAttribute("data-built")) return;
-    var order = ["domains", "network", "brand", "people", "breach", "files", "research", "search"], html = "";
+    var order = ["network", "domains", "people", "files", "breach", "brand", "research", "search"], html = "";
     order.forEach(function (g) {
       var list = O.tools.filter(function (t) { return t[2] === g; }), nm = cap(O.groupNames[g] || g);
       html += '<details data-g="' + g + '"><summary title="' + nm + '"><i class="gi">' + (GI[g] || "•") + '</i><span class="gl">' + nm + "</span></summary>";

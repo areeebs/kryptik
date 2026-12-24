@@ -136,6 +136,7 @@
     if (!USER) return;
     var h = (location.hash || "#/overview").replace(/^#\//, "").split("/"), v = h[0] || "overview", arg = decodeURIComponent(h.slice(1).join("/"));
     closeDrawer(true);
+    if (v === "osint" && /^rules(\/|$)/.test(arg)) { location.replace("#/rules" + arg.slice(5).replace(/^(?!\/|$)/, "/")); return; }
     var fn = VIEWS[v] || VIEWS.overview;
     cur = v;
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.r === v); });
@@ -145,7 +146,7 @@
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     view.onclick = view.onchange = view.oninput = view.onmousemove = view.ondragover = view.ondragleave = view.ondrop = null; // a page never inherits the last page's handlers
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
   }
   addEventListener("hashchange", route);
 
@@ -526,6 +527,10 @@
   var VIEWS = {
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
     osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
+    rules: function (arg) {
+      view.innerHTML = '<div class="ph"><h1>Detection rules</h1><p>Open Sigma rules from SigmaHQ, refreshed every day. Search by CVE, ATT&amp;CK technique or words.</p></div><div id="rl-body"></div><div id="rl-out" class="mt"></div>';
+      Osint2.run("rules", arg, view.querySelector("#rl-body"), view.querySelector("#rl-out"), { D: D, view: view });
+    },
     myfeed: function () { MyFeed.render({ D: D, view: view }); },
     risk: function () { Risk.render({ D: D, IDX: IDX, view: view }); },
     integrate: function () { Integrate.render({ D: D, view: view }); },

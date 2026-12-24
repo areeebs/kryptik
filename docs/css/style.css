@@ -739,3 +739,8 @@ body.tv .mf-w .wb:has(.big){-webkit-mask-image:none;mask-image:none}
 body.tv{min-height:0}
 body.tv .mf-w svg{max-height:100%;width:auto;max-width:100%}
 body.tv .mf-w .det{gap:12px}
+
+/* menu section headings */
+.side nav .navh{display:block;margin:14px 10px 4px;font:600 11px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.side nav .navh:first-child{margin-top:4px}
+body.mini .side nav .navh{display:none}

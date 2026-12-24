@@ -198,13 +198,13 @@
 
   /* ---------- page ---------- */
   var TOOLS = [
-    ["report", "Exposure report", "domains"], ["subs", "Subdomains", "domains"], ["dnssec", "DNS health", "domains"], ["dangling", "Dangling DNS", "domains"], ["dnsq", "DNS lookup", "domains"], ["certs", "Certificates", "domains"], ["rdap", "Registration", "domains"], ["mailsec", "Email security", "domains"],
-    ["brand", "Brand watch", "brand"], ["watch", "Daily watch", "brand"],
-    ["email", "Email checker", "people"], ["username", "Username search", "people"], ["headers", "Email headers", "people"], ["phone", "Phone number", "people"],
+    ["asn", "ASN and network", "network"], ["dnsbl", "Blocklist check", "network"], ["netcheck", "Tor, VPN and cloud check", "network"], ["rdns", "Reverse DNS", "network"], ["cidr", "CIDR calculator", "network"],
+    ["report", "Exposure report", "domains"], ["subs", "Subdomains", "domains"], ["certs", "Certificates", "domains"], ["rdap", "Registration", "domains"], ["dnsq", "DNS lookup", "domains"], ["dnssec", "DNS health", "domains"], ["dangling", "Dangling DNS", "domains"], ["mailsec", "Email security", "domains"],
+    ["email", "Email checker", "people"], ["headers", "Email headers", "people"], ["username", "Username search", "people"], ["phone", "Phone number", "people"],
+    ["extract", "IOC extractor", "files"], ["decode", "Decoder", "files"], ["payload", "Payload checker", "files"], ["urlx", "URL analyzer", "files"], ["hash", "File and text hash", "files"], ["defang", "Defang and refang", "files"], ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"],
     ["breaches", "Breach explorer", "breach"], ["pwd", "Password check", "breach"],
-    ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"], ["extract", "IOC extractor", "files"], ["defang", "Defang and refang", "files"], ["payload", "Payload checker", "files"], ["hash", "File and text hash", "files"], ["decode", "Decoder", "files"], ["urlx", "URL analyzer", "files"],
-    ["rdns", "Reverse DNS", "network"], ["asn", "ASN and network", "network"], ["dnsbl", "Blocklist check", "network"], ["netcheck", "Tor and cloud check", "network"], ["cidr", "CIDR calculator", "network"],
-    ["cve", "CVE lookup", "research"], ["rules", "Detection rules", "research"], ["wayback", "Website history", "research"],
+    ["brand", "Brand watch", "brand"], ["watch", "Daily watch", "brand"],
+    ["cve", "CVE lookup", "research"], ["wayback", "Website history", "research"],
     ["dorks", "Search dork builder", "search"]
   ];
   var OLD = ["report", "brand", "secrets", "watch"];
@@ -245,6 +245,6 @@
     };
     if (tab === "watch") { var w4 = wload(); w4.seen = w4.ev.length; wsave(w4); setTimeout(badge, 0); }
   }
-  G.Osint = { tools: TOOLS, groupNames: { domains: "domains", network: "IP and network", brand: "brand and watch", people: "email and phone", breach: "breaches", files: "files and text", research: "research", search: "search helpers" }, groupOf: groupOf, h: { dns: dns, timed: timed, certrows: certrows, subdomains: subdomains, rdap: rdap, breaches: breaches, pool: pool, cleanDomain: cleanDomain, ports: ports }, render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
+  G.Osint = { tools: TOOLS, groupNames: { domains: "domains", network: "IP and network", brand: "brand and watch", people: "people and email", breach: "breaches", files: "files and text", research: "research", search: "search helpers" }, groupOf: groupOf, h: { dns: dns, timed: timed, certrows: certrows, subdomains: subdomains, rdap: rdap, breaches: breaches, pool: pool, cleanDomain: cleanDomain, ports: ports }, render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
   if (typeof module !== "undefined") module.exports = G.Osint;
 })();
