@@ -96,7 +96,7 @@
     if (r.feedsChecked) row("Threat feeds", r.feeds.length ? "Listed: " + r.feeds.join(", ") : "No match in OpenPhish, Feodo, IPsum, Spamhaus DROP");
     if (r.blocklists.checked) {
       var n = r.blocklists.listed.length;
-      row("Blocklists", n ? "Listed on " + r.blocklists.listed.join(", ") : "Not listed on " + (r.blocklists.checked - r.blocklists.failed - r.blocklists.refused) + " of " + r.blocklists.checked + " checked");
+      row("Blocklists", n ? "Listed on " + r.blocklists.listed.join(", ") : "Not on any of the " + (r.blocklists.checked - r.blocklists.failed - r.blocklists.refused) + " email spam blocklists that answered" + (r.blocklists.failed + r.blocklists.refused ? " (" + r.blocklists.checked + " asked)" : ""));
     }
     if (r.vulns.length && r.targetIp) {
       summary.push("Known CVEs: " + r.vulns.length + " listed by Shodan"); dl.appendChild(el("dt", null, "Known CVEs")); var dd = el("dd", null, r.vulns.length + " listed by Shodan. "); dd.appendChild(link("See them on Shodan", "https://www.shodan.io/host/" + encodeURIComponent(r.targetIp))); dl.appendChild(dd);
