@@ -21,8 +21,12 @@
   // Accepts an IP, domain or URL, including defanged forms such as hxxp://evil[.]com
   function parseInput(raw) {
     var s = String(raw == null ? "" : raw).trim().replace(/^["'<(\[]+|["'>)\],.;]+$/g, "");
-    if (!s) return { error: "Enter an IP address, a domain or a URL." };
-    s = s.replace(/hxxp/i, "http").replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/\[:\]/g, ":");
+    if (!s) return { error: "Enter an IP, domain, URL, email, CVE ID or file hash." };
+    s = s.replace(/hxxp/i, "http").replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/\[:\]/g, ":").replace(/\[@\]|\[at\]/gi, "@");
+    if (/^CVE-\d{4}-\d{4,}$/i.test(s)) return { type: "cve", id: s.toUpperCase(), host: s.toUpperCase() };
+    if (/^([0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{128})$/i.test(s)) return { type: "hash", hash: s.toLowerCase(), host: s.toLowerCase() };
+    var em = /^[^\s@\/:?#]+@((?:[a-z0-9-]+\.)+[a-z]{2,})$/i.exec(s);
+    if (em) return { type: "email", email: s.toLowerCase(), host: em[1].toLowerCase() };
     var bare = s.replace(/^\[|\]$/g, "");
     if (isIPv4(s)) return { type: "ip", host: s, ip: s, v: 4 };
     if (isIPv6(bare)) return { type: "ip", host: bare.toLowerCase(), ip: bare.toLowerCase(), v: 6 };
@@ -114,6 +118,7 @@
     }).catch(function () { return null; });
   }
   function netintel(get, url) {
+    if (!url) return Promise.resolve(null);
     return get(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
   }
   function usageType(ranges) {
@@ -262,6 +267,6 @@
     out.confidenceNote = out.failed.length ? "Some sources did not answer: " + out.failed.join(", ") + ". Treat this verdict as incomplete." : "";
   }
 
-  var API = { check: check, parseInput: parseInput, urlFlags: urlFlags, inCidr: inCidr, registrable: registrable, DNSBL: DNSBL };
+  var API = { score: score, makeGet: makeGet, isIPv4: isIPv4, check: check, parseInput: parseInput, urlFlags: urlFlags, inCidr: inCidr, registrable: registrable, DNSBL: DNSBL };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else G.KryptikCheck = API;
 })(typeof self !== "undefined" ? self : globalThis);

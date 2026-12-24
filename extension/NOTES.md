@@ -19,10 +19,19 @@ Load it unpacked: Chrome or Edge, open `chrome://extensions` (or `edge://extensi
 | `contextMenus` | The "Check with KRYPTIK" item on links and selected text |
 | `storage` | Hands a right clicked value to the popup (then deleted) and caches KRYPTIK's threat feed file for 6 hours |
 | `clipboardRead` | Only when you press the Paste button in the popup. Chrome shows this as "read data you copy and paste" at install |
-| host: `dns.google`, `internetdb.shodan.io`, `ipwho.is`, `rdap.org` | The lookups. Declared so the browser lets the popup read the replies |
+| host: `dns.google`, `internetdb.shodan.io`, `ipwho.is`, `rdap.org`, `services.nvd.nist.gov`, `api.first.org` | The lookups. Declared so the browser lets the popup read the replies |
 | host: `areeebs.github.io/kryptik/data/*` | Tor and cloud ranges from `netintel.json` |
 
 No `tabs`, no `activeTab`, no `<all_urls>`, no content scripts, no remote code. Extension pages use a strict CSP (`script-src 'self'`) and all page text is written with `textContent`.
+
+## What it can check
+
+One box, auto detected: IPv4 and IPv6, domain, URL, email address, CVE ID, file hash. Plus two more tabs:
+- **Bulk:** paste any text (a log, email, report). It finds every IP, domain, URL, email, CVE and hash (defanged forms too), skips private addresses, and checks up to 30 with three at a time. Click a row to open it in Check. Copy table gives tab separated text.
+- **Decode:** runs locally, sends nothing. Peels up to 8 layers of Base64 (standard and URL safe), hex, percent encoding, HTML entities, `\x` and `\u` escapes, binary, `fromCharCode`, gzip and zlib inside Base64, PowerShell `-EncodedCommand` (UTF-16), and JWT (signature not checked). Manual ROT13, reverse, defang and refang. It decodes encodings only. Real encryption (AES, RSA, ransomware) and hashes cannot be reversed without the key, and the tab says so; for unreadable binary it reports size and entropy and whether it looks encrypted or compressed.
+- **CVE ID:** NVD (severity, vector, weakness, dates), FIRST EPSS (exploit probability), and CISA's exploited list from KRYPTIK's `kev.json`.
+- **Email:** the sender domain gets the full domain check, plus mail servers, SPF and DMARC. Missing records are low weight facts about spoofing, not proof of anything.
+- **File hash:** no verdict. Links to VirusTotal, MalwareBazaar and Hybrid Analysis; the hash goes there only on click.
 
 ## How a check works
 
@@ -52,6 +61,7 @@ No analytics, no accounts, no cookies (`credentials: omit`), no third party scri
 | dns.google (Google Public DNS) | The domain, plus the IP written backwards with each blocklist zone name | Domain, URL and IP checks |
 | internetdb.shodan.io | The IP address | IP checks, or the IP a domain points to |
 | ipwho.is | The IP address | Same |
+| services.nvd.nist.gov, api.first.org | The CVE ID | CVE checks |
 | rdap.org, then the registry it redirects to | The registrable domain | Domain and URL checks |
 | areeebs.github.io | Requests for `netintel.json` and `lookup.json` (threat feeds, cached 6 hours), nothing about your input | Every check |
 | urlscan.io, virustotal.com, abuseipdb.com | The host (or URL for VirusTotal) | Only if you click those links |
@@ -62,6 +72,8 @@ Stored locally: only, for a moment, the value you right clicked. The full URL pa
 ## Testing: what was and was not done
 
 Done:
+- `node extension/tests/extras.test.js`: 8 tests for the decoder (nested, PowerShell UTF-16, gzip, JWT, binary, hex, hash and encrypted blob messages), defang and refang, IOC extraction, CVE, email and hash checks. All pass.
+- Real Chrome: CVE-2021-44228 (10 critical, exploited), an email address, a hash, a Bulk paste with a URL, IPs, domain, email and CVE, and a PowerShell Base64 decode all worked in the popup.
 - `node extension/tests/check.test.js`: 9 logic tests with mocked network replies (parsing, CIDR, URL heuristics, scoring, blocklist refusal codes, failure reporting, and a check that no request goes to the target or leaks the URL path). All pass.
 - Live run of the checker in Node against the real services for 8.8.8.8, github.com and a bit.ly link: ports, location, blocklists and DNS answered.
 - Popup page in real headless Chrome 159 (loaded from files with a stubbed storage API): rendered a full result from live data for `https://bit.ly/abc`. Screenshot checked by eye.

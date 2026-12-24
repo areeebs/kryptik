@@ -20,6 +20,8 @@
     "https://internetdb.shodan.io/*",
     "https://ipwho.is/*",
     "https://rdap.org/*",
+    "https://services.nvd.nist.gov/*",
+    "https://api.first.org/*",
     "https://areeebs.github.io/kryptik/data/*"
   ],
   "content_security_policy": {

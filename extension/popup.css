@@ -54,3 +54,21 @@ ul{list-style:none} li{margin:4px 0}
 .bar{height:6px;border-radius:99px;background:#24131a;margin:8px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
 .verdict.suspicious .bar i{background:var(--o)}.verdict.malicious .bar i{background:var(--r)}
 .top .logo{flex:none}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:none;color:var(--dim);padding:9px 0;border-bottom:2px solid transparent;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--r)}
+textarea{width:100%;background:var(--p);border:1px solid var(--line2);border-radius:6px;padding:9px 10px;color:var(--ink);font:12.5px ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+textarea:focus{outline:2px solid var(--b)}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}.row.wrap{flex-wrap:wrap}
+button.sm{padding:5px 9px;font-size:12px}
+#bulk-go,#dec-go{background:var(--r);border-color:var(--r);color:#fff;text-transform:uppercase;letter-spacing:.06em}
+table.bt{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px}
+table.bt td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+table.bt tr.go{cursor:pointer}table.bt tr.go:hover{background:#1d0d13}
+table.bt .v{font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+table.bt .t{color:var(--mute);font-size:11px;text-transform:uppercase;white-space:nowrap}
+.chip{display:inline-block;border-radius:4px;padding:1px 7px;font-weight:700;font-size:12px;white-space:nowrap}
+.chip.clean{background:#0f2e22;color:var(--g)}.chip.suspicious{background:#4a350d;color:var(--o)}.chip.malicious{background:#4a0d16;color:#ff6b78}.chip.na{background:#24131a;color:var(--dim)}
+pre.dec{white-space:pre-wrap;word-break:break-word;font:12.5px ui-monospace,Menlo,monospace;background:#0b0508;border:1px solid var(--line);border-radius:6px;padding:8px;max-height:220px;overflow:auto}
+.layer{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:8px 0 4px}
+.cvss{font-size:30px;font-weight:800;line-height:1}
