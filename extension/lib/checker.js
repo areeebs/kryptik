@@ -99,14 +99,47 @@
   function rdapAge(get, domain, nowMs) {
     return get("https://rdap.org/domain/" + encodeURIComponent(domain)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       var ev = {}; (j.events || []).forEach(function (e) { ev[e.eventAction] = e.eventDate; });
+      var registrar = ""; (j.entities || []).forEach(function (e) { if ((e.roles || []).indexOf("registrar") >= 0 && e.vcardArray) (e.vcardArray[1] || []).forEach(function (v) { if (v[0] === "fn") registrar = v[3]; }); });
+      var info = { registrar: registrar, expires: ev.expiration ? ev.expiration.slice(0, 10) : "", changed: ev["last changed"] ? ev["last changed"].slice(0, 10) : "",
+        ns: (j.nameservers || []).map(function (n) { return String(n.ldhName || "").toLowerCase(); }).filter(Boolean).slice(0, 4), status: (j.status || []).slice(0, 3) };
       var t = ev.registration ? Date.parse(ev.registration) : NaN;
-      return isNaN(t) ? { unknown: true } : { created: ev.registration.slice(0, 10), days: Math.floor((nowMs - t) / 86400000) };
+      if (isNaN(t)) { info.unknown = true; return info; }
+      info.created = ev.registration.slice(0, 10); info.days = Math.floor((nowMs - t) / 86400000);
+      return info;
     }).catch(function () { return null; });
   }
   function netintel(get, url) {
     return get(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
   }
   function target6(p, ips) { return p.v === 6 ? p.ip : ""; }
+  /* Threat feed matches from KRYPTIK's own lookup.json (OpenPhish, Feodo, ET compromised, IPsum, Spamhaus DROP, blocklist.de). */
+  function feedMatches(L, p, ips, cdn) {
+    var hits = [], sigs = [];
+    if (!L) return { hits: hits, sigs: sigs };
+    var host = p.host, full = (p.url || "").toLowerCase().replace(/\/$/, "");
+    if (!p.ip) {
+      var exact = false, hostOnly = false;
+      (L.url || []).forEach(function (x) {
+        var lx = String(x).toLowerCase().replace(/\/$/, "");
+        if (full && lx === full) exact = true;
+        else { var m = /^https?:\/\/([^\/:?#]+)/.exec(lx); if (m && m[1] === host) hostOnly = true; }
+      });
+      if (exact) { hits.push("OpenPhish"); sigs.push(["critical", "This exact URL is in the OpenPhish community phishing feed."]); }
+      else if (hostOnly) { hits.push("OpenPhish (host)"); sigs.push(["high", "This host serves URLs listed in the OpenPhish community phishing feed."]); }
+    }
+    var list = p.ip ? [p.ip] : (cdn ? [] : ips.slice(0, 1));
+    list.filter(isIPv4).forEach(function (ip) {
+      var who = p.ip ? "This address" : "The server this name points to (" + ip + ")", sev = p.ip ? 0 : 1; // resolved IPs weigh one level less
+      function add(level, name, text) { var order = ["low", "medium", "high", "critical"], i = Math.max(0, order.indexOf(level) - sev); hits.push(name); sigs.push([order[i], text]); }
+      var ip4 = (L.ip || {});
+      if ((ip4.feodo || []).indexOf(ip) >= 0) add("critical", "Feodo", who + " is a known botnet command and control server (abuse.ch Feodo Tracker).");
+      if ((ip4.et_compromised || []).indexOf(ip) >= 0) add("high", "ET compromised", who + " is on the Emerging Threats compromised hosts list.");
+      var lv = (L.ipsum_level || {})[ip]; if (lv) add(lv >= 3 ? "high" : "medium", "IPsum " + lv, who + " is on " + lv + " public malicious IP list" + (lv === 1 ? "" : "s") + " (IPsum).");
+      if ((L.cidr || []).some(function (c) { return inCidr(ip, c); })) add("high", "Spamhaus DROP", who + " sits in a Spamhaus DROP netblock (hijacked or criminal).");
+      if ((ip4.blocklist_de || []).indexOf(ip) >= 0) add("low", "blocklist.de", who + " was reported for attacks (blocklist.de).");
+    });
+    return { hits: hits, sigs: sigs };
+  }
   function registrable(host) { // rough: last two labels, three for common second level endings
     var p = host.split("."); if (p.length <= 2) return host;
     return /^(co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2]) && p[p.length - 1].length === 2 ? p.slice(-3).join(".") : p.slice(-2).join(".");
@@ -129,18 +162,19 @@
     var dnsP = isIpTarget ? Promise.resolve({ ips: [p.ip], status: 0 }) : dnsA(get, p.host);
     var ageP = isIpTarget ? Promise.resolve(null) : rdapAge(get, domain, now);
     var niP = netintel(get, opts.netintelUrl || (G.KRYPTIK_CONFIG && G.KRYPTIK_CONFIG.netintelUrl));
+    var lkP = opts.getLookup ? Promise.resolve().then(opts.getLookup).catch(function () { return null; }) : Promise.resolve(null);
 
-    return Promise.all([dnsP, ageP, niP]).then(function (r) {
-      var dns = r[0], age = r[1], N = r[2];
+    return Promise.all([dnsP, ageP, niP, lkP]).then(function (r) {
+      var dns = r[0], age = r[1], N = r[2], L = r[3];
       if (!isIpTarget) {
         if (!dns) failed.push("DNS (dns.google)");
         else if (dns.status === 3) sig("medium", "The domain does not exist in DNS (NXDOMAIN).");
         else if (!dns.ips.length) notes.push("The name has no IPv4 address record.");
         if (!age) failed.push("domain age (RDAP)");
-        else if (age.unknown) notes.push("Registration date is hidden for this ending.");
+        else if (age.unknown) { out.whois = age; notes.push("Registration date is hidden for this ending."); }
         else {
-          out.age = age;
-          if (age.days < 30) sig("high", "Domain registered only " + age.days + " day" + (age.days === 1 ? "" : "s") + " ago.");
+          out.age = age; out.whois = age;
+          if (age.days != null && age.days < 30) sig("high", "Domain registered only " + age.days + " day" + (age.days === 1 ? "" : "s") + " ago.");
           else if (age.days < 90) sig("medium", "Domain registered " + age.days + " days ago, still very new.");
         }
       }
@@ -160,6 +194,9 @@
       if (isIPv6(target6(p, ips))) notes.push("IPv6 address: blocklists and Tor or cloud range checks are IPv4 only, so only ports and network owner were checked.");
       var cdn = ranges.some(function (x) { return /^Cloudflare/.test(x); });
 
+      if (opts.getLookup && !L) failed.push("threat feeds (KRYPTIK data)");
+      var fm = feedMatches(L, p, v4, cdn); out.feeds = fm.hits; out.feedsChecked = !!L;
+      fm.sigs.forEach(function (x) { sig(x[0], x[1]); });
       var target = p.ip || first;
       var tasks = [
         target ? internetDb(get, target) : Promise.resolve(undefined),
@@ -199,7 +236,7 @@
   }
 
   function score(out, cdn) {
-    var w = { high: 3, medium: 2, low: 1 }, s = 0;
+    var w = { critical: 5, high: 3, medium: 2, low: 1 }, s = 0;
     out.signals.forEach(function (x) { s += w[x.sev] || 0; });
     out.score = s;
     // Honest wording: "no signals" is not "safe".

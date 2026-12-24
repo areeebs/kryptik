@@ -25,7 +25,7 @@ button:disabled{opacity:.5;cursor:wait}
 .verdict.clean .v{color:var(--g)} .verdict.suspicious .v{color:var(--o)} .verdict.malicious .v{color:var(--r)}
 .target{font:12px ui-monospace,Menlo,monospace;color:var(--dim);word-break:break-all;margin-top:2px}
 .sev{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:1px}
-.sev.high{background:#4a0d16;color:#ff6b78}.sev.medium{background:#4a350d;color:var(--o)}.sev.low{background:#10253f;color:#7db3ff}
+.sev.critical,.sev.high{background:#4a0d16;color:#ff6b78}.sev.medium{background:#4a350d;color:var(--o)}.sev.low{background:#10253f;color:#7db3ff}
 ul{list-style:none} li{margin:4px 0}
 .ports{display:flex;flex-wrap:wrap;gap:5px}
 .pill{border:1px solid var(--line2);border-radius:99px;padding:1px 8px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
@@ -38,11 +38,10 @@ ul{list-style:none} li{margin:4px 0}
 .links a{font-size:12.5px;border:1px solid var(--line2);border-radius:6px;padding:5px 9px;color:var(--ink);text-decoration:none}
 .links a:hover{border-color:var(--b)}
 .spin{color:var(--dim)}
-#privacy h2{font-size:15px;margin-bottom:6px}
-footer{padding:8px 14px;border-top:1px solid var(--line);font-size:12px}
-#privacy{padding:12px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim)}
-#privacy table{width:100%;margin:8px 0;border-collapse:collapse}
-#privacy td{padding:3px 0;border-bottom:1px solid var(--line);vertical-align:top}
-#privacy td:first-child{color:var(--ink);font-family:ui-monospace,Menlo,monospace;padding-right:10px;white-space:nowrap}
-#privacy p{margin-bottom:6px}
 [hidden]{display:none!important}
+.field{position:relative;flex:1;min-width:0;display:flex}
+.field input{width:100%;padding-right:62px}
+.paste{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;font-size:12px;background:#1d0d13}
+.paste:hover{border-color:var(--b)}
+.sub{font-size:12.5px;color:var(--dim);margin-top:2px}
+.copy{margin-top:10px;font-size:12px;padding:5px 10px}
