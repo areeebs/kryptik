@@ -529,10 +529,7 @@
   var VIEWS = {
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
     osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
-    rules: function (arg) {
-      view.innerHTML = '<div class="ph"><h1>Detection rules</h1><p>Open Sigma rules from SigmaHQ, refreshed every day. Search by CVE, ATT&amp;CK technique or words.</p></div><div id="rl-body"></div><div id="rl-out" class="mt"></div>';
-      Osint2.run("rules", arg, view.querySelector("#rl-body"), view.querySelector("#rl-out"), { D: D, view: view });
-    },
+    rules: function (arg) { Rules.render({ D: D, view: view, arg: arg }); },
     myfeed: function () { MyFeed.render({ D: D, view: view }); },
     risk: function () { Risk.render({ D: D, IDX: IDX, view: view }); },
     integrate: function () { Integrate.render({ D: D, view: view }); },

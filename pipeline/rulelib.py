@@ -1,0 +1,171 @@
+"""Searchable detection rule library: one record per open rule, with the filters people hunt by.
+
+Sources (metadata only, the rule bodies stay in their own repositories and every row links to the original):
+  SigmaHQ rules          Detection Rule License 1.1 (credit to each rule author, kept in every record)
+  Azure Sentinel rules   MIT
+Output: docs/data/rules.json, read by the Detection rules page in the browser. Standard library only.
+
+Beyond the ATT&CK tags the rules carry, two things are worked out here so a person can search by what they care about:
+  malware and tools   the ATT&CK software names (Mimikatz, Cobalt Strike, ...) found in a rule's title, description and tags
+  threat actors       ATT&CK group names, and the group tags (attack.gNNNN) Sigma authors add
+"""
+from __future__ import annotations
+
+import io
+import re
+import tarfile
+import urllib.parse
+from pathlib import Path
+
+import community
+import sigma
+
+LEVELS = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+SIGMA_BASE = "https://github.com/SigmaHQ/sigma/blob/master/"
+SENT_BASE = "https://github.com/Azure/Azure-Sentinel/blob/master/"
+# ATT&CK lists some very common words and built in Windows commands as "software". Matching them would tag half the library.
+COMMON = {"empire", "spark", "route", "cmd", "net", "at", "ping", "reg", "sc", "arp", "ftp", "netsh", "tasklist", "systeminfo", "netstat",
+          "ipconfig", "nbtstat", "whoami", "hostname", "dsquery", "xcopy", "robocopy", "mshta", "regsvr32", "rundll32", "wmic", "bitsadmin"}
+PRODUCT = {"windows": "Windows", "linux": "Linux", "macos": "macOS", "azure": "Azure", "aws": "AWS", "gcp": "Google Cloud", "m365": "Microsoft 365",
+           "okta": "Okta", "github": "GitHub", "zeek": "Zeek", "cisco": "Cisco", "juniper": "Juniper", "paloalto": "Palo Alto", "fortinet": "Fortinet",
+           "qualys": "Qualys", "onelogin": "OneLogin", "kubernetes": "Kubernetes", "django": "Django", "spring": "Spring", "velocity": "Velocity",
+           "apache": "Apache", "nodejs": "Node.js", "python": "Python", "ruby_on_rails": "Ruby on Rails", "huawei": "Huawei", "gworkspace": "Google Workspace"}
+
+
+def pretty(s: str) -> str:
+    """process_creation -> Process Creation, InitialAccess -> Initial Access."""
+    s = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", s.replace("_", " ").replace("-", " ")).strip()
+    return " ".join(w[:1].upper() + w[1:] for w in s.split())
+
+
+def day(s: str) -> str:
+    m = re.match(r"^(\d{4})[-/](\d{2})[-/](\d{2})", str(s or "").strip())
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
+
+
+def block(text: str, key: str) -> str:
+    """A top level text field, whether written on one line or as a | or > block."""
+    m = re.search(rf"^{re.escape(key)}:[ \t]*([|>][-+]?)?[ \t]*(.*)$", text, re.M)
+    if not m:
+        return ""
+    if not m.group(1):
+        return m.group(2).strip().strip("'\"")
+    tail = text[m.end():].split("\n")
+    out = []
+    for ln in tail[1:] if tail and tail[0] == "" else tail:
+        if ln.strip() == "":
+            continue
+        if not ln.startswith((" ", "\t")):
+            break
+        out.append(ln.strip())
+    return " ".join(out)
+
+
+def sentinel_platform(connectors: list[str]) -> str:
+    c = " ".join(connectors).lower()
+    for pat, name in (("office365|m365|microsoft365|teams|sharepoint", "Microsoft 365"), ("windows|securityevents|sysmon", "Windows"),
+                      ("syslog|linux", "Linux"), ("azure|aad|entra|signinlogs", "Azure"), ("aws", "AWS"), ("gcp|google", "Google Cloud"),
+                      ("okta", "Okta"), ("github", "GitHub")):
+        if re.search(pat, c):
+            return name
+    return "Microsoft Sentinel"
+
+
+def sigma_records(blob: bytes) -> list[dict]:
+    recs = []
+    with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
+        for m in tf:
+            if not m.isfile() or not m.name.endswith(".yml"):
+                continue
+            rel = m.name.split("/", 1)[1] if "/" in m.name else m.name
+            if not rel.startswith(sigma.DIRS):
+                continue
+            f = tf.extractfile(m)
+            if not f:
+                continue
+            r = sigma.parse_rule(f.read(200_000).decode("utf-8", "replace"))
+            if not r:
+                continue
+            c = sigma.compact(r, rel)
+            ls = r["ls"]
+            prod = ls.get("product", "")
+            recs.append({
+                "t": c["t"], "d": (r.get("description") or "")[:240], "l": c["l"] or "medium", "g": "Sigma", "a": c["a"], "m": day(c["m"]),
+                "pf": PRODUCT.get(prod.lower(), pretty(prod)) if prod else "Generic",
+                "ca": pretty(ls.get("category") or ls.get("service") or "") or "Other",
+                "pr": pretty(ls.get("service", "")) if ls.get("service") else "",
+                "te": c["te"], "cv": c["cv"], "u": SIGMA_BASE + urllib.parse.quote(rel),
+                "_tags": [t.lower() for t in r["tags"]], "_text": " ".join([c["t"], r.get("description") or "", " ".join(r["tags"]), rel]),
+            })
+    return recs
+
+
+def sentinel_records(root: Path) -> list[dict]:
+    recs = []
+    for p in root.rglob("*.yaml"):
+        rel = p.relative_to(root).as_posix()
+        if rel.startswith(".git/") or not (rel.startswith("Detections/") or "/Analytic Rules/" in rel):
+            continue
+        try:
+            text = p.read_text("utf-8", "replace")[:200_000]
+        except OSError:
+            continue
+        name = community.scalar(text, "name")
+        desc = block(text, "description")
+        if not name or "this file is moved" in desc.lower() or "as part of content migration" in desc.lower():
+            continue
+        techs = [t.strip().upper() for t in community.list_items(text, "relevantTechniques") if re.match(r"^T\d{4}(\.\d{3})?$", t.strip(), re.I)]
+        tactics = [pretty(t) for t in community.list_items(text, "tactics")]
+        conns = re.findall(r"connectorId:[ \t]*['\"]?([A-Za-z0-9_.-]+)", text)
+        sev = (community.scalar(text, "severity") or "medium").lower()
+        recs.append({
+            "t": name[:140], "d": desc[:240], "l": sev if sev in LEVELS else "medium", "g": "Microsoft Sentinel", "a": "Microsoft and community", "m": "",
+            "pf": sentinel_platform(conns), "ca": tactics[0] if tactics else "Other", "pr": pretty(conns[0]) if conns else "",
+            "te": sorted(set(techs)), "cv": sorted(set(x.upper() for x in re.findall(r"CVE-\d{4}-\d{4,}", name + " " + desc, re.I))),
+            "u": SENT_BASE + urllib.parse.quote(rel), "_tags": [], "_text": name + " " + desc,
+        })
+    return recs
+
+
+def matchers(actors: list[dict]):
+    """(software regex, id -> name, group regex, id/alias -> name) built from the ATT&CK data the site already holds."""
+    soft, sid = {}, {}
+    for a in actors:
+        for s in a.get("software", []):
+            sid[s["id"].lower()] = s["name"]
+            if len(s["name"]) >= 5 and s["name"].lower() not in COMMON:
+                soft[s["name"].lower()] = s["name"]
+    grp, gid = {}, {}
+    for a in actors:
+        gid[a["id"].lower()] = a["name"]
+        for n in [a["name"]] + list(a.get("aliases") or []):
+            if len(n) >= 5:
+                grp[n] = a["name"]
+    sre = re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(n) for n in sorted(soft, key=len, reverse=True)) + r")(?![a-z0-9])", re.I) if soft else None
+    gre = re.compile(r"(?<![A-Za-z0-9])(" + "|".join(re.escape(n) for n in sorted(grp, key=len, reverse=True)) + r")(?![A-Za-z0-9])") if grp else None
+    return sre, soft, sid, gre, grp, gid
+
+
+def build(sigma_recs: list[dict], sentinel_recs: list[dict], actors: list[dict], now_iso: str) -> dict:
+    sre, soft, sid, gre, grp, gid = matchers(actors)
+    rules = []
+    for r in sigma_recs + sentinel_recs:
+        text = r.pop("_text")
+        tags = r.pop("_tags")
+        mw, ac = set(), set()
+        for t in tags:
+            m = re.match(r"^attack\.([sg]\d{4})$", t)
+            if m and m.group(1) in sid:
+                mw.add(sid[m.group(1)])
+            if m and m.group(1) in gid:
+                ac.add(gid[m.group(1)])
+        if sre:
+            mw.update(soft[x.lower()] for x in sre.findall(text))
+        if gre:
+            ac.update(grp[x] for x in gre.findall(text))
+        r["mw"], r["ac"] = sorted(mw), sorted(ac)
+        rules.append(r)
+    rules.sort(key=lambda x: x["t"].lower())
+    rules.sort(key=lambda x: -LEVELS.get(x["l"], 2))
+    rules.sort(key=lambda x: x["m"], reverse=True)  # newest first, undated Sentinel rules last
+    return {"updated": now_iso, "sources": {"Sigma": len(sigma_recs), "Microsoft Sentinel": len(sentinel_recs)}, "rules": rules}

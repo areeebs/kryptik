@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community  # noqa: E402
+import rulelib  # noqa: E402
 import enrich  # noqa: E402
 import hunts  # noqa: E402
 import news as newsmod  # noqa: E402
@@ -810,8 +811,17 @@ def main():
     print("Indexing community detection rules")
     comm_totals = {"sigma_rules": 0, "sentinel_rules": 0, "techniques": 0}
     try:
-        sigma_rules = community.sigma_from_tarball(fetch(community_urls()["sigma"], timeout=180))
-        sentinel_rules = community.sentinel_from_dir(fetch_sentinel())
+        sigma_blob = fetch(community_urls()["sigma"], timeout=180)
+        sentinel_dir = fetch_sentinel()
+        sigma_rules = community.sigma_from_tarball(sigma_blob)
+        sentinel_rules = community.sentinel_from_dir(sentinel_dir)
+        try:
+            lib = rulelib.build(rulelib.sigma_records(sigma_blob), rulelib.sentinel_records(sentinel_dir), actors, now.isoformat())
+            if len(lib["rules"]) > 1000:
+                write_json(OUT / "rules.json", lib)
+                print(f"  rule library: {len(lib['rules'])} rules")
+        except Exception as e:  # noqa: BLE001
+            print(f"  rule library failed: {e}", file=sys.stderr)
         by_tech, comm_totals = community.index(sigma_rules, sentinel_rules)
         write_json(OUT / "community.json", {"totals": comm_totals, "by_technique": by_tech})
     except Exception as e:  # noqa: BLE001
