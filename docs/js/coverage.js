@@ -114,7 +114,7 @@
         var l = parents.filter(function (t) { return t.tactics.indexOf(tac) >= 0; }).sort(function (a, b) { return b.actors - a.actors; });
         return '<div class="mcol"><div class="mh"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.filter(function (t) { return cov[t.id]; }).length + "/" + l.length + "</span></div>" + l.map(function (t) {
           var c = cov[t.id], tip = c ? c + " rule(s) cover this" : t.actors + " actors use this, no rule of yours covers it";
-          return '<a class="mt-c' + (c ? " cov" : t.actors >= 3 ? " gapx" : "") + '" href="#/hunts/' + t.id + '" data-tip="' + esc(t.name + ": " + tip) + '">' + esc(t.name) + "<small>" + t.id + (c ? " · " + c : "") + "</small></a>";
+          return '<a class="mt-c' + (c ? " cov" : t.actors >= 3 ? " gapx" : "") + '" href="#/hunts/' + esc(t.id) + '" data-tip="' + esc(t.name + ": " + tip) + '">' + esc(t.name) + "<small>" + esc(t.id) + (c ? " · " + c : "") + "</small></a>";
         }).join("") + "</div>";
       }).join("") + "</div></div>";
 
@@ -142,7 +142,7 @@
       var g = parents.filter(function (t) { return !cov[t.id] && t.actors > 0; }).sort(function (a, b) { return b.actors - a.actors; }).slice(0, 12);
       if (!g.length) return '<p class="muted">No gaps among techniques that actors use.</p>';
       return g.map(function (t) {
-        return '<div class="gap"><span class="n">' + t.actors + '</span><div style="flex:1;min-width:0"><a href="#/hunts/' + t.id + '"><b>' + esc(t.name) + '</b></a><div class="muted" style="font-size:12.5px">' + t.id + " · " + (hasHunt(t.id) ? "starter hunt ready" : "no starter hunt") + " · " + ruleN(t.id) + " community rules</div></div></div>";
+        return '<div class="gap"><span class="n">' + t.actors + '</span><div style="flex:1;min-width:0"><a href="#/hunts/' + esc(t.id) + '"><b>' + esc(t.name) + '</b></a><div class="muted" style="font-size:12.5px">' + esc(t.id) + " · " + (hasHunt(t.id) ? "starter hunt ready" : "no starter hunt") + " · " + ruleN(t.id) + " community rules</div></div></div>";
       }).join("");
     }
 

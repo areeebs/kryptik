@@ -1,6 +1,8 @@
 /* KRYPTIK front end. Static site, no framework. Every value from a feed goes through esc(). */
 (function () {
   "use strict";
+  /* Do not let another site frame this page (GitHub Pages cannot send frame-ancestors). */
+  if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { document.documentElement.innerHTML = ""; } }
   var C = window.Charts, esc = C.esc, fmt = C.fmt, PAL = C.PAL;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -342,7 +344,7 @@
     function draw() {
       var l = filtered(), pages = Math.max(1, Math.ceil(l.length / PER)); st.p = Math.min(st.p, pages - 1);
       $("#i-c").textContent = fmt(l.length) + " indicators";
-      $("#i-b2").innerHTML = l.slice(st.p * PER, st.p * PER + PER).map(function (i) { return '<tr data-ioc="' + esc(i.t + "|" + i.v) + '" data-go><td class="mono" style="word-break:break-all">' + esc(dfg(i.v, i.t)) + "</td><td>" + esc(i.t) + '</td><td><span class="prio" style="background:' + prioCol(i.s) + '">' + i.s + '</span></td><td><span class="sev ' + i.b + '">' + i.b + '</span></td><td class="muted">' + i.src.map(function (s) { return esc((feeds[s] || {}).name || s); }).join(", ") + "</td><td>" + esc(i.l) + "</td></tr>"; }).join("");
+      $("#i-b2").innerHTML = l.slice(st.p * PER, st.p * PER + PER).map(function (i) { return '<tr data-ioc="' + esc(i.t + "|" + i.v) + '" data-go><td class="mono" style="word-break:break-all">' + esc(dfg(i.v, i.t)) + "</td><td>" + esc(i.t) + '</td><td><span class="prio" style="background:' + prioCol(i.s) + '">' + i.s + '</span></td><td><span class="sev ' + esc(i.b) + '">' + esc(i.b) + '</span></td><td class="muted">' + i.src.map(function (s) { return esc((feeds[s] || {}).name || s); }).join(", ") + "</td><td>" + esc(i.l) + "</td></tr>"; }).join("");
       $("#i-pg").textContent = "Page " + (st.p + 1) + " of " + pages; $("#i-prev").disabled = st.p === 0; $("#i-next").disabled = st.p >= pages - 1;
     }
     draw();
@@ -357,7 +359,7 @@
   function iocDrawer(key) {
     var p = key.split("|"), i = D.iocs.filter(function (x) { return x.t === p[0] && x.v === p.slice(1).join("|"); })[0]; if (!i) return;
     var hk = i.t === "url" ? D.hunts.ioc.url : D.hunts.ioc.ip;
-    openDrawer('<div class="tags"><span class="sev ' + i.b + '">' + i.b + "</span>" + pill(i.t) + pill(i.st, i.st === "active" ? "grn" : "yel") + "</div><h2 class=\"mono\" style=\"word-break:break-all;font-size:22px\">" + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : i.v) + '</h2><div class="facts"><div class="fact"><span>Score</span><span>' + i.s + ' out of 100</span></div><div class="fact"><span>Sources</span><span>' + esc(i.src.join(", ")) + '</span></div><div class="fact"><span>First seen</span><span>' + esc(i.f) + '</span></div><div class="fact"><span>Last seen</span><span>' + esc(i.l) + "</span></div></div>" +
+    openDrawer('<div class="tags"><span class="sev ' + esc(i.b) + '">' + esc(i.b) + "</span>" + pill(i.t) + pill(i.st, i.st === "active" ? "grn" : "yel") + "</div><h2 class=\"mono\" style=\"word-break:break-all;font-size:22px\">" + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : i.v) + '</h2><div class="facts"><div class="fact"><span>Score</span><span>' + i.s + ' out of 100</span></div><div class="fact"><span>Sources</span><span>' + esc(i.src.join(", ")) + '</span></div><div class="fact"><span>First seen</span><span>' + esc(i.f) + '</span></div><div class="fact"><span>Last seen</span><span>' + esc(i.l) + "</span></div></div>" +
       '<section><h4>Find it in your logs</h4><div class="tabs" data-tabs><button class="on" data-t="kql">KQL (Sentinel)</button><button data-t="yaral">YARA-L (SecOps)</button></div><div data-pane="kql">' + code(hk.kql) + '</div><div data-pane="yaral" hidden>' + code(hk.yaral) + '</div><p class="muted">Load the exported watchlist first. See the Indicators page.</p></section>', null);
   }
 
@@ -370,7 +372,7 @@
       var aid = $("#mx-a").value, set = {}; if (aid) IDX.actor[aid].techniques.forEach(function (t) { set[t] = 1; });
       $("#mx").innerHTML = order.map(function (tac) {
         var l = (by[tac] || []).slice().sort(function (a, b) { return b.actors - a.actors; });
-        return '<div class="mcol"><div class="mh"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.length + " techniques</span></div>" + l.map(function (t) { var a = t.actors / max; return '<a class="mt-c' + (t.hunt ? " hv" : "") + (set[t.id] ? " hit" : "") + '" href="#/hunts/' + t.id + '" style="background:rgba(255,46,63,' + (.05 + Math.sqrt(a) * .55) + ')" data-tip="' + esc(t.name + ": " + t.actors + " actors") + '">' + esc(t.name) + "<small>" + t.id + " · " + t.actors + "</small></a>"; }).join("") + "</div>";
+        return '<div class="mcol"><div class="mh"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.length + " techniques</span></div>" + l.map(function (t) { var a = t.actors / max; return '<a class="mt-c' + (t.hunt ? " hv" : "") + (set[t.id] ? " hit" : "") + '" href="#/hunts/' + esc(t.id) + '" style="background:rgba(255,46,63,' + (.05 + Math.sqrt(a) * .55) + ')" data-tip="' + esc(t.name + ": " + t.actors + " actors") + '">' + esc(t.name) + "<small>" + esc(t.id) + " · " + t.actors + "</small></a>"; }).join("") + "</div>";
       }).join("");
     }
     draw(); $("#mx-a").onchange = draw;
@@ -387,7 +389,7 @@
       var l = rows.filter(function (t) { var h = huntFor(t.id), r = rulesFor(t.id); return (!q || (t.id + " " + t.name).toLowerCase().indexOf(q) >= 0) && (!st.tac || t.tactics.indexOf(st.tac) >= 0) && (!st.f || (st.f === "kql" && h && h.kql) || (st.f === "yaral" && h && h.yaral) || (st.f === "sigma" && r.sigma_n) || (st.f === "sentinel" && r.sentinel_n)); });
       l.sort(function (a, b) { return (b.hunt ? 1 : 0) - (a.hunt ? 1 : 0) || ruleCount(b.id) - ruleCount(a.id) || b.actors - a.actors; });
       $("#h-c").textContent = fmt(l.length) + " techniques";
-      $("#h-b").innerHTML = l.slice(0, st.n).map(function (t) { var h = huntFor(t.id), r = rulesFor(t.id); return '<tr data-tech="' + t.id + '" data-go><td><span class="mono" style="color:var(--y)">' + t.id + "</span> " + esc(t.name) + '</td><td class="muted">' + esc(t.tactics.map(function (x) { return IDX.names[x] || x; }).join(", ")) + "</td><td>" + (h && h.kql ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (h && h.yaral ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (r.sigma_n || "") + "</td><td>" + (r.sentinel_n || "") + "</td><td>" + t.actors + "</td></tr>"; }).join("");
+      $("#h-b").innerHTML = l.slice(0, st.n).map(function (t) { var h = huntFor(t.id), r = rulesFor(t.id); return '<tr data-tech="' + esc(t.id) + '" data-go><td><span class="mono" style="color:var(--y)">' + esc(t.id) + "</span> " + esc(t.name) + '</td><td class="muted">' + esc(t.tactics.map(function (x) { return IDX.names[x] || x; }).join(", ")) + "</td><td>" + (h && h.kql ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (h && h.yaral ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (r.sigma_n || "") + "</td><td>" + (r.sentinel_n || "") + "</td><td>" + t.actors + "</td></tr>"; }).join("");
       $("#h-more").style.display = l.length > st.n ? "" : "none";
     }
     draw();

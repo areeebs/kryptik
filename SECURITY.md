@@ -1,5 +1,17 @@
-# Security Policy
+# Security
 
-Please report security problems privately through the "Report a vulnerability" option on the Security tab of this repository. Do not open a public issue for them.
+KRYPTIK is a static site. It has no server, no database and no accounts. Everything runs in the visitor's browser and reads public sources.
 
-The site is static and makes no requests to third parties from the browser. Every value that comes from a data feed is escaped before it is shown. If you find a way around that, please report it.
+## Report a problem
+
+Please use GitHub's private reporting: open the **Security** tab of this repository and choose **Report a vulnerability**. Please do not open a public issue for a security bug. I will reply as soon as I can.
+
+## What is in scope
+
+- Cross site scripting or content injection through feed, API or URL data.
+- Anything that leaks a visitor's data or lets one site act as another.
+- Mistakes in the build workflows that could expose a secret or let someone publish changes.
+
+## Things you will not find
+
+There are no passwords stored by KRYPTIK. Google handles sign in. The only secret the project uses is an optional newsletter key kept in GitHub Actions secrets.
