@@ -17,13 +17,13 @@
     if (cv || calm()) return;
     cv = document.createElement("canvas"); cv.id = "rain"; cv.setAttribute("aria-hidden", "true"); document.body.insertBefore(cv, document.body.firstChild);
     var g = cv.getContext("2d"), W = 0, H = 0, cols = [], fs = 15;
-    function fit() { W = cv.width = innerWidth; H = cv.height = innerHeight; cols = []; for (var i = 0; i < Math.ceil(W / fs); i++) cols.push(Math.random() * H / fs); g.fillStyle = "#020806"; g.fillRect(0, 0, W, H); }
+    function fit() { W = cv.width = innerWidth; H = cv.height = innerHeight; cols = []; for (var i = 0; i < Math.ceil(W / fs); i++) cols.push(Math.random() * H / fs); g.fillStyle = "#05030c"; g.fillRect(0, 0, W, H); }
     fit(); addEventListener("resize", fit);
     timer = setInterval(function () {
       if (document.hidden) return;
-      g.fillStyle = "rgba(2,8,6,.14)"; g.fillRect(0, 0, W, H); g.font = fs + "px ui-monospace,Menlo,monospace";
+      g.fillStyle = "rgba(5,3,12,.14)"; g.fillRect(0, 0, W, H); g.font = fs + "px ui-monospace,Menlo,monospace";
       for (var i = 0; i < cols.length; i++) {
-        var y = cols[i] * fs; g.fillStyle = Math.random() < .04 ? "#d9ffe9" : "#18ff9c"; g.fillText(CH[(Math.random() * CH.length) | 0], i * fs, y);
+        var y = cols[i] * fs; g.fillStyle = Math.random() < .04 ? "#f1e8ff" : "#b78cff"; g.fillText(CH[(Math.random() * CH.length) | 0], i * fs, y);
         cols[i] = y > H && Math.random() > .975 ? 0 : cols[i] + 1;
       }
     }, 75);
@@ -34,12 +34,13 @@
     var O = G.Osint, host = document.getElementById("nav3"); if (!O || !host || host.getAttribute("data-built")) return;
     var order = ["domains", "network", "brand", "people", "breach", "files", "research", "search"], html = "";
     order.forEach(function (g) {
-      html += '<div class="n3g">$ ' + (O.groupNames[g] || g).toLowerCase() + "</div>";
+      html += '<details data-g="' + g + '"><summary>$ ' + (O.groupNames[g] || g).toLowerCase() + "</summary>";
       O.tools.filter(function (t) { return t[2] === g; }).forEach(function (t) { html += '<a href="#/osint/' + t[0] + '" data-tool="' + t[0] + '"><i>›</i>' + t[1] + "</a>"; });
+      html += "</details>";
     });
     host.innerHTML = html; host.setAttribute("data-built", "1");
   }
-  function mark(tool) { [].forEach.call(document.querySelectorAll("#nav3 [data-tool]"), function (a) { a.classList.toggle("on", a.getAttribute("data-tool") === tool); }); }
+  function mark(tool) { var gr = G.Osint && Osint.groupOf(tool); [].forEach.call(document.querySelectorAll("#nav3 details"), function (d) { if (d.getAttribute("data-g") === gr) d.open = true; }); [].forEach.call(document.querySelectorAll("#nav3 [data-tool]"), function (a) { a.classList.toggle("on", a.getAttribute("data-tool") === tool); }); }
 
   function sync(want) {
     if (want === on) return;

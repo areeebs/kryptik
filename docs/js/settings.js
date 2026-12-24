@@ -83,7 +83,7 @@
     var d = document.documentElement, th = P.theme === "system" ? (sysDark() ? "dark" : "light") : P.theme;
     if (G.__ops) th = "dark";
     d.setAttribute("data-theme", th);
-    var a = ACCENTS[P.accent] || ACCENTS.red; d.style.setProperty("--y", G.__ops ? "#18ff9c" : a[0]); d.style.setProperty("--accent", a[0]);
+    var a = ACCENTS[P.accent] || ACCENTS.red; d.style.setProperty("--y", G.__ops ? "#b78cff" : a[0]); d.style.setProperty("--accent", a[0]);
     d.style.setProperty("--ui-zoom", String(P.size / 100));
     document.body && document.body.classList.toggle("dense", !!P.dense);
     document.body && document.body.classList.toggle("calm", !!P.calm);
