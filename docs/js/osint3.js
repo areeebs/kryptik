@@ -199,6 +199,41 @@
     };
   };
 
+  /* ---------- detection rules ----------
+     Index of the open SigmaHQ rules (Detection Rule License 1.1), rebuilt by the pipeline every day. Only metadata is kept; each row links to
+     the rule on GitHub, where the author is credited. */
+  var SIG = null, SIGP = null;
+  function sigma() {
+    if (SIG) return Promise.resolve(SIG);
+    return SIGP || (SIGP = fetch("data/sigma.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { SIG = j; return j; }).catch(function () { SIGP = null; return null; }));
+  }
+  // Pure helper, also used by the tests. q: CVE ID, ATT&CK ID (T1059 also matches T1059.001) or words.
+  function findRules(rules, q, level) {
+    q = String(q || "").trim(); var up = q.toUpperCase(), words = q.toLowerCase().split(/\s+/).filter(Boolean), min = { "": 0, low: 1, medium: 2, high: 3, critical: 4 }[level || ""] || 0, L = { informational: 0, low: 1, medium: 2, high: 3, critical: 4 };
+    return rules.filter(function (r) {
+      if ((L[r.l] || 0) < min) return false;
+      if (/^CVE-\d{4}-\d{4,}$/.test(up)) return r.cv.indexOf(up) >= 0;
+      if (/^T\d{4}(\.\d{3})?$/.test(up)) return r.te.some(function (t) { return t === up || t.indexOf(up + ".") === 0; });
+      var hay = (r.t + " " + r.d + " " + r.ls + " " + r.a).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+  }
+  T.rules = function (pre, body, out) {
+    var u = U();
+    body.innerHTML = '<div class="card"><form data-f class="sub"><label class="sr" for="t">Search rules</label><input id="t" placeholder="CVE-2021-44228, T1059.001 or words" autocomplete="off" required><select id="lv" aria-label="Minimum level"><option value="">Any level</option><option value="medium">Medium and up</option><option value="high">High and up</option><option value="critical">Critical only</option></select><button class="btn pri" type="submit">Search</button></form><p class="muted">Searches the open Sigma detection rules from SigmaHQ and its community, refreshed every day. Sigma rules convert to Splunk, Sentinel, Elastic and most other platforms. Each result opens the rule on GitHub.</p></div>';
+    u.run(body, pre, function (v) {
+      out.innerHTML = u.card("Detection rules", '<p class="muted">Loading the rule index…</p>');
+      sigma().then(function (d) {
+        if (!d) return out.innerHTML = u.card("Detection rules", '<p class="muted">The rule index is not available yet. It is built with each data update.</p>');
+        var l = findRules(d.rules, v, body.querySelector("#lv").value), tag = function (x) { return '<span class="pill">' + esc(x) + "</span>"; };
+        out.innerHTML = u.card(l.length + " rule" + (l.length === 1 ? "" : "s") + " for " + esc(String(v).trim()), (l.length ? l.slice(0, 100).map(function (r) {
+          return '<div class="rule" style="display:block"><span class="sev ' + (r.l === "critical" ? "critical" : r.l === "high" ? "high" : r.l === "medium" ? "medium" : "low") + '">' + esc(r.l || "n/a") + '</span> <b><a href="' + esc(window.safeUrl(d.base + r.p)) + '" target="_blank" rel="noopener noreferrer">' + esc(r.t) + '</a></b>' +
+            '<p class="muted" style="margin:4px 0">' + esc(r.d) + '</p><div class="tags">' + (r.ls ? tag(r.ls) : "") + r.te.slice(0, 4).map(tag).join("") + r.cv.slice(0, 3).map(tag).join("") + '</div><span class="muted">by ' + esc(r.a) + (r.m ? ", updated " + esc(r.m) : "") + "</span></div>";
+        }).join("") + (l.length > 100 ? '<p class="muted">Showing the first 100 (highest level first). Narrow the search to see others.</p>' : "") : '<p class="muted">No rule matches. Try a broader word, or an ATT&amp;CK ID like T1059.</p>') +
+          '<p class="muted" style="margin-top:10px">Rules from <a href="https://github.com/SigmaHQ/sigma" target="_blank" rel="noopener noreferrer">SigmaHQ</a>, released under the Detection Rule License 1.1, credit to each author. Index updated ' + esc(String(d.updated).slice(0, 10)) + '. Want to add your own rule? Send it to SigmaHQ with a <a href="https://github.com/SigmaHQ/sigma/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">pull request</a>; the maintainers review every rule before it is published.</p>');
+      });
+    });
+  };
+
   /* ---------- username search ----------
      Builds profile links for a username on hundreds of sites from the open WhatsMyName list (CC BY-SA 4.0, Micah Hoffman and
      contributors). A browser cannot read other sites' replies, so this does NOT confirm an account exists. Links open only on click. */
@@ -250,5 +285,5 @@
     });
   };
 
-  G.Osint3 = { tools: T, parseExif: parseExif, profileLinks: profileLinks };
+  G.Osint3 = { tools: T, parseExif: parseExif, profileLinks: profileLinks, findRules: findRules };
 })();

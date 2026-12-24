@@ -32,6 +32,7 @@ import news as newsmod  # noqa: E402
 import digest as digestmod
 import patchtuesday as patchmod
 import netintel as netmod
+import sigma as sigmamod
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data"
@@ -835,6 +836,10 @@ def main():
         summary["exports"].update(netmod.run(ROOT))
     except Exception as e:  # noqa: BLE001
         print(f"  netintel failed: {e}", file=sys.stderr)
+    try:
+        summary["exports"].update(sigmamod.run(ROOT))
+    except Exception as e:  # noqa: BLE001
+        print(f"  sigma failed: {e}", file=sys.stderr)
     write_json(OUT / "summary.json", summary, compact=False)
     print(f"Done: {len(iocs)} IOCs, {len(kev)} KEV, {len(actors)} actors, {len(techs)} techniques")
 

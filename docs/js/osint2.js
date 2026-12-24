@@ -101,8 +101,23 @@
   var DISP = "mailinator.com,guerrillamail.com,10minutemail.com,tempmail.com,temp-mail.org,yopmail.com,trashmail.com,throwawaymail.com,sharklasers.com,getnada.com,dispostable.com,maildrop.cc,fakeinbox.com,moakt.com,mohmal.com,emailondeck.com,mintemail.com,spamgourmet.com,mytemp.email,tempail.com".split(",");
   var FREE = "gmail.com,yahoo.com,outlook.com,hotmail.com,live.com,icloud.com,aol.com,proton.me,protonmail.com,gmx.com,mail.com,zoho.com,yandex.com".split(",");
   var ROLE = "admin,administrator,info,support,sales,contact,help,billing,noreply,no-reply,postmaster,webmaster,abuse,security,hr,office,team".split(",");
+  /* Free per-address breach list from XposedOrNot (no key). The address is sent to them only when the button is pressed. */
+  function xon(addr, box, btn) {
+    btn.disabled = true; box.innerHTML = '<p class="muted">Asking XposedOrNot…</p>';
+    h().timed("https://api.xposedornot.com/v1/check-email/" + encodeURIComponent(addr), 15000).then(function (r) {
+      if (r.status === 429) throw "limit"; return r.json();
+    }).then(function (j) {
+      btn.disabled = false; var l = j && j.breaches && j.breaches[0];
+      if (!l || !l.length) { box.innerHTML = '<p><span class="sev low">not found</span> XposedOrNot has no breach on record for this address. That does not prove it was never exposed.</p>' + xonNote(); return; }
+      box.innerHTML = '<p><span class="sev critical">found</span> This address appears in <b>' + l.length + '</b> known breaches. Change the password anywhere you used it and turn on two step sign in.</p><div class="tags">' + l.map(function (n) { return '<span class="pill">' + esc(n) + "</span>"; }).join("") + "</div>" + xonNote();
+    }).catch(function (e) {
+      btn.disabled = false;
+      box.innerHTML = '<p class="muted">' + (e === "limit" ? "XposedOrNot allows about 25 checks an hour and 100 a day per visitor, and that limit was reached. Try later, or use Have I Been Pwned above." : "XposedOrNot did not answer. Try again in a minute.") + "</p>";
+    });
+  }
+  function xonNote() { return '<p class="muted" style="margin-top:8px">Names only, no passwords. Data from <a href="https://xposedornot.com" target="_blank" rel="noopener noreferrer">XposedOrNot</a>. The address was sent to them when you pressed the button.</p>'; }
   TOOLS.email = function (pre, body, out) {
-    body.innerHTML = fld("t", "Email address", "name@company.com", "Check address", "Checks the address and its domain. It does not tell you whether the mailbox exists or whether it appeared in a breach. A per-address breach check needs a paid key, so the link below opens Have I Been Pwned for you.");
+    body.innerHTML = fld("t", "Email address", "name@company.com", "Check address", "Checks the address and its domain. It does not tell you whether the mailbox exists or whether it appeared in a breach. Have I Been Pwned needs a paid key for a per-address check, so use their link below, or the free button that asks XposedOrNot instead.");
     run(body, pre, function (v) {
       v = String(v).trim().toLowerCase(); var m = /^([^\s@]+)@([a-z0-9.-]+\.[a-z]{2,})$/.exec(v);
       if (!m) return out.innerHTML = card("Email", '<div class="empty">That is not a valid email address.</div>');
@@ -118,7 +133,8 @@
         if (/[0-9]{5,}/.test(m[1]) || m[1].length > 28) flags.push(["low", "The name looks machine-generated."]);
         out.innerHTML = card(esc(v), kv([["Domain", m[2]], ["Mail servers", mx.join(", ") || "none"], ["Type", FREE.indexOf(m[2]) >= 0 ? "Free consumer mailbox" : DISP.indexOf(m[2]) >= 0 ? "Disposable" : "Company or custom domain"], ["Domain registered", rd ? fmtDate(rd.created) + (age != null ? " (" + age + " days ago)" : "") : "unknown"], ["Registrar", rd ? rd.registrar || "" : ""], ["SPF", spf ? "present" : "missing"], ["DMARC", dm ? "present" : "missing"]]) +
           (flags.length ? '<h4 style="margin:14px 0 6px">Things to notice</h4>' + flags.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted" style="margin-top:12px">Nothing unusual about the domain.</p>') +
-          '<p style="margin-top:14px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://haveibeenpwned.com/account/' + encodeURIComponent(v) + '">Check this address on Have I Been Pwned</a></p>');
+          '<p style="margin-top:14px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://haveibeenpwned.com/account/' + encodeURIComponent(v) + '">Check this address on Have I Been Pwned</a> <button class="btn pri" data-xon type="button">Check breaches free</button></p><div id="xon"></div>');
+        var xb = out.querySelector("[data-xon]"); if (xb) xb.onclick = function () { xon(v, out.querySelector("#xon"), xb); };
       });
     });
   };

@@ -103,10 +103,18 @@
               if (!p || !p.email) throw 0; enter({ name: p.name || p.email, email: p.email, picture: p.picture, provider: "google" });
             }).catch(function () { note.textContent = "Google sign in did not finish. Please try again."; });
           },
-          error_callback: function () { note.textContent = "Google sign in was cancelled."; }
+          error_callback: function (e) {
+            if (e && e.type === "popup_failed_to_open") {
+              // The browser blocked the Google window. Show Google's own button, which needs no pop-up.
+              note.textContent = "Your browser blocked the Google window. Allow pop-ups for this site, or use the button below.";
+              try { google.accounts.id.initialize({ client_id: CFG.googleClientId, callback: function (r) { var p = jwt(r.credential); if (p) enter({ name: p.name || p.email, email: p.email, picture: p.picture, provider: "google" }); } }); var fb = $("#g-fb"); fb.hidden = false; fb.innerHTML = ""; google.accounts.id.renderButton(fb, { theme: "filled_black", size: "large", shape: "rectangular", width: 300, text: "continue_with" }); } catch (x) { }
+            } else note.textContent = "Google sign in was cancelled.";
+          }
         });
+        var inApp = /LinkedInApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|; wv\)/i.test(navigator.userAgent);
+        if (inApp) { note.textContent = "Google blocks sign in inside this app. Open this page in Chrome or Safari to use Google, or continue as a guest."; }
         var gb = $("#g-btn"); gb.hidden = false; gb.onclick = function () { note.textContent = ""; tc.requestAccessToken({ prompt: "select_account" }); };
-        note.textContent = "Your name and photo are read in your browser. KRYPTIK stores nothing on a server.";
+        if (!inApp) note.textContent = "Your name and photo are read in your browser. KRYPTIK stores nothing on a server.";
       };
       sc.onerror = function () { note.textContent = "Google sign in could not load. You can still enter as a guest."; };
       document.head.appendChild(sc);
@@ -478,6 +486,7 @@
     var cp = t.closest("[data-copy]"); if (cp) { var txt = cp.parentNode.querySelector("pre").textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied"); }, function () { toast("Select the text and copy it"); }); return; }
     var tb = t.closest("[data-tabs] button"); if (tb) { var box = tb.closest("[data-tabs]"); $$("button", box).forEach(function (b) { b.classList.toggle("on", b === tb); }); var par = box.parentNode; $$("[data-pane]", par).forEach(function (p) { p.hidden = p.dataset.pane !== tb.dataset.t; }); return; }
     if (t.closest("#menu")) $("#side").classList.toggle("open");
+    else if ($("#side").classList.contains("open") && !t.closest("#side")) $("#side").classList.remove("open");
     if (t.closest("#collapse")) { var c = document.body.classList.toggle("mini"); try { localStorage.setItem("kryptik_mini", c ? "1" : ""); } catch (x) { } }
   });
   document.addEventListener("click", function (e) { var a = e.target.closest("a[href^='#/']"); if (a && !$("#drawer").hidden && !a.closest(".results")) { closeDrawer(true); } });
