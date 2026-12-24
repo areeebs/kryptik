@@ -199,5 +199,56 @@
     };
   };
 
-  G.Osint3 = { tools: T, parseExif: parseExif };
+  /* ---------- username search ----------
+     Builds profile links for a username on hundreds of sites from the open WhatsMyName list (CC BY-SA 4.0, Micah Hoffman and
+     contributors). A browser cannot read other sites' replies, so this does NOT confirm an account exists. Links open only on click. */
+  var WMN = null, WMNP = null;
+  function wmn() {
+    if (WMN) return Promise.resolve(WMN);
+    return WMNP || (WMNP = H().timed("https://raw.githubusercontent.com/WebBreacher/WhatsMyName/main/wmn-data.json", 20000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { WMN = j.sites || []; return WMN; }).catch(function () { WMNP = null; return null; }));
+  }
+  function validUser(v) { return /^[A-Za-z0-9._-]{2,40}$/.test(v); }
+  // Pure helper, also used by the tests. Returns [{name, cat, url}] with the username filled in.
+  function profileLinks(sites, user) {
+    var u = encodeURIComponent(user), seen = {}, out = [];
+    (sites || []).forEach(function (s) {
+      var tpl = s.uri_pretty || s.uri_check; if (!tpl || String(tpl).indexOf("{account}") < 0) return;
+      var url = String(tpl).split("{account}").join(u); if (!/^https?:\/\//i.test(url)) return;
+      var k = (s.name || "") + "|" + url; if (seen[k]) return; seen[k] = 1; out.push({ name: String(s.name || ""), cat: String(s.cat || "misc"), url: url });
+    });
+    return out.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+  }
+  T.username = function (pre, body, out) {
+    var u = U();
+    body.innerHTML = u.fld("t", "Username", "johndoe", "Build profile links", "Creates profile links for this username on hundreds of sites so you can look through them yourself. It cannot confirm that an account exists, because a browser is not allowed to read other sites. Only look up your own handle or one you have a right to investigate.");
+    u.run(body, pre, function (v) {
+      v = String(v).trim().replace(/^@/, "");
+      if (!validUser(v)) return out.innerHTML = u.card("Username", '<div class="empty">Use 2 to 40 letters, numbers, dots, dashes or underscores. No spaces.</div>');
+      out.innerHTML = u.card("Username", '<p class="muted">Loading the site list…</p>');
+      wmn().then(function (sites) {
+        if (!sites) return out.innerHTML = u.card("Username", '<p class="muted">The site list (WhatsMyName on GitHub) did not load. Try again in a minute.</p>');
+        var all = profileLinks(sites, v), cats = {}; all.forEach(function (l) { cats[l.cat] = (cats[l.cat] || 0) + 1; });
+        var adult = Object.keys(cats).filter(function (c) { return /nsfw/i.test(c); });
+        var catNames = Object.keys(cats).filter(function (c) { return adult.indexOf(c) < 0; }).sort();
+        out.innerHTML = '<div class="card mt"><header><h2 id="un-h"></h2><span class="muted">list: WhatsMyName</span></header>' +
+          '<div class="filters"><input id="un-q" placeholder="Filter by site name" aria-label="Filter by site name" style="flex:1"><select id="un-c" aria-label="Category"><option value="">All categories</option>' + catNames.map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("") + "</select>" +
+          (adult.length ? '<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="un-a"> include adult sites</label>' : "") + "</div>" +
+          '<div style="display:flex;gap:10px;margin:10px 0"><button class="btn" id="un-copy" type="button">Copy links</button><button class="btn" id="un-dl" type="button">Download list</button></div><div id="un-list"></div>' +
+          '<p class="muted" style="margin-top:10px">Links open the real profile page of each site in a new tab, and only when you click. A page that loads may still say the user does not exist. Site list by <a href="https://github.com/WebBreacher/WhatsMyName" target="_blank" rel="noopener noreferrer">WhatsMyName</a>, licensed CC BY-SA 4.0.</p></div>';
+        var cur = [];
+        function draw() {
+          var q = out.querySelector("#un-q").value.toLowerCase().trim(), c = out.querySelector("#un-c").value, a = out.querySelector("#un-a") && out.querySelector("#un-a").checked;
+          cur = all.filter(function (l) { return (!q || l.name.toLowerCase().indexOf(q) >= 0) && (!c || l.cat === c) && (a || adult.indexOf(l.cat) < 0); });
+          out.querySelector("#un-h").textContent = cur.length + " profile links for " + v;
+          out.querySelector("#un-list").innerHTML = cur.slice(0, 400).map(function (l) { return '<div class="rule"><b>' + esc(l.name) + '</b><span class="muted">' + esc(l.cat) + '</span><a class="btn" href="' + esc(window.safeUrl(l.url)) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; }).join("") + (cur.length > 400 ? '<p class="muted">Showing 400. Narrow the filter to see others.</p>' : "");
+        }
+        out.oninput = draw; out.onchange = draw;
+        out.querySelector("#un-copy").onclick = function () { var b = this, t = cur.map(function (l) { return l.name + ": " + l.url; }).join("\n"); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy links"; }, 1300); }, function () { prompt("Copy", t); }); };
+        out.querySelector("#un-dl").onclick = function () { u.download(v + "-profile-links.txt", cur.map(function (l) { return l.name + ": " + l.url; }).join("\n")); };
+        draw();
+      });
+    });
+  };
+
+  G.Osint3 = { tools: T, parseExif: parseExif, profileLinks: profileLinks };
 })();
