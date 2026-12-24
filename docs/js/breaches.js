@@ -29,12 +29,31 @@
   function day(d) { return d ? new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : ""; }
   function firstSentence(t) { var m = String(t).match(/^.+?[.!?](?=\s+[A-Z]|$)/); return m ? m[0] : t; }
 
+  /* Breaches added to Have I Been Pwned since the last hourly build are fetched straight from its public catalogue, so the list is
+     current when you open the page. They carry the report text only; who, how and the company's response are added by the next build. */
+  var LIVEP = null;
+  function plain(h) { var d = new DOMParser().parseFromString(String(h || ""), "text/html"); return (d.body.textContent || "").replace(/\s+/g, " ").trim(); }
+  function live(lib) {
+    if (!lib || !lib.breaches) return Promise.resolve(lib);
+    return (LIVEP || (LIVEP = fetch("https://haveibeenpwned.com/api/v3/breaches", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; }))).then(function (raw) {
+      if (!raw || lib._live) return lib;
+      lib._live = 1; var have = {}, fresh = []; lib.breaches.forEach(function (b) { have[b.id] = 1; });
+      raw.forEach(function (b) {
+        if (have[b.Name] || b.IsFabricated || b.IsSpamList || b.IsRetired) return;
+        fresh.push({ id: b.Name, t: b.Title || b.Name, dom: (b.Domain || "").toLowerCase(), date: b.BreachDate || "", added: (b.AddedDate || "").slice(0, 10), n: b.PwnCount || 0, cls: b.DataClasses || [], ver: !!b.IsVerified, sens: !!b.IsSensitive,
+          txt: plain(b.Description), src: [], ac: [], m: [], st: "reported", stm: "", resp: [], co: "", ind: "", news: [], cv: (plain(b.Description).match(/CVE-\d{4}-\d{4,}/g) || []), live: true });
+      });
+      if (fresh.length) { lib.breaches = fresh.concat(lib.breaches); lib.breaches.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); }
+      lib.fresh = fresh.length; return lib;
+    });
+  }
+
   function render(ctx) {
     var D = ctx.D, view = ctx.view, arg = ctx.arg || "";
     var tname = {}; (D.techniques || []).forEach(function (t) { tname[t.id] = t.name; });
     var actorBy = {}; (D.actors || []).forEach(function (a) { actorBy[a.id] = a; });
     view.innerHTML = '<div class="ph"><h1>Breached companies</h1><p id="bz-sub">Loading the breach reports…</p></div><div id="bz"></div>';
-    load().then(function (lib) {
+    load().then(function (lib) { return live(lib).catch(function () { return lib; }); }).then(function (lib) {
       var root = view.querySelector("#bz"); if (!root) return;
       if (!lib || !lib.breaches) { view.querySelector("#bz-sub").textContent = "The breach list is not available yet. It is rebuilt with each data update."; return; }
       start(lib, root);
@@ -51,8 +70,8 @@
       var FIELD = { ac: "acn", cls: "cls" };
       var st = { q: arg, f: {}, sort: "new", n: 25, more: {}, fq: {} };
       FACETS.forEach(function (f) { st.f[f[0]] = {}; });
-      var total = R.reduce(function (n, r) { return n + r.n; }, 0), named = R.filter(function (r) { return r.ac.length; }).length;
-      view.querySelector("#bz-sub").innerHTML = fmt(R.length) + " publicly reported breaches with " + fmt(total) + " account records exposed in total (one person can appear in many), from the <a href=\"https://haveibeenpwned.com\" target=\"_blank\" rel=\"noopener noreferrer\">Have I Been Pwned</a> catalogue. " + fmt(named) + " name a group behind them. Open one to see what happened, the timeline, how it was done and what other organisations should check.";
+      var fresh = lib.fresh || 0, total = R.reduce(function (n, r) { return n + r.n; }, 0), named = R.filter(function (r) { return r.ac.length; }).length;
+      view.querySelector("#bz-sub").innerHTML = fmt(R.length) + " publicly reported breaches with " + fmt(total) + " account records exposed in total (one person can appear in many), from the <a href=\"https://haveibeenpwned.com\" target=\"_blank\" rel=\"noopener noreferrer\">Have I Been Pwned</a> catalogue. " + fmt(named) + " name a group behind them." + (fresh ? " " + fmt(fresh) + " added since the last build are marked as not yet analysed." : "") + " Open one to see what happened, the timeline, how it was done and what other organisations should check.";
       root.innerHTML = '<div class="rl-top"><div class="rl-search"><input type="search" id="bz-q" placeholder="Search a company, a group, a country or any words" autocomplete="off" aria-label="Search breaches"><select id="bz-s" aria-label="Sort"><option value="new">Newest breach first</option><option value="big">Most accounts first</option><option value="add">Recently added first</option></select><button type="button" class="btn rl-ft" id="bz-ft">Filters</button></div>' +
         '<div class="rl-ex muted">Try: ' + ["ShinyHunters", "Australia", "Salesforce", "ransomware", "healthcare"].map(function (x) { return '<button type="button" class="pill" data-ex="' + esc(x) + '">' + esc(x) + "</button>"; }).join(" ") + '</div></div>' +
         '<div class="rl-wrap"><aside class="rl-side card" id="bz-side"></aside><div class="rl-main"><div id="bz-head" class="rl-head"></div><div id="bz-list"></div>' +
@@ -88,7 +107,7 @@
         }).join("");
         FACETS.forEach(function (f) { drawFacet(f[0], w); });
       }
-      function badge(r) { return '<span class="bz-st ' + esc(r.st[0]) + '">' + esc(STATUS[r.st[0]]) + "</span>"; }
+      function badge(r) { return r.live ? '<span class="bz-st claimed">New, not yet analysed</span>' : '<span class="bz-st ' + esc(r.st[0]) + '">' + esc(STATUS[r.st[0]]) + "</span>"; }
       function chip(k, v, cls) { return '<button type="button" class="pill ' + (cls || "") + '" data-chip="' + k + '" data-v="' + esc(v) + '">' + esc(v) + "</button>"; }
       function card(r) {
         return '<article class="rl-row" data-i="' + r._i + '"><div class="rl-t"><button type="button" class="rl-tl" data-open="' + r._i + '" aria-expanded="false">' + esc(r.t) + "</button>" + badge(r) + '</div><p class="rl-d">' + esc(firstSentence(r.txt)) + '</p><div class="rl-m muted">' + [esc(day(r.date)) || "Date not stated", fmt(r.n) + " accounts", r.co[0] !== "Not stated" ? esc(r.co[0]) : "", r.ind[0] !== "Not stated" ? esc(r.ind[0]) : ""].filter(Boolean).join(" · ") + '</div><div class="tags">' +
@@ -108,6 +127,7 @@
         if (!resp) resp = '<li class="muted">The report does not say what the company did.</li>';
         var adv = r.m.filter(function (m) { return ADVICE[m.t]; }).map(function (m) { return "<li><b>" + esc(m.l) + ".</b> " + esc(ADVICE[m.t]) + "</li>"; }).join("");
         var tech = ""; r.ac.forEach(function (a) { var g = a.id && actorBy[a.id]; if (g && g.techniques && g.techniques.length) tech += "<li><b>" + esc(a.n) + " is known to use:</b> " + g.techniques.slice(0, 6).map(function (t) { var id = typeof t === "string" ? t : t.id; return '<a href="#/hunts/' + esc(id) + '">' + esc(id) + (tname[id] ? " " + esc(tname[id]) : "") + "</a>"; }).join(", ") + "</li>"; });
+        if (r.live) return '<div class="bz-d"><section><h4>What happened</h4><p>' + esc(r.txt) + '</p><p class="muted">Summary by <a href="https://haveibeenpwned.com/PwnedWebsites#' + esc(r.id) + '" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>, CC BY 4.0.</p></section><section><h4>Timeline</h4><ol class="bz-tl">' + (r.date ? "<li><b>" + esc(day(r.date)) + "</b> Breach</li>" : "") + "<li><b>" + esc(day(r.added)) + "</b> Added to Have I Been Pwned</li></ol></section><section><h4>What was exposed</h4><p>" + fmt(r.n) + " accounts. " + esc(r.cls.join(", ")) + '.</p></section><section><p class="muted">This breach was added to Have I Been Pwned after the last KRYPTIK build, so the group, method and company response are not worked out yet. They appear within the hour.</p></section></div>';
         return '<div class="bz-d"><section><h4>What happened</h4><p>' + esc(r.txt) + '</p><p class="muted">' + (r.src.length ? "Original reports: " + r.src.map(function (u) { return '<a href="' + esc(window.safeUrl(u)) + '" target="_blank" rel="noopener noreferrer">' + esc(u.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]) + "</a>"; }).join(", ") + ". " : "") + 'Summary by <a href="https://haveibeenpwned.com/PwnedWebsites#' + esc(r.id) + '" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>, CC BY 4.0.</p></section>' +
           '<section><h4>Timeline</h4><ol class="bz-tl">' + ev.map(function (e) { return "<li><b>" + esc(day(e[0])) + "</b> " + esc(e[1]) + ": " + (e[3] ? '<a href="' + esc(window.safeUrl(e[3])) + '" target="_blank" rel="noopener noreferrer">' + esc(e[2]) + "</a>" : esc(e[2])) + "</li>"; }).join("") + "</ol>" + (r.news.length ? "" : '<p class="muted">No story about this company in the news KRYPTIK has collected.</p>') + "</section>" +
           "<section><h4>Who</h4><ul>" + who + "</ul></section><section><h4>How it happened</h4><ul>" + how + "</ul></section>" +

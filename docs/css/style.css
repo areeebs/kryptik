@@ -815,3 +815,8 @@ input[type=range]{accent-color:var(--y)}
 .bz-d blockquote{margin:4px 0 0;padding:4px 12px;border-left:2px solid var(--line2);color:var(--dim);font-size:14px}
 .bz-d a{text-decoration:underline}.bz-d a:hover{color:var(--y)}
 .bz-tl{list-style:none;margin-left:0!important}.bz-tl li{padding-left:14px;border-left:2px solid var(--line2)}
+
+/* ---- names for the icon-only menu ---- */
+#navtip{position:fixed;z-index:400;transform:translateY(-50%);background:#14080d;color:var(--ink);border:1px solid var(--line2);border-radius:4px;padding:6px 12px;font:600 13px var(--body);white-space:nowrap;pointer-events:none;box-shadow:0 8px 24px #000a;opacity:0;transition:opacity .12s}
+#navtip.on{opacity:1}
+html[data-theme=light] #navtip{background:#fff;color:#1a0b10;box-shadow:0 8px 24px rgba(0,0,0,.18)}

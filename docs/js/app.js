@@ -150,6 +150,26 @@
     fn(arg); window.scrollTo(0, 0);
     document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", breaches: "Breached companies", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
   }
+  /* Collapsed menu: the icons alone say little, so hovering or focusing one names it. */
+  (function () {
+    var tip = null;
+    function label(el) {
+      var t = el.getAttribute("data-tipname"); if (t) return t;
+      var sp = el.querySelector(".gl") || el.querySelector("[data-t]") || el.querySelector("b"); t = (sp && sp.textContent) || el.getAttribute("aria-label") || el.textContent || "";
+      return t.replace(/\s+/g, " ").trim();
+    }
+    function show(el) {
+      if (!document.body.classList.contains("mini")) return;
+      var t = label(el); if (!t) return;
+      if (!tip) { tip = document.createElement("div"); tip.id = "navtip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip); }
+      tip.textContent = t; var r = el.getBoundingClientRect(); tip.style.left = Math.round(r.right + 10) + "px"; tip.style.top = Math.round(r.top + r.height / 2) + "px"; tip.classList.add("on");
+    }
+    function hide() { if (tip) tip.classList.remove("on"); }
+    var SEL = ".side nav a, .side summary, .side .godark, .side .leavedark, .side .collapse";
+    document.addEventListener("mouseover", function (e) { var el = e.target.closest && e.target.closest(SEL); if (el) show(el); else hide(); });
+    document.addEventListener("focusin", function (e) { var el = e.target.closest && e.target.closest(SEL); if (el) show(el); });
+    ["mouseleave", "focusout", "scroll", "click"].forEach(function (ev) { document.addEventListener(ev, hide, true); });
+  })();
   addEventListener("hashchange", route);
 
   /* ---------- drawer ---------- */
