@@ -76,8 +76,8 @@
     var s = D.summary, c = s.counts || {};
     $("#lg-live").innerHTML = ["<span><b>" + fmt(c.kev || 0) + "</b> exploited vulnerabilities</span>", "<span><b>" + fmt(c.iocs || 0) + "</b> scored indicators</span>", "<span><b>" + fmt(s.news_total || 0) + "</b> stories this fortnight</span>", "<span><b>" + fmt(c.actors || 0) + "</b> threat actors</span>"].join("");
     var s1 = $("#lg-step1"), s2 = $("#lg-step2");
-    $("#enterk").onclick = function () { s1.hidden = true; s2.hidden = false; setTimeout(function () { var n = $("#lg-name"); if (n) n.focus(); }, 60); };
-    $("#lg-back").onclick = function () { s2.hidden = true; s1.hidden = false; };
+    $("#enterk").onclick = function () { s1.hidden = true; s2.hidden = false; $("#login").classList.add("step2"); setTimeout(function () { var n = $("#lg-name"); if (n) n.focus(); }, 60); };
+    $("#lg-back").onclick = function () { s2.hidden = true; s1.hidden = false; $("#login").classList.remove("step2"); };
     $("#guest").onclick = function () { enter({ name: "Guest", provider: "guest" }); };
     $("#lg-form").onsubmit = function (e) { e.preventDefault(); var nm = $("#lg-name").value.trim().slice(0, 40); if (nm) enter({ name: nm, provider: "local" }); };
     var note = $("#g-note");

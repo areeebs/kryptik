@@ -125,7 +125,7 @@
     var o = document.createElement("canvas"), og = o.getContext("2d");
     og.font = '800 100px "Barlow Condensed", "Arial Narrow", Impact, sans-serif';
     var ws = L.map(function (c) { return og.measureText(c).width / 100; }), sum = ws.reduce(function (a, c) { return a + c; }, 0);
-    var gapR = .2, fs = Math.min(total / (sum + gapR * (L.length - 1)), h * (w < 700 ? .2 : .44) / .72);
+    var gapR = .2, fs = Math.min(total / (sum + gapR * (L.length - 1)), h * (w < 700 ? .2 : .36) / .72);
     var gap = gapR * fs, tw = sum * fs + gap * (L.length - 1);
     o.width = Math.ceil(tw + 8); o.height = Math.ceil(fs * .9);
     og = o.getContext("2d"); og.font = '800 ' + fs + 'px "Barlow Condensed", "Arial Narrow", Impact, sans-serif';
@@ -133,7 +133,7 @@
     var x0 = 4; L.forEach(function (c, i) { og.fillText(c, x0, fs * .78); x0 += ws[i] * fs + gap; });
     var d = og.getImageData(0, 0, o.width, o.height).data, pts = [];
     for (var y = 0; y < o.height; y += 1) for (var x = 0; x < o.width; x += 1) if (d[(y * o.width + x) * 4 + 3] > 128) pts.push([x, y]);
-    var N = w < 700 ? 3000 : 7500, ox = (w - o.width) / 2, oy = h * (w < 700 ? .08 : .1), hot = [];
+    var N = w < 700 ? 3000 : 7500, ox = (w - o.width) / 2, oy = h * (w < 700 ? .08 : .07), hot = [];
     for (var k = 0; k < 24; k++) hot.push(pts[(Math.random() * pts.length) | 0]);
     for (var i = 0; i < N; i++) {
       var p = pts[(Math.random() * pts.length) | 0], dmin = 9999, c = COL.r;
