@@ -534,3 +534,18 @@ body.ops .side nav.nav3{display:block}
 .nav3 details[open]>summary::before{transform:rotate(90deg)}
 .nav3 summary:hover{background:rgba(183,140,255,.1)}
 .nav3 details a{margin-left:10px}
+
+.kwel{padding:0;text-align:left;overflow:hidden;border-radius:6px;box-shadow:0 0 0 1px rgba(255,46,63,.35),0 0 40px rgba(255,46,63,.18)}
+.kw-bar{display:flex;align-items:center;gap:6px;padding:9px 12px;background:rgba(255,255,255,.05);border-bottom:1px solid var(--line2);font:12px ui-monospace,Menlo,monospace;color:var(--mute)}
+.kw-bar i{width:9px;height:9px;border-radius:50%;background:#ff2e3f}.kw-bar i:nth-child(2){background:#3f8cff}.kw-bar i:nth-child(3){background:#6f555c}.kw-bar span{margin-left:8px}
+.kw-body{padding:26px 28px 24px;text-align:center;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
+.kw-ok{display:inline-block;margin:10px 0 4px;padding:3px 10px;border:1px solid #3f8cff;color:#7db2ff;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.2em;animation:kwp 1.6s ease-in-out infinite}
+@keyframes kwp{50%{box-shadow:0 0 14px rgba(63,140,255,.55)}}
+.kw-who{font:600 15px ui-monospace,Menlo,monospace;color:#ff6b78;margin:2px 0 14px}
+.kw-cur{display:inline-block;width:8px;height:15px;margin-left:4px;background:#ff6b78;vertical-align:-2px;animation:kwb 1s steps(2) infinite}
+@keyframes kwb{50%{opacity:0}}
+.kwel-l li{display:flex;gap:12px;align-items:baseline;text-align:left;opacity:0;animation:kwi .5s forwards;animation-delay:var(--d)}
+.kwel-l li i{font:700 12px ui-monospace,Menlo,monospace;color:#3f8cff;font-style:normal}
+@keyframes kwi{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+body.calm .kwel-l li{opacity:1;animation:none}body.calm .kw-ok,body.calm .kw-cur{animation:none}
+html[dir=rtl] .kwel-l li{text-align:right}
