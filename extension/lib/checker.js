@@ -165,7 +165,7 @@
     return "";
   }
   function target6(p, ips) { return p.v === 6 ? p.ip : ""; }
-  /* Threat feed matches from KRYPTIK's own lookup.json (OpenPhish, Feodo, ET compromised, IPsum, Spamhaus DROP, blocklist.de). */
+  /* Threat feed matches from KRYPTIK's own lookup.json (Feodo, ET compromised, IPsum, Spamhaus DROP, blocklist.de). */
   function feedMatches(L, p, ips, cdn) {
     var hits = [], sigs = [];
     if (!L) return { hits: hits, sigs: sigs };

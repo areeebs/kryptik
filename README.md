@@ -44,10 +44,10 @@ Most threat intelligence sites are walled gardens, or a pile of feeds with no ex
 
 It is a **static website**. There is no server, no database, no account to pay for and nothing to install. A scheduled pipeline on GitHub collects public data, scores it and publishes it as plain files. Your browser does the rest.
 
-- 📰 **news** from 59 vendor, researcher and government sources, checked every few minutes
+- 📰 **news** from 57 vendor, researcher and government sources, checked every few minutes
 - 🎯 **threat actors**: 176 MITRE ATT&CK groups with reports, tools, techniques, CVEs and news mentions
 - 🕳️ **exploited vulnerabilities**: every CISA Known Exploited Vulnerability with an exploit probability, a priority score and a fix plan
-- 🧪 **indicators**: about 6,000 scored and aged IPs, networks, URLs, domains and file hashes from 11 public feeds
+- 🧪 **indicators**: about 6,000 scored and aged IPs, networks, URLs, domains and file hashes from 10 public feeds
 - 🏢 **breached companies**: more than 1,000 reported breaches with who, how, what was taken and what the company did
 - 🛡️ **detection rules**: a searchable library of more than 16,800 open rules (Sigma, Microsoft Sentinel, Splunk, Suricata)
 - 🔎 **OSINT toolkit**: 32 free tools that run in your browser
@@ -57,7 +57,7 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 | 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **59** |
+| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** |
 
 <sub>Figures from 24 December 2026. They change with every update.</sub>
 
@@ -113,7 +113,7 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 <br/>
 
-**Threat feed:** one stream from 59 sources
+**Threat feed:** one stream from 57 sources
 <img src="docs/assets/screenshots/threat-feed.jpg" alt="Threat feed"/>
 
 **Threat actors**
@@ -174,7 +174,7 @@ KRYPTIK has three parts: a **pipeline** that runs on GitHub, **static files** th
 flowchart LR
     subgraph SRC["🌐 Public sources"]
         direction TB
-        S1["News and advisories<br/>59 feeds"]
+        S1["News and advisories<br/>57 feeds"]
         S2["CISA KEV and FIRST EPSS"]
         S3["MITRE ATT and CK"]
         S4["Indicator feeds<br/>11 lists"]
@@ -272,7 +272,7 @@ flowchart LR
 | Module | Job |
 |---|---|
 | `build.py` | Indicator feeds, scoring, CISA KEV and EPSS, MITRE ATT&CK, exports, STIX, summary |
-| `news.py` and `live_news.py` | 59 news sources, actor, country and industry tagging, the fast five minute refresh |
+| `news.py` and `live_news.py` | 57 news sources, actor, country and industry tagging, the fast five minute refresh |
 | `live_alerts.py` | New CISA KEV entries and Microsoft Patch Tuesday, every five minutes |
 | `rulelib.py`, `community.py`, `sigma.py` | The detection rule library and the technique index |
 | `breaches.py` | Breach analysis: group, method, confirmation, response, country, industry |
@@ -288,13 +288,12 @@ flowchart LR
 
 Everything KRYPTIK shows comes from public sources. Each one keeps its own licence and terms, and each page says where its data came from.
 
-### Indicator feeds (11)
+### Indicator feeds (10)
 
 | Id | Feed | What it lists | Trust weight | Licence |
 |---|---|---|:---:|---|
 | `feodo` | abuse.ch Feodo Tracker | Botnet C2 IPs | 0.95 | CC0 |
 | `spamhaus_drop` | Spamhaus DROP | Hijacked and criminal netblocks | 0.9 | Free for use, see Spamhaus terms |
-| `openphish` | OpenPhish community feed | Phishing URLs | 0.8 | Community feed, see OpenPhish terms |
 | `ipsum` | IPsum (stamparm) | Aggregated malicious IPs, level = number of blocklists | 0.7 | Unlicense |
 | `et_compromised` | Emerging Threats compromised IPs | Compromised hosts | 0.55 | See Proofpoint ET terms |
 | `cins` | CINS Army list | Poorly rated attack sources | 0.45 | Free for use, see CINS terms |
@@ -356,7 +355,7 @@ sequenceDiagram
     participant B as Your browser
 
     T->>GH: every 5 minutes: run "Live news"
-    GH->>GH: pull 59 news feeds, CISA KEV, Patch Tuesday
+    GH->>GH: pull 57 news feeds, CISA KEV, Patch Tuesday
     GH->>PG: publish live/news.json and alerts.json
     T->>GH: every hour: run "Refresh feeds and deploy"
     GH->>GH: full build (indicators, actors, rules, breaches)
@@ -368,7 +367,7 @@ sequenceDiagram
 
 | Data | Refresh | Notes |
 |---|---|---|
-| News stories | every 5 minutes, checked in the page every 30 seconds | 59 sources |
+| News stories | every 5 minutes, checked in the page every 30 seconds | 57 sources |
 | New CISA KEV entries, Patch Tuesday | every 5 minutes | appears as a toast |
 | Indicators, exploited vulnerabilities, actors, headline numbers | every hour | many source lists only change daily |
 | Detection rules (16,811) | every hour | taken from the newest version of each repository |
@@ -404,7 +403,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | Feodo Tracker | 0.95 | | IP address | 14 days | 45 days |
 | Spamhaus DROP | 0.90 | | Network range | 90 days | 180 days |
-| OpenPhish | 0.80 | | URL | 7 days | 14 days |
+| (URL feeds: none at the moment) | | | URL | 7 days | 14 days |
 | IPsum | 0.70 | | Domain | 30 days | 90 days |
 | Botvrij domains and hashes | 0.60 | | File hash | 60 days | 180 days |
 | Emerging Threats compromised IPs | 0.55 | | | | |
@@ -560,7 +559,7 @@ A free **Manifest V3** extension for Chrome, Edge, Brave, Opera, Vivaldi and Fir
 1. **Parse.** It works out what you gave it and understands defanged forms such as `hxxp://a[.]com`.
 2. **Look at the link itself.** Punycode, raw IP addresses, `@` tricks, shorteners, cheap endings, long links and phishing words.
 3. **Ask free public services** about the value only: DNS and blocklists (dns.google), open ports and known CVEs (Shodan InternetDB), owner and place (ipwho.is), domain age (RDAP), certificates (Certspotter), CVE severity (NVD) and exploit probability (FIRST EPSS).
-4. **Compare with KRYPTIK's own data** (cached for 6 hours): OpenPhish, Feodo, Spamhaus, Tor and cloud ranges, and the CISA list.
+4. **Compare with KRYPTIK's own data** (cached for 6 hours): Feodo, IPsum, Spamhaus, Tor and cloud ranges, and the CISA list.
 5. **Score the signals.** Critical is worth 5 points, high 3, medium 2 and low 1. Risk is the points times 12, capped at 100: Low below 25, Medium up to 59, High from 60. It never says "safe".
 6. **Hand you the next step:** a ready hunt query for Defender, Sentinel, Google SecOps, Splunk, CrowdStrike, QRadar, Cortex, Elastic or FortiSIEM.
 

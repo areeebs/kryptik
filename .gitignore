@@ -9,3 +9,4 @@ live/
 docs/kryptik-quick-check.zip
 extension/dist/
 docs/kryptik-quick-check.zip.sha256
+data/state.json

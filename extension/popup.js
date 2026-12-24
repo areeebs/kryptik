@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var busy = false, lastText = "";
   var LOOKUP_KEY = "kq_lookup", LOOKUP_TTL = 6 * 3600 * 1000;
-  // KRYPTIK threat feeds (OpenPhish, Feodo and others). Cached for 6 hours so most checks need no download.
+  // KRYPTIK threat feeds (Feodo, IPsum, Spamhaus and others). Cached for 6 hours so most checks need no download.
   function getLookup() {
     return api.storage.local.get(LOOKUP_KEY).then(function (o) {
       var c = o && o[LOOKUP_KEY]; if (c && Date.now() - c.t < LOOKUP_TTL) return c.d;
@@ -99,7 +99,7 @@
     row("ISP", nw.isp); row("Usage type", nw.usage); row("ASN", nw.asn ? "AS" + nw.asn : ""); row("Hostname", r.hostname); row("Domain name", nw.domain);
     if (r.anon && r.anon.length) row("VPN or proxy", r.anon.map(function (a) { return a.kind + " (" + (a.sure ? "confirmed, " : "likely, ") + a.basis + ")"; }).join("; "));
     row("Country", nw.country); row("City", nw.city); row("Shodan tags", (r.tags || []).join(", ")); row("Range", r.ranges && r.ranges.length ? r.ranges.join(", ") : "");
-    if (r.feedsChecked) row("Threat feeds", r.feeds.length ? "Listed: " + r.feeds.join(", ") : "No match in OpenPhish, Feodo, IPsum, Spamhaus DROP");
+    if (r.feedsChecked) row("Threat feeds", r.feeds.length ? "Listed: " + r.feeds.join(", ") : "No match in Feodo, IPsum, Spamhaus DROP");
     if (r.blocklists.checked) {
       var n = r.blocklists.listed.length;
       row("Blocklists", n ? "Listed on " + r.blocklists.listed.join(", ") : "Not on any of the " + (r.blocklists.checked - r.blocklists.failed - r.blocklists.refused) + " email spam blocklists that answered" + (r.blocklists.failed + r.blocklists.refused ? " (" + r.blocklists.checked + " asked)" : ""));

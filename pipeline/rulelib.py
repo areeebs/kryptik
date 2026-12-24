@@ -4,7 +4,7 @@ Sources (metadata only, the rule bodies stay in their own repositories and every
   SigmaHQ rules          Detection Rule License 1.1 (credit to each rule author, kept in every record)
   Azure Sentinel rules   MIT
   Splunk detections      Apache 2.0 (Splunk security_content)
-  Suricata rules         BSD (Emerging Threats Open). Only the higher value ones are kept (Critical, or naming a CVE): the full set is 50,000 rules.
+  Suricata rules         BSD (Emerging Threats Open, the BSD licensed sid range only). Only the higher value ones are kept (Critical, or naming a CVE): the full set is 50,000 rules.
 Output: docs/data/rules.json, read by the Detection rules page in the browser. Standard library only.
 
 Beyond the ATT&CK tags the rules carry, two things are worked out here so a person can search by what they care about:
@@ -181,6 +181,9 @@ def suricata_records(blob: bytes) -> list[dict]:
                 sid = re.search(r"sid:(\d+);", ln)
                 if not msg or not sid:
                     continue
+                n = int(sid.group(1))
+                if n <= 3464 or 100000000 <= n <= 100000908:
+                    continue  # these ranges are GPLv2 licensed, the rest is BSD
                 md = re.search(r"metadata:([^;]*);", ln)
                 meta = {}
                 for part in (md.group(1) if md else "").split(","):

@@ -40,6 +40,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data"
 EXPORTS = ROOT / "docs" / "exports"
 HIST_PATH = ROOT / "data" / "history.json"
+STATE_PATH = ROOT / "data" / "state.json"
+DROP_MIN_GAP_S = 55 * 60  # Spamhaus asks that DROP is not fetched more than once an hour
 UA = "kryptik/1.0 (+https://github.com/areeebs/kryptik)"
 
 TODAY = dt.datetime.now(dt.timezone.utc).date()
@@ -51,7 +53,6 @@ TODAY = dt.datetime.now(dt.timezone.utc).date()
 SOURCE_WEIGHT = {
     "feodo": 0.95,
     "spamhaus_drop": 0.90,
-    "openphish": 0.80,
     "ipsum": 0.70,
     "et_compromised": 0.55,
     "blocklist_de": 0.35,
@@ -79,12 +80,6 @@ FEEDS = {
         "url": "https://www.spamhaus.org/drop/drop.txt",
         "kind": "Hijacked and criminal netblocks",
         "license": "Free for use, see Spamhaus terms",
-    },
-    "openphish": {
-        "name": "OpenPhish community feed",
-        "url": "https://openphish.com/feed.txt",
-        "kind": "Phishing URLs",
-        "license": "Community feed, see OpenPhish terms",
     },
     "ipsum": {
         "name": "IPsum (stamparm)",
@@ -226,24 +221,15 @@ def parse_drop(raw: bytes):
     return rows
 
 
-def parse_openphish(raw: bytes):
-    rows = []
-    for line in raw.decode("utf-8", "replace").splitlines():
-        u = line.strip()
-        if u.startswith(("http://", "https://")) and len(u) < 600:
-            rows.append({"value": u, "type": "url", "conf": 1.0, "strong": True, "meta": {}})
-    return rows
-
-
-_DOM = re.compile(r"^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
-_SHA = re.compile(r"^[a-f0-9]{64}$")
-
-
 def _report(note: str):
     """Botvrij lines look like 'value # domain - Report title (123)'. Keep the report title."""
     t = note.split(" - ", 1)[1] if " - " in note else ""
     t = re.sub(r"\s*\(\d+\)\s*$", "", t).strip()
     return {"report": t[:140]} if t else {}
+
+
+_DOM = re.compile(r"^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
+_SHA = re.compile(r"^[a-f0-9]{64}$")
 
 
 def parse_domains(raw: bytes):
@@ -299,7 +285,7 @@ def parse_iplist(raw: bytes):
 
 
 PARSERS = {
-    "feodo": parse_feodo, "spamhaus_drop": parse_drop, "openphish": parse_openphish,
+    "feodo": parse_feodo, "spamhaus_drop": parse_drop,
     "ipsum": parse_ipsum, "et_compromised": parse_iplist, "blocklist_de": parse_iplist,
     "cins": parse_iplist, "binarydefense": parse_iplist, "greensnow": parse_iplist,
     "botvrij_domain": parse_domains, "botvrij_sha256": parse_sha256,
@@ -771,10 +757,17 @@ def main():
     per_feed = {}
 
     print("Fetching IOC feeds")
+    state = read_json(STATE_PATH, {})
     for fid, meta in FEEDS.items():
         entry = {"id": fid, **meta, "ok": False, "count": 0, "fetched": now.isoformat()}
         try:
-            rows = PARSERS[fid](fetch(meta["url"]))
+            cached = state.get("drop") if fid == "spamhaus_drop" else None
+            if cached and cached.get("rows") and (now - dt.datetime.fromisoformat(cached["t"])).total_seconds() < DROP_MIN_GAP_S:
+                rows = cached["rows"]  # fetched less than an hour ago: reuse it, as the Spamhaus fair use note asks
+            else:
+                rows = PARSERS[fid](fetch(meta["url"]))
+                if fid == "spamhaus_drop":
+                    state["drop"] = {"t": now.isoformat(), "rows": rows}
             per_feed[fid] = rows
             entry.update(ok=True, count=len(rows))
             print(f"  {fid}: {len(rows)}")
@@ -784,6 +777,11 @@ def main():
         feed_status.append(entry)
     if not per_feed:
         sys.exit("No feeds could be fetched, refusing to overwrite data")
+    try:
+        STATE_PATH.parent.mkdir(exist_ok=True)
+        STATE_PATH.write_text(json.dumps(state), encoding="utf-8")
+    except OSError:
+        pass
 
     iocs, new_hist = score_iocs(per_feed, history, TODAY)
     write_json(OUT / "iocs.json", iocs)

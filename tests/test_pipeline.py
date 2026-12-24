@@ -52,10 +52,6 @@ class Parsers(unittest.TestCase):
         self.assertEqual([r["value"] for r in rows], ["1.10.16.0/20"])
         self.assertEqual(rows[0]["meta"]["sbl"], "SBL256894")
 
-    def test_openphish_only_http(self):
-        rows = build.parse_openphish(b"https://evil.example/a\nftp://nope\njunk\n")
-        self.assertEqual(len(rows), 1)
-
     def test_feodo_offline_has_lower_confidence(self):
         raw = json.dumps([
             {"ip_address": "1.1.1.1", "status": "online", "last_online": "2026-12-22", "malware": "Emotet"},
