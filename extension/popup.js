@@ -70,13 +70,14 @@
     out.appendChild(v);
 
     if (r.type !== "ip" || r.ports.length) {
-      var pc = card("Open ports" + (r.ips.length && r.type !== "ip" ? " on " + r.ips[0] : ""));
+      var pc = card("Ports Shodan has seen open" + (r.ips.length && r.type !== "ip" ? " on " + r.ips[0] : ""));
       if (r.ports.length) {
         var box = el("div", "ports"), sorted = r.ports.slice().sort(function (a, b) { return (b.risky ? 1 : 0) - (a.risky ? 1 : 0) || a.port - b.port; });
-        sorted.slice(0, 12).forEach(function (p) { box.appendChild(el("span", "pill" + (p.risky ? " risky" : ""), String(p.port))); });
-        pc.appendChild(box);
-        if (sorted.length > 12) pc.appendChild(el("p", "muted", "+" + (sorted.length - 12) + " more open ports"));
-      } else pc.appendChild(el("p", "muted", "None recorded by Shodan InternetDB."));
+        function pills(list) { list.forEach(function (p) { box.appendChild(el("span", "pill" + (p.risky ? " risky" : ""), String(p.port))); }); }
+        pills(sorted.slice(0, 12)); pc.appendChild(box);
+        if (sorted.length > 12) { var more = el("button", "copy", "Show all " + sorted.length + " ports"); more.type = "button"; more.style.marginTop = "6px"; more.onclick = function () { pills(sorted.slice(12)); more.remove(); }; pc.appendChild(more); }
+        pc.appendChild(el("p", "muted", "From Shodan's internet scans, not a live check. The port may have changed since." + (sorted.length > 30 ? " This many open ports is unusual. It can mean a honeypot or a device that answers on every port, so treat this list with care." : "")));
+      } else pc.appendChild(el("p", "muted", "None recorded by Shodan InternetDB. That does not mean nothing is open."));
       out.appendChild(pc);
     }
 
@@ -114,7 +115,7 @@
     out.appendChild(more);
     lastText = "KRYPTIK Quick Check: " + r.input + "\nRisk: " + r.risk + "% " + r.verdictLabel + " (" + r.signals.length + (r.signals.length === 1 ? " warning)" : " warnings)") +
       (r.signals.length ? "\n" + r.signals.map(function (s) { return "- [" + s.sev + "] " + s.text; }).join("\n") : "") +
-      "\nOpen ports: " + (r.ports.map(function (p) { return p.port; }).join(", ") || "none recorded") + (summary.length ? "\n" + summary.join("\n") : "");
+      "\nPorts seen open by Shodan scans (not live): " + (r.ports.map(function (p) { return p.port; }).join(", ") || "none recorded") + (summary.length ? "\n" + summary.join("\n") : "");
     var cp = el("button", "copy", "Copy summary"); cp.type = "button";
     cp.onclick = function () { navigator.clipboard.writeText(lastText).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy failed"; }); };
     var cd = el("button", "copy", "Copy defanged"); cd.type = "button"; cd.style.marginLeft = "8px";

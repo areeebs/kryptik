@@ -24,6 +24,8 @@ Load it unpacked: Chrome or Edge, open `chrome://extensions` (or `edge://extensi
 
 No `tabs`, no `activeTab`, no `<all_urls>`, no content scripts, no remote code. Extension pages use a strict CSP (`script-src 'self'`) and all page text is written with `textContent`.
 
+Ports: they come from Shodan InternetDB scan data, not a live scan, and a browser cannot port scan without contacting the target (which this extension never does). The popup labels them "seen open by Shodan" and warns when an address shows more than 30, which usually means a honeypot or an always answering device.
+
 ## What it can check
 
 One box, auto detected: IPv4 and IPv6, domain, URL, email address, CVE ID, file hash. Plus two more tabs:
