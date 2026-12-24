@@ -32,18 +32,29 @@
   function stopRain() { clearInterval(timer); timer = 0; if (cv) { cv.remove(); cv = null; } }
 
   function cap(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
+  var GI = { domains: "◍", network: "⇅", brand: "◈", people: "✉", breach: "⚑", files: "⌘", research: "⚗", search: "⌕" };
   function buildNav() {
     var O = G.Osint, host = document.getElementById("nav3"); if (!O || !host || host.getAttribute("data-built")) return;
     var order = ["domains", "network", "brand", "people", "breach", "files", "research", "search"], html = "";
     order.forEach(function (g) {
-      var list = O.tools.filter(function (t) { return t[2] === g; });
-      html += '<details data-g="' + g + '"><summary><span>' + cap(O.groupNames[g] || g) + "</span><em>" + list.length + "</em></summary>";
+      var list = O.tools.filter(function (t) { return t[2] === g; }), nm = cap(O.groupNames[g] || g);
+      html += '<details data-g="' + g + '"><summary title="' + nm + '"><i class="gi">' + (GI[g] || "•") + '</i><span class="gl">' + nm + "</span></summary>";
       list.forEach(function (t) { html += '<a href="#/osint/' + t[0] + '" data-tool="' + t[0] + '">' + t[1] + "</a>"; });
       html += "</details>";
     });
     host.innerHTML = html; host.setAttribute("data-built", "1");
+    // In the collapsed sidebar a group icon goes straight to that group's first tool.
+    host.addEventListener("click", function (e) {
+      if (!document.body.classList.contains("mini")) return;
+      var s = e.target.closest("summary"); if (!s) return; e.preventDefault();
+      var a1 = s.parentElement.querySelector("a"); if (a1) location.hash = a1.getAttribute("href");
+    });
   }
-  function mark(tool) { var gr = G.Osint && Osint.groupOf(tool); [].forEach.call(document.querySelectorAll("#nav3 details"), function (d) { if (d.getAttribute("data-g") === gr) d.open = true; }); [].forEach.call(document.querySelectorAll("#nav3 [data-tool]"), function (a) { a.classList.toggle("on", a.getAttribute("data-tool") === tool); }); }
+  function mark(tool) {
+    var gr = G.Osint && Osint.groupOf(tool);
+    [].forEach.call(document.querySelectorAll("#nav3 details"), function (d) { var cur = d.getAttribute("data-g") === gr; d.classList.toggle("cur", cur); if (cur) d.open = true; });
+    [].forEach.call(document.querySelectorAll("#nav3 [data-tool]"), function (a) { a.classList.toggle("on", a.getAttribute("data-tool") === tool); });
+  }
 
   function sync(want) {
     if (want === on) return;
