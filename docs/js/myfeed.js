@@ -178,13 +178,13 @@
         }).join("") + "</div>" + (b.w.length ? "" : '<div class="card"><div class="empty">This board is empty. Pick a widget type above and add it.</div></div>') +
         '<style>@media(max-width:900px){#mf-grid>.card{grid-column:span 12!important}}.mf-w.over{outline:2px dashed var(--y)}</style>';
       [].forEach.call(ctx.view.querySelectorAll("[data-id]"), function (c) { var w = b.w.filter(function (x) { return x.id === c.getAttribute("data-id"); })[0]; body(w, ctx, c.querySelector(".wb"), S); });
+      if (tv.on) fitTv();
     }
     ctx.view.onclick = function (e) {
       var chk = e.target.closest("[data-chk]");
       if (chk) { var cw = board().w.filter(function (x) { return x.id === chk.closest("[data-id]").getAttribute("data-id"); })[0], idx = +chk.getAttribute("data-chk"); cw.o = cw.o || {}; var dn = cw.o.done || []; var p = dn.indexOf(idx); if (p >= 0) dn.splice(p, 1); else dn.push(idx); cw.o.done = dn; save(S); draw(); return; }
       var bt = e.target.closest("[data-act]"); if (!bt) return; var act = bt.getAttribute("data-act"), card = bt.closest("[data-id]"), id = card && card.getAttribute("data-id"), bd = board(), i = bd.w.findIndex(function (x) { return x.id === id; });
       if (act === "tv") { tvIntro(); return; }
-      if (act === "preset") { var pw = function (type, title, w, o, c, h) { return { id: uid(), type: type, title: title, o: o || {}, w: w, c: c || "", h: h || "" }; }; var nb = { id: uid(), name: "SOC wall", w: [pw("stat", "Newly exploited this week", 3, { metric: "kev_week" }, "#ff2e3f"), pw("stat", "Stories in the last day", 3, { metric: "stories24" }, "#3f8cff"), pw("stat", "Critical indicators", 3, { metric: "crit" }, "#f2b230"), pw("patch", "Patch Tuesday", 3, {}, "#34c77b"), pw("pressure", "Threat pressure", 4, {}, "#ff2e3f"), pw("stories", "Top stories", 8, { n: 6 }, ""), pw("kev", "Newly exploited", 4, { n: 6 }, ""), pw("newioc", "New indicators", 4, { n: 6 }, "#f2b230"), pw("toptech", "Techniques in new exploits", 4, { n: 6 }, "#3f8cff"), pw("ransom", "Ransomware linked", 6, { n: 5 }, "#ff7a3d"), pw("topactors", "Highest risk groups", 6, { n: 5 }, ""), pw("feedhealth", "Source health", 4, {}, "")] }; S.boards.push(nb); S.active = nb.id; save(S); draw(); return; }
       if (act === "add") { var t = document.getElementById("mf-type").value, w = { id: uid(), type: t, title: TYPES[t].replace(/ \(.*/, ""), o: { n: 6 }, w: t === "stat" || t === "clock" || t === "countdown" || t === "lookup" ? 4 : 6 }; bd.w.push(w); open[w.id] = ["stories", "kev"].indexOf(t) < 0; }
       else if (act === "del") bd.w.splice(i, 1);
       else if (act === "up" && i > 0) { var x = bd.w[i]; bd.w[i] = bd.w[i - 1]; bd.w[i - 1] = x; }
@@ -219,11 +219,24 @@
     function stopTv() {
       if (!tv.on) return; tv.on = false; clearInterval(tv.a); clearInterval(tv.b); clearInterval(tv.c);
       document.body.classList.remove("tv"); [].forEach.call(document.querySelectorAll("#tv-head,#tv-exit"), function (x) { x.remove(); });
-      document.removeEventListener("keydown", tvKey); removeEventListener("hashchange", stopTv);
+      document.removeEventListener("keydown", tvKey); removeEventListener("hashchange", stopTv); removeEventListener("resize", fitTv); document.documentElement.style.zoom = "";
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () { });
       if (document.getElementById("mf-grid") || ctx.view) draw();
     }
     function tvKey(e) { if (e.key === "Escape") stopTv(); }
+    /* Fit the wall to any screen: scale everything by screen height, then stretch the widgets so rows and columns fill it with no gaps. */
+    function fitTv() {
+      if (!tv.on) return;
+      var sc = Math.max(.55, Math.min(3, innerHeight / 1200)); document.documentElement.style.zoom = String(sc);
+      var head = document.getElementById("tv-head"), grid = document.getElementById("mf-grid"); if (!grid) return;
+      var gh = innerHeight / sc - (head ? head.offsetHeight : 0) - 34, rows = [], cur = [], sum = 0;
+      [].slice.call(grid.children).forEach(function (c) {
+        var m = /span (\d+)/.exec(c.getAttribute("style") || ""), sp = m ? +m[1] : 6; if (sum + sp > 12) { rows.push(cur); cur = []; sum = 0; } cur.push([c, sp]); sum += sp;
+      });
+      if (cur.length) rows.push(cur);
+      rows.forEach(function (r) { var extra = 12 - r.reduce(function (a, x) { return a + x[1]; }, 0), i = 0; while (extra-- > 0) { r[i % r.length][1]++; i++; } r.forEach(function (x) { x[0].style.gridColumn = "span " + x[1]; }); });
+      grid.style.height = Math.max(200, gh) + "px"; grid.style.gridTemplateRows = "repeat(" + rows.length + ", minmax(0, 1fr))"; grid.style.gridAutoRows = "minmax(0, 1fr)";
+    }
     function startTv() {
       tv.on = true; document.body.classList.add("tv");
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { }); } catch (e) { }
@@ -232,21 +245,21 @@
       function tick() { var b = board(); head.innerHTML = '<b>KRYPTIK</b><span>' + esc(b ? b.name : "") + '</span><span class="live"><i></i> live</span><em>' + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "</em>"; }
       tick(); tv.a = setInterval(tick, 1000); tv.b = setInterval(draw, 60000);
       if (S.boards.length > 1) tv.c = setInterval(function () { var i = S.boards.findIndex(function (x) { return x.id === S.active; }); S.active = S.boards[(i + 1) % S.boards.length].id; draw(); }, 30000);
-      document.addEventListener("keydown", tvKey); addEventListener("hashchange", stopTv); draw();
+      document.addEventListener("keydown", tvKey); addEventListener("hashchange", stopTv); addEventListener("resize", fitTv); draw(); fitTv();
     }
     function tvIntro() {
       var n = S.boards.length, shown = window.Ops && Ops.fx ? Ops.fx(["> entering TV mode", "> " + n + (n === 1 ? " board" : " boards") + " ready", "> data refreshes every minute", "> press Esc to leave"], 1800) : false;
       if (shown) setTimeout(startTv, 950); else startTv();
     }
-    ctx.view.addEventListener("change", function (e) {
+    ctx.view.onchange = function (e) {
       if (e.target.id !== "mf-nb" || !e.target.value) return;
       var kind = e.target.value; e.target.value = "";
       if (kind === "blank") { var nm = prompt("Name the new board"); if (!nm) return; var b1 = { id: uid(), name: nm.slice(0, 30), w: [] }; S.boards.push(b1); S.active = b1.id; save(S); draw(); }
-      else if (kind === "soc") { var bt = ctx.view.querySelector('[data-act="preset"]'); presetBoard(); }
-    });
+      else if (kind === "soc") { var have = S.boards.filter(function (x) { return x.name === "SOC wall"; })[0]; if (have) { S.active = have.id; save(S); draw(); } else presetBoard(); }
+    };
     function presetBoard() {
       var pw = function (type, title, w, o, c, h) { return { id: uid(), type: type, title: title, o: o || {}, w: w, c: c || "", h: h || "" }; };
-      var nb = { id: uid(), name: "SOC wall", w: [pw("stat", "Newly exploited this week", 3, { metric: "kev_week" }, "#ff2e3f"), pw("stat", "Stories in the last day", 3, { metric: "stories24" }, "#3f8cff"), pw("stat", "Critical indicators", 3, { metric: "crit" }, "#f2b230"), pw("patch", "Patch Tuesday", 3, {}, "#34c77b"), pw("pressure", "Threat pressure", 4, {}, "#ff2e3f"), pw("stories", "Top stories", 8, { n: 6 }, ""), pw("kev", "Newly exploited", 4, { n: 6 }, ""), pw("newioc", "New indicators", 4, { n: 6 }, "#f2b230"), pw("toptech", "Techniques in new exploits", 4, { n: 6 }, "#3f8cff"), pw("ransom", "Ransomware linked", 6, { n: 5 }, "#ff7a3d"), pw("topactors", "Highest risk groups", 6, { n: 5 }, ""), pw("feedhealth", "Source health", 4, {}, "")] };
+      var nb = { id: uid(), name: "SOC wall", w: [pw("stat", "Newly exploited this week", 3, { metric: "kev_week" }, "#ff2e3f"), pw("stat", "Stories in the last day", 3, { metric: "stories24" }, "#3f8cff"), pw("stat", "Critical indicators", 3, { metric: "crit" }, "#f2b230"), pw("patch", "Patch Tuesday", 3, {}, "#34c77b"), pw("pressure", "Threat pressure", 4, {}, "#ff2e3f"), pw("stories", "Top stories", 8, { n: 6 }, ""), pw("kev", "Newly exploited", 4, { n: 6 }, ""), pw("newioc", "New indicators", 4, { n: 6 }, "#f2b230"), pw("toptech", "Techniques in new exploits", 4, { n: 6 }, "#3f8cff"), pw("ransom", "Ransomware linked", 4, { n: 4 }, "#ff7a3d"), pw("topactors", "Highest risk groups", 4, { n: 4 }, ""), pw("feedhealth", "Source health", 4, {}, "")] };
       S.boards.push(nb); S.active = nb.id; save(S); draw();
     }
     draw();

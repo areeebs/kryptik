@@ -702,7 +702,7 @@ html[dir=rtl] select:not([multiple]){padding-right:14px!important;padding-left:3
 
 /* TV mode for My feed */
 body.tv .side,body.tv .top{display:none!important}
-body.tv #view{max-width:none;padding:12px 22px 30px;zoom:1.25}
+body.tv #view{max-width:none;padding:10px 22px 14px}
 body.tv #view>*:not(#mf-grid){display:none}
 body.tv .main-col{width:100%}
 #tv-head{display:flex;align-items:center;gap:18px;padding:14px 26px;border-bottom:1px solid var(--line2);font:600 20px var(--body)}
@@ -730,3 +730,12 @@ body.ops .side nav.nav3{display:block}
 html[data-theme=light] .hm-c{background:#fff;color:#5f4c52}
 html[data-theme=light] .hm-c.cov{background:#cfe0ff;color:#102a5c}
 html[data-theme=light] .hm-c.gapx{background:#ffdadd;color:#7d0c1b}
+
+body.tv{overflow:hidden}
+body.tv #mf-grid{display:grid;gap:12px}
+body.tv .mf-w{height:100%;min-height:0;max-height:none!important;display:flex;flex-direction:column;overflow:hidden;margin:0}
+body.tv .mf-w .wb{flex:1;min-height:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent)}
+body.tv .mf-w .wb:has(.big){-webkit-mask-image:none;mask-image:none}
+body.tv{min-height:0}
+body.tv .mf-w svg{max-height:100%;width:auto;max-width:100%}
+body.tv .mf-w .det{gap:12px}

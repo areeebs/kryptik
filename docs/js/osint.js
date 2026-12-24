@@ -202,7 +202,7 @@
     ["brand", "Brand watch", "brand"], ["watch", "Daily watch", "brand"],
     ["email", "Email checker", "people"], ["username", "Username search", "people"], ["headers", "Email headers", "people"], ["phone", "Phone number", "people"],
     ["breaches", "Breach explorer", "breach"], ["pwd", "Password check", "breach"],
-    ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"], ["extract", "IOC extractor", "files"], ["defang", "Defang and refang", "files"], ["hash", "File and text hash", "files"], ["decode", "Decoder", "files"], ["urlx", "URL analyzer", "files"],
+    ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"], ["extract", "IOC extractor", "files"], ["defang", "Defang and refang", "files"], ["payload", "Payload checker", "files"], ["hash", "File and text hash", "files"], ["decode", "Decoder", "files"], ["urlx", "URL analyzer", "files"],
     ["rdns", "Reverse DNS", "network"], ["asn", "ASN and network", "network"], ["dnsbl", "Blocklist check", "network"], ["netcheck", "Tor and cloud check", "network"], ["cidr", "CIDR calculator", "network"],
     ["cve", "CVE lookup", "research"], ["rules", "Detection rules", "research"], ["wayback", "Website history", "research"],
     ["dorks", "Search dork builder", "search"]

@@ -143,6 +143,7 @@
     if (window.Ops) { Ops.sync(v === "osint"); if (v === "osint") Ops.mark(arg.split("/")[0] || "report"); }
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
+    view.onclick = view.onchange = view.oninput = view.onmousemove = view.ondragover = view.ondragleave = view.ondrop = null; // a page never inherits the last page's handlers
     fn(arg); window.scrollTo(0, 0);
     document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
   }
@@ -441,9 +442,17 @@
     if (m.report && !said.length && !rel.length) ctx += '<section><h4>From the report</h4><p class="muted">' + esc(m.report) + '</p><div class="row">' + ext("https://www.google.com/search?q=" + encodeURIComponent(m.report + " IOC"), "Search for this report", "btn") + "</div></section>";
     if (!ctx) ctx = '<section><p class="muted">KRYPTIK found no named group, report or story for this indicator. Blocklist feeds list addresses without saying who is behind them, so this is a lead to investigate, not an attribution.</p></section>';
     var links = '<div class="row" style="margin:10px 0">' + (i.t === "ip" ? '<a class="btn" href="#/lookup/' + encodeURIComponent(i.v) + '">Full lookup</a>' : "") + (host ? '<a class="btn" href="#/lookup/' + encodeURIComponent(host) + '">Look up ' + esc(host) + "</a>" : "") + (i.t === "sha256" ? ext("https://www.virustotal.com/gui/file/" + i.v, "VirusTotal", "btn") + ext("https://bazaar.abuse.ch/browse.php?search=sha256%3A" + i.v, "MalwareBazaar", "btn") : "") + "</div>";
+    var REP = {
+      url: [["Google Safe Browsing", "https://safebrowsing.google.com/safebrowsing/report_phish/"], ["Microsoft", "https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site"], ["Netcraft", "https://report.netcraft.com/report"], ["urlscan.io", "https://urlscan.io/"]],
+      domain: [["Google Safe Browsing", "https://safebrowsing.google.com/safebrowsing/report_phish/"], ["Netcraft", "https://report.netcraft.com/report"], ["Registrar abuse contact", "#/osint/rdap/" + encodeURIComponent(host || i.v)]],
+      ip: [["AbuseIPDB", "https://www.abuseipdb.com/report"], ["The network's abuse contact", "#/osint/asn/" + encodeURIComponent(i.v)]],
+      cidr: [["The network's abuse contact", "#/osint/asn/" + encodeURIComponent(i.v.split("/")[0])]],
+      sha256: [["VirusTotal", "https://www.virustotal.com/gui/home/upload"], ["MalwareBazaar", "https://bazaar.abuse.ch/upload/"]]
+    }[i.t] || [];
+    var report = REP.length ? '<section><h4>Report it</h4><p class="muted">KRYPTIK has no inbox of its own, because it has no server. These free services take reports. Copy the indicator first, then open one.</p><div class="row"><button class="btn" type="button" data-copyv="' + esc(i.v) + '">Copy indicator</button>' + REP.map(function (r) { return /^#/.test(r[1]) ? '<a class="btn" href="' + esc(r[1]) + '">' + esc(r[0]) + "</a>" : ext(r[1], esc(r[0]), "btn"); }).join("") + "</div></section>" : "";
     var Q = iocQueries(i);
     var tabs = Q.length ? '<section><h4>Find it in your logs</h4><div class="tabs" data-tabs>' + Q.map(function (x, k) { return '<button class="' + (k ? "" : "on") + '" data-t="q' + k + '">' + esc(x[0]) + "</button>"; }).join("") + "</div>" + Q.map(function (x, k) { return '<div data-pane="q' + k + '"' + (k ? " hidden" : "") + ">" + code(x[1], x[0]) + "</div>"; }).join("") + '<p class="muted">Starting points for a single indicator. Table and field names differ per environment. For many indicators at once, use the exported watchlists on the Indicators page.</p></section>' : "";
-    openDrawer('<div class="tags"><span class="sev ' + esc(i.b) + '">' + esc(i.b) + "</span>" + pill(i.t === "sha256" ? "file hash" : i.t) + pill(i.st, i.st === "active" ? "grn" : "yel") + (i.f >= new Date(Date.now() - 864e5).toISOString().slice(0, 10) ? pill("new today", "red") : "") + "</div><h2 class=\"mono\" style=\"word-break:break-all;font-size:22px\">" + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : i.v) + "</h2>" + rows + links + ctx + tabs, null);
+    openDrawer('<div class="tags"><span class="sev ' + esc(i.b) + '">' + esc(i.b) + "</span>" + pill(i.t === "sha256" ? "file hash" : i.t) + pill(i.st, i.st === "active" ? "grn" : "yel") + (i.f >= new Date(Date.now() - 864e5).toISOString().slice(0, 10) ? pill("new today", "red") : "") + "</div><h2 class=\"mono\" style=\"word-break:break-all;font-size:22px\">" + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : i.v) + "</h2>" + rows + links + ctx + report + tabs, null);
   }
 
 
@@ -564,6 +573,7 @@
     if (t.closest("[data-close]")) closeDrawer();
     var cp = t.closest("[data-copy]"); if (cp) { var txt = cp.parentNode.querySelector("pre").textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied"); }, function () { toast("Select the text and copy it"); }); return; }
     var tb = t.closest("[data-tabs] button"); if (tb) { var box = tb.closest("[data-tabs]"); $$("button", box).forEach(function (b) { b.classList.toggle("on", b === tb); }); var par = box.parentNode; $$("[data-pane]", par).forEach(function (p) { p.hidden = p.dataset.pane !== tb.dataset.t; }); return; }
+    var cv = t.closest("[data-copyv]"); if (cv) { var vv = cv.getAttribute("data-copyv"); (navigator.clipboard ? navigator.clipboard.writeText(vv) : Promise.reject()).then(function () { cv.textContent = "Copied"; }).catch(function () { cv.textContent = vv; }); }
     if (t.closest("#menu")) $("#side").classList.toggle("open");
     else if ($("#side").classList.contains("open") && !t.closest("#side")) $("#side").classList.remove("open");
     if (t.closest("#collapse")) { var c = document.body.classList.toggle("mini"); try { localStorage.setItem("kryptik_mini", c ? "1" : ""); } catch (x) { } }

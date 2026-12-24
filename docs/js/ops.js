@@ -2,7 +2,7 @@
    Entering it swaps the theme, the sidebar and the background. Leaving it brings the normal site back. */
 (function () {
   "use strict";
-  var G = window, on = false, timer = 0, cv = null, ac = "#ff2e3f", tick = 0;
+  var G = window, rs = null, on = false, timer = 0, cv = null, ac = "#ff2e3f", tick = 0;
   var CH = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ0123456789ABCDEF<>/{}#$%".split("");
 
   function calm() { return document.body.classList.contains("calm") || (G.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
@@ -19,7 +19,7 @@
     cv = document.createElement("canvas"); cv.id = "rain"; cv.setAttribute("aria-hidden", "true"); document.body.insertBefore(cv, document.body.firstChild);
     var g = cv.getContext("2d"), W = 0, H = 0, cols = [], fs = 15;
     function fit() { W = cv.width = innerWidth; H = cv.height = innerHeight; cols = []; for (var i = 0; i < Math.ceil(W / fs); i++) cols.push(Math.random() * H / fs); g.fillStyle = "#030203"; g.fillRect(0, 0, W, H); }
-    fit(); addEventListener("resize", fit);
+    fit(); rs = fit; addEventListener("resize", rs);
     timer = setInterval(function () {
       if (document.hidden) return;
       if (tick++ % 20 === 0) ac = getComputedStyle(document.documentElement).getPropertyValue("--y").trim() || "#ff2e3f";
@@ -30,7 +30,7 @@
       }
     }, 75);
   }
-  function stopRain() { clearInterval(timer); timer = 0; if (cv) { cv.remove(); cv = null; } }
+  function stopRain() { if (rs) { removeEventListener("resize", rs); rs = null; } clearInterval(timer); timer = 0; if (cv) { cv.remove(); cv = null; } }
 
   function cap(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
   var GI = { domains: "◍", network: "⇅", brand: "◈", people: "✉", breach: "⚑", files: "⌘", research: "⚗", search: "⌕" };

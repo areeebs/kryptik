@@ -181,9 +181,9 @@
       '<h4 class="kh2">Email</h4><p class="ks">Every email ends with an Unsubscribe link, added automatically by the sending service. Click it to stop.</p><p style="margin-top:14px"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></p>';
   }
   function open(sec, user, h) {
-    var cur = sec || "appearance";
+    var cur = sec || "appearance"; if (cur === "privacy" && !(user && user.provider === "google")) cur = "appearance";
     function draw() {
-      var m = shell(t("m_settings"), '<div class="khead"><h2>' + esc(t("m_settings")) + '</h2><button class="kx" data-x type="button" aria-label="Close">✕</button></div><div class="kbody"><nav class="knav" aria-label="Settings sections">' + SECTIONS.map(function (s) { return '<button type="button" data-sec="' + s[0] + '"' + (s[0] === cur ? ' class="on"' : "") + ">" + esc(t(s[1])) + "</button>"; }).join("") + '</nav><div class="kpane">' + pane(cur, user) + "</div></div>");
+      var m = shell(t("m_settings"), '<div class="khead"><h2>' + esc(t("m_settings")) + '</h2><button class="kx" data-x type="button" aria-label="Close">✕</button></div><div class="kbody"><nav class="knav" aria-label="Settings sections">' + SECTIONS.filter(function (s) { return s[0] !== "privacy" || (user && user.provider === "google"); }).map(function (s) { return '<button type="button" data-sec="' + s[0] + '"' + (s[0] === cur ? ' class="on"' : "") + ">" + esc(t(s[1])) + "</button>"; }).join("") + '</nav><div class="kpane">' + pane(cur, user) + "</div></div>");
       m.addEventListener("click", function (e) {
         var s = e.target.closest("[data-sec]"); if (s) { cur = s.getAttribute("data-sec"); return draw(); }
         var st = e.target.closest("[data-set]"); if (st) { var k = st.getAttribute("data-set"), v = st.getAttribute("data-v"); P[k] = k === "size" ? +v : (k === "dense" ? v === "true" : v); save(); apply(); return draw(); }
