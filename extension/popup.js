@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var api = typeof browser !== "undefined" ? browser : chrome;
-  var Q = window.KryptikQueries, CTX = window.KryptikContext, HDR = window.KryptikHeaders;
+  var Q = window.KryptikQueries, CTX = window.KryptikContext, HDR = window.KryptikHeaders, PL = window.KPayload;
   var CFG = window.KRYPTIK_CONFIG, CHK = window.KryptikCheck, EXT = window.KryptikExtras;
   var $ = function (id) { return document.getElementById(id); };
   var busy = false, lastText = "";
@@ -269,7 +269,7 @@
 
   /* ---------- tabs ---------- */
   function showTab(name) {
-    ["check", "bulk", "decode", "headers"].forEach(function (t) { $("p-" + t).hidden = t !== name; });
+    ["check", "bulk", "decode", "headers", "payload"].forEach(function (t) { $("p-" + t).hidden = t !== name; });
     Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function (b) { var on = b.dataset.tab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
   }
   Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.addEventListener("click", function () { showTab(b.dataset.tab); }); });
@@ -365,6 +365,41 @@
       b.onclick = function () { $("bulk-in").value = r.ips.join("\n") + (r.fromDomain ? "\n" + r.fromDomain : ""); showTab("bulk"); $("bulk-go").click(); };
       out.appendChild(b);
     }
+  });
+
+  /* ---------- payload checker (logic shared with the site: lib/payload.js is a copy of docs/js/payload.js) ---------- */
+  var plText = "";
+  function mitre(t) { return "https://attack.mitre.org/techniques/" + t.replace(".", "/") + "/"; }
+  $("pl-go").addEventListener("click", function () {
+    var out = $("pl-out"); out.textContent = ""; var txt = $("pl-in").value;
+    if (!txt.trim()) { out.appendChild(el("p", "warn", "Paste something to check first.")); return; }
+    var r = PL.analyze(txt), cls = /Very likely|Likely/.test(r.verdict) ? "malicious" : /Suspicious|Minor/.test(r.verdict) ? "suspicious" : "neutral";
+    var v = card(null, "verdict " + cls); v.appendChild(el("div", "lvl", r.verdict));
+    v.appendChild(el("p", "sub", r.note)); out.appendChild(v);
+    var fc = card(r.findings.length ? r.findings.length + " sign" + (r.findings.length === 1 ? "" : "s") + " found" : "What was checked");
+    if (!r.findings.length) fc.appendChild(el("p", "muted", "No known pattern matched (" + PL.RULES + " patterns checked)."));
+    r.findings.forEach(function (f) {
+      var d = el("div", "fnd"), line = el("div"); line.appendChild(el("span", "sev " + f.sev, f.sev)); line.appendChild(document.createTextNode(f.title + " ")); line.appendChild(link(f.tech, mitre(f.tech))); d.appendChild(line);
+      d.appendChild(el("div", "muted", f.why + (f.layer ? " Found after decoding layer " + f.layer + "." : ""))); d.appendChild(el("div", "sn", f.snippet)); fc.appendChild(d);
+    });
+    out.appendChild(fc);
+    if (r.layers.length > 1) {
+      var lc = card("Decoded layers");
+      r.layers.slice(1).forEach(function (l) { lc.appendChild(el("div", "layer", "Layer " + l.n)); lc.appendChild(el("pre", "dec", l.t.length > 700 ? l.t.slice(0, 700) + "…" : l.t)); });
+      out.appendChild(lc);
+    }
+    var ind = r.indicators, items = [];
+    ind.urls.forEach(function (u) { items.push(["URL", u]); }); ind.ips.forEach(function (i) { items.push(["IP", i]); }); ind.domains.forEach(function (d) { items.push(["Domain", d]); });
+    if (items.length) {
+      var ic = card("Indicators found");
+      items.slice(0, 30).forEach(function (it) {
+        var row = el("div", "ind"); row.appendChild(el("span", "muted", it[0])); row.appendChild(el("span", null, it[1].length > 60 ? it[1].slice(0, 58) + "…" : it[1]));
+        var b = el("button", "sm", "Check"); b.type = "button"; b.onclick = function () { $("q").value = it[1]; showTab("check"); run(it[1]); }; row.appendChild(b); ic.appendChild(row);
+      });
+      out.appendChild(ic);
+    }
+    plText = "KRYPTIK payload check: " + r.verdict + "\n" + r.findings.map(function (f) { return "- [" + f.sev + "] " + f.title + " (" + f.tech + "): " + f.why; }).join("\n") + (items.length ? "\nIndicators: " + items.map(function (i) { return EXT.defang(i[1]); }).join(", ") : "") + "\n" + r.note;
+    out.appendChild(copyBtn("Copy report", function () { return plText; }));
   });
 
   // A value sent from the right click menu is checked right away, then cleared.

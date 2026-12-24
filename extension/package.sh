@@ -3,6 +3,8 @@
 # Usage: sh extension/package.sh   ->  extension/dist/kryptik-quick-check-<version>.zip
 set -e
 cd "$(dirname "$0")"
+# lib/payload.js is a copy of the site file docs/js/payload.js (one source of truth). Refresh it when the site file is present.
+if [ -f ../docs/js/payload.js ]; then cp ../docs/js/payload.js lib/payload.js; fi
 V=$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' manifest.json | head -1)
 mkdir -p dist
 OUT="dist/kryptik-quick-check-$V.zip"

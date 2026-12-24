@@ -20,6 +20,7 @@
   <button type="button" role="tab" data-tab="bulk" aria-selected="false">Bulk</button>
   <button type="button" role="tab" data-tab="decode" aria-selected="false">Decode</button>
   <button type="button" role="tab" data-tab="headers" aria-selected="false">Email</button>
+  <button type="button" role="tab" data-tab="payload" aria-selected="false">Payload</button>
 </nav>
 
 <main>
@@ -61,6 +62,14 @@
   <div class="row"><button type="button" id="hdr-go">Analyze headers</button><span id="hdr-note" class="muted"></span></div>
   <section id="hdr-out" aria-live="polite"></section>
  </div>
+
+ <div id="p-payload" class="panel" hidden>
+  <label class="sr" for="pl-in">Script, command or encoded text</label>
+  <textarea id="pl-in" rows="6" spellcheck="false" placeholder="Paste a script, command line, web request or encoded blob. It is read here, never run, and never sent anywhere."></textarea>
+  <div class="row"><button type="button" id="pl-go">Check payload</button><span id="pl-note" class="muted"></span></div>
+  <p class="hint">Looks for known attack patterns after decoding Base64, URL encoding and more. It only says "signs found" or "no known signs".</p>
+  <section id="pl-out" aria-live="polite"></section>
+ </div>
 </main>
 
 
@@ -70,6 +79,7 @@
 <script src="lib/queries.js"></script>
 <script src="lib/context.js"></script>
 <script src="lib/headers.js"></script>
+<script src="lib/payload.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
