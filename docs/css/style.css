@@ -492,7 +492,7 @@ html[data-theme=light] .toast{background:#fff;color:var(--ink);border-color:var(
 .refresh{border-radius:50%!important;clip-path:none!important;width:38px!important;height:38px!important;padding:0!important}
 
 /* ---- go dark: the OSINT world ---- */
-body.ops{background:#030203;--bg:#030203;--b:#3f8cff;--line:#2b1014;--line2:#4d1a21;--ink:#fdf1f2;--dim:#cfa7ad;--mute:#85626a;--y:var(--y)}
+body.ops{background:#030203;--bg:#030203;--b:#3f8cff;--line:#2b1014;--line2:#4d1a21;--ink:#fdf1f2;--dim:#cfa7ad;--mute:#85626a}
 body.ops #bg,body.ops .vig{display:none}
 body.ops .side{background:rgba(4,2,3,.88);border-right-color:#2b1014}
 body.ops .top{background:rgba(4,2,3,.7)}
@@ -794,3 +794,14 @@ body.mini .side nav .navh{display:none}
 .rl-ch{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:14px}
 .rl-ch .btn{padding:4px 12px;font-size:13px}
 .rl-code pre{background:#030203;border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto;max-height:420px;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}
+
+/* ---- plain form fields everywhere (text areas were left as the browser's grey block) ---- */
+textarea{display:block;width:100%;min-height:96px;background:rgba(16,7,11,.85);border:1px solid var(--line2);border-radius:0;padding:10px 14px;color:var(--ink);font:13.5px/1.5 var(--mono);outline:none;resize:vertical;transition:border-color .2s,box-shadow .2s}
+textarea::placeholder,input::placeholder{color:var(--mute);opacity:1}
+textarea:focus{border-color:var(--y);box-shadow:0 0 0 3px color-mix(in srgb,var(--y) 18%,transparent)}
+html[data-theme=light] textarea{background:#fff;color:var(--ink);border-color:var(--line2)}
+.card select,form.sub select{height:44px;background-color:rgba(16,7,11,.85);border:1px solid var(--line2);padding:0 12px;color:var(--ink);outline:none}
+html[data-theme=light] .card select,html[data-theme=light] form.sub select{background-color:#fff}
+:where(input:not([type]),input[type=text],input[type=search],input[type=number],input[type=date],input[type=url],input[type=email],input[type=password]){background:rgba(16,7,11,.85);border:1px solid var(--line2);color:var(--ink);padding:0 12px;height:40px;outline:none}
+:where(input:not([type]),input[type=text],input[type=search],input[type=number],input[type=date]):focus{border-color:var(--y)}
+input[type=range]{accent-color:var(--y)}
