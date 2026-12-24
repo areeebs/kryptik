@@ -193,7 +193,7 @@
   $("bulk-go").addEventListener("click", function () {
     var ex = EXT.extractIocs($("bulk-in").value, 30), out = $("bulk-out"); out.textContent = "";
     var note = ex.total + " indicator" + (ex.total === 1 ? "" : "s") + " found" + (ex.total > 30 ? ", checking the first 30" : "") + (ex.skippedPrivate ? ", " + ex.skippedPrivate + " private address" + (ex.skippedPrivate === 1 ? "" : "es") + " skipped" : "");
-    $("bulk-note").textContent = note; if (!ex.items.length) return;
+    $("bulk-note").textContent = $("bulk-in").value.trim() ? note : "Paste some text first."; if (!ex.items.length) { if ($("bulk-in").value.trim()) out.appendChild(el("p", "muted", "No IPs, domains, URLs, emails, CVEs or hashes found in that text.")); return; }
     $("bulk-go").disabled = true; bulkRows = [];
     var table = el("table", "bt"); out.appendChild(table);
     var rows = ex.items.map(function (it) { var tr = el("tr"), tt = el("td", "t", it.type), tv = el("td", "v", it.value.length > 46 ? it.value.slice(0, 44) + "…" : it.value), tc = el("td"); tc.appendChild(el("span", "spin", "…")); tr.appendChild(tt); tr.appendChild(tv); tr.appendChild(tc); table.appendChild(tr); return { it: it, tr: tr, tc: tc }; });
@@ -233,12 +233,13 @@
       row.appendChild(f); out.appendChild(row);
     }
   }
+  function needText() { var t = $("dec-in").value; if (t.trim()) return t; var out = $("dec-out"); out.textContent = ""; out.appendChild(el("p", "warn", "Paste some text in the box first.")); return ""; }
   function simple(text, label) { var out = $("dec-out"); out.textContent = ""; out.appendChild(el("div", "layer", label)); out.appendChild(el("pre", "dec", text)); decText = text; var row = el("div", "row"); row.appendChild(copyBtn("Copy result", function () { return decText; })); out.appendChild(row); }
-  $("dec-go").addEventListener("click", function () { var v = $("dec-in").value; if (!v.trim()) return; EXT.decodeLayers(v).then(showDecoded); });
-  $("dec-rot").addEventListener("click", function () { simple(EXT.rot13($("dec-in").value), "ROT13"); });
-  $("dec-rev").addEventListener("click", function () { simple($("dec-in").value.split("").reverse().join(""), "Reversed"); });
-  $("dec-defang").addEventListener("click", function () { simple(EXT.defang($("dec-in").value), "Defanged"); });
-  $("dec-refang").addEventListener("click", function () { simple(EXT.refang($("dec-in").value), "Refanged"); });
+  $("dec-go").addEventListener("click", function () { var v = needText(); if (v) EXT.decodeLayers(v).then(showDecoded); });
+  $("dec-rot").addEventListener("click", function () { var v = needText(); if (v) simple(EXT.rot13(v), "ROT13"); });
+  $("dec-rev").addEventListener("click", function () { var v = needText(); if (v) simple(v.split("").reverse().join(""), "Reversed"); });
+  $("dec-defang").addEventListener("click", function () { var v = needText(); if (v) simple(EXT.defang(v), "Defanged"); });
+  $("dec-refang").addEventListener("click", function () { var v = needText(); if (v) simple(EXT.refang(v), "Refanged"); });
 
   // A value sent from the right click menu is checked right away, then cleared.
   api.storage.local.get("kq_pending").then(function (o) {

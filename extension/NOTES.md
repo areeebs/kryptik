@@ -73,6 +73,7 @@ Stored locally: only, for a moment, the value you right clicked. The full URL pa
 
 Done:
 - `node extension/tests/extras.test.js`: 8 tests for the decoder (nested, PowerShell UTF-16, gzip, JWT, binary, hex, hash and encrypted blob messages), defang and refang, IOC extraction, CVE, email and hash checks. All pass.
+- Real Chrome with typed input: the Decode tab (nested Base64 and URL, gzip, hex, JWT, PowerShell, ROT13, defang and refang, an encrypted looking blob, an MD5 hash, ordinary words left alone, empty input message), the Bulk tab (mixed text with a phishing URL, IPs, email, CVE and hash; empty and no match messages). An earlier build wrongly Base64 decoded ordinary words with spaces; that is fixed and has a test.
 - Real Chrome: CVE-2021-44228 (10 critical, exploited), an email address, a hash, a Bulk paste with a URL, IPs, domain, email and CVE, and a PowerShell Base64 decode all worked in the popup.
 - `node extension/tests/check.test.js`: 9 logic tests with mocked network replies (parsing, CIDR, URL heuristics, scoring, blocklist refusal codes, failure reporting, and a check that no request goes to the target or leaks the URL path). All pass.
 - Live run of the checker in Node against the real services for 8.8.8.8, github.com and a bit.ly link: ports, location, blocklists and DNS answered.

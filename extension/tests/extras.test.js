@@ -26,6 +26,8 @@ var b64 = function (s) { return Buffer.from(s).toString("base64"); };
     var jwt = b64('{"alg":"HS256"}').replace(/=/g, "") + "." + b64('{"sub":"1"}').replace(/=/g, "") + ".sig";
     var r = await X.decodeLayers(jwt); assert.ok(/PAYLOAD/.test(r.final));
     var w = await X.decodeLayers("password"); assert.strictEqual(w.layers.length, 0);
+    assert.strictEqual((await X.decodeLayers("hello there general kenobi")).layers.length, 0);
+    assert.strictEqual((await X.decodeLayers(b64("line wrapped base64 text here ok").replace(/(.{12})/g, "$1\n"))).final, "line wrapped base64 text here ok");
     assert.ok(/hash/.test((await X.decodeLayers("d41d8cd98f00b204e9800998ecf8427e")).note));
     var rnd = require("crypto").randomBytes(64).toString("base64"); var e = await X.decodeLayers(rnd);
     assert.ok(/non text/.test(e.note) && /encrypted/.test(e.note), e.note);

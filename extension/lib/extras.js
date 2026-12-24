@@ -153,8 +153,8 @@
     if (/^[0-9a-f]+$/i.test(hx) && hx.length >= 8 && hx.length % 2 === 0 && !/^[0-9a-f]{32}$|^[0-9a-f]{40}$|^[0-9a-f]{64}$/i.test(t)) {
       var u = new Uint8Array(hx.length / 2); for (var i = 0; i < u.length; i++) u[i] = parseInt(hx.substr(i * 2, 2), 16); return fromBytes(u, "Hex");
     }
-    var bs = t.replace(/\s+/g, "");
-    if (/^[A-Za-z0-9+\/_-]{8,}={0,2}$/.test(bs) && bs.length % 4 !== 1 && (bs.length >= 16 || /[=+\/0-9]/.test(bs))) {
+    var bs = t.replace(/\s+/g, ""), wrapped = t.split(/\r?\n/).every(function (ln) { return !ln.trim() || /^\s*[A-Za-z0-9+\/=_-]+\s*$/.test(ln); });
+    if (wrapped && /^[A-Za-z0-9+\/_-]{8,}={0,2}$/.test(bs) && bs.length % 4 !== 1 && (bs.length >= 16 || /[=+\/0-9]/.test(bs))) {
       try { return fromBytes(b64bytes(bs), "Base64").then(function (r) { return r.text !== undefined && r.text === t ? null : r; }); } catch (e) { return Promise.resolve(null); }
     }
     return Promise.resolve(null);

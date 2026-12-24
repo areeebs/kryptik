@@ -25,10 +25,10 @@
  <div id="p-check" class="panel">
   <form id="f" autocomplete="off">
     <label class="sr" for="q">IP, domain, URL, email, CVE or file hash</label>
-    <div class="field"><input id="q" type="text" placeholder="IP, domain, URL, email, CVE or hash" spellcheck="false" autofocus><button type="button" id="paste" class="paste" title="Paste from clipboard and check" aria-label="Paste from clipboard and check"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button></div>
+    <div class="field"><input id="q" type="text" placeholder="Paste something to check" spellcheck="false" autofocus><button type="button" id="paste" class="paste" title="Paste from clipboard and check" aria-label="Paste from clipboard and check"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button></div>
     <button type="submit" id="go">Check</button>
   </form>
-  <p class="hint">Looks the value up in public sources. The page itself is never opened.</p>
+  <p class="hint types">Works with: IP address, domain, URL, email, CVE ID, file hash. Public sources only; the page itself is never opened.</p>
 
   <section id="out" aria-live="polite"></section>
  </div>
