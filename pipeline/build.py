@@ -727,6 +727,7 @@ def community_urls():
     return {"sigma": "https://github.com/SigmaHQ/sigma/archive/refs/heads/master.tar.gz"}
 
 
+LIVE_URL = "https://areeebs.github.io/kryptik/"
 ET_URL = "https://rules.emergingthreats.net/open/suricata/emerging.rules.tar.gz"
 
 
@@ -841,9 +842,22 @@ def main():
                     groups[name] = get()
                 except Exception as e:  # noqa: BLE001
                     print(f"  {name} rules failed: {e}", file=sys.stderr)
+            # A source that is down for one run keeps its last published rules instead of vanishing from the library.
+            if any(not groups.get(n) for n in ("Sigma", "Microsoft Sentinel", "Splunk", "Suricata")):
+                try:
+                    old = json.loads(fetch(LIVE_URL + "data/rules.json", timeout=60))
+                    oldb = json.loads(fetch(LIVE_URL + "data/suricata.json", timeout=60))
+                    for n in ("Sigma", "Microsoft Sentinel", "Splunk", "Suricata"):
+                        if not groups.get(n):
+                            groups[n] = [dict(r, _tags=[], _text="", _fam=r.get("mw", []), _ac=r.get("ac", []), **({"_rule": oldb.get(r.get("i", ""), "")} if n == "Suricata" else {})) for r in old["rules"] if r["g"] == n]
+                            print(f"  {n}: reusing {len(groups[n])} rules from the last deploy")
+                except Exception as e:  # noqa: BLE001
+                    print(f"  could not reuse old rules: {e}", file=sys.stderr)
             lib = rulelib.build(groups, actors, now.isoformat())
+            bodies = lib.pop("_bodies")
             if len(lib["rules"]) > 1000:
                 write_json(OUT / "rules.json", lib)
+                write_json(OUT / "suricata.json", bodies)
                 print(f"  rule library: {len(lib['rules'])} rules")
         except Exception as e:  # noqa: BLE001
             print(f"  rule library failed: {e}", file=sys.stderr)

@@ -37,3 +37,12 @@ class Lib(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Comments(unittest.TestCase):
+    def test_comment_after_level_is_dropped(self):
+        import community
+        import sigma
+        self.assertEqual(sigma._scalar("low # Can be increased after tuning"), "low")
+        self.assertEqual(sigma._scalar("'keep # this'"), "keep # this")
+        self.assertEqual(community.scalar("level: medium # reduce later\n", "level"), "medium")

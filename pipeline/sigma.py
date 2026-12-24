@@ -23,6 +23,8 @@ LEVELS = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
 def _scalar(v: str) -> str:
     v = v.strip()
+    if v[:1] not in "'\"":
+        v = re.sub(r"\s+#.*$", "", v)  # a YAML comment after an unquoted value
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
         v = v[1:-1]
     return v.strip()

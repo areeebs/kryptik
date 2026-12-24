@@ -15,6 +15,50 @@
     return LIBP || (LIBP = fetch("data/rules.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { LIB = j; return j; }).catch(function () { LIBP = null; return null; }));
   }
 
+
+  /* ---------- the rule itself ----------
+     Clicking a rule shows its detection logic here instead of sending you to a file: the KQL query for Sentinel, the SPL search for Splunk,
+     the rule line for Suricata and the YAML for Sigma. GitHub files are read from raw.githubusercontent.com when you click, nothing is stored. */
+  var SUR = null, SURP = null;
+  function suricata() {
+    if (SUR) return Promise.resolve(SUR);
+    return SURP || (SURP = fetch("data/suricata.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { SUR = j; return j; }).catch(function () { SURP = null; return null; }));
+  }
+  // Pulls one top level text field (query:, search:) out of a YAML file, block or single line. Pure helper, also used by the tests.
+  function field(text, key) {
+    var lines = String(text).split("\n"), re = new RegExp("^" + key + ":\\s*([|>][-+]?)?\\s*(.*)$");
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].replace(/\r$/, "").match(re); if (!m) continue;
+      if (!m[1]) return m[2].replace(/^['"]|['"]$/g, "").trim();
+      var out = [], j = i + 1;
+      for (; j < lines.length; j++) { var l = lines[j].replace(/\r$/, ""); if (l.trim() === "") { out.push(""); continue; } if (!/^\s/.test(l)) break; out.push(l); }
+      var ind = Math.min.apply(null, out.filter(Boolean).map(function (l) { return l.match(/^\s*/)[0].length; }));
+      return out.map(function (l) { return l.slice(ind); }).join("\n").replace(/\s+$/, "");
+    }
+    return "";
+  }
+  function rawUrl(u) { return String(u).replace("https://github.com/", "https://raw.githubusercontent.com/").replace("/blob/", "/"); }
+  function body(r) {
+    if (r.g[0] === "Suricata") return suricata().then(function (m) { var t = m && m[r.i]; return t ? { label: "Suricata rule", text: t } : null; });
+    return fetch(rawUrl(r.u)).then(function (x) { if (!x.ok) throw 0; return x.text(); }).then(function (t) {
+      if (r.g[0] === "Microsoft Sentinel") { var q = field(t, "query"); return { label: "KQL query (Microsoft Sentinel)", text: q || t }; }
+      if (r.g[0] === "Splunk") { var s = field(t, "search"); return { label: "SPL search (Splunk)", text: s || t }; }
+      return { label: "Sigma rule (YAML, Sigma's own format; convert it with sigma-cli for your platform)", text: t };
+    }).catch(function () { return null; });
+  }
+  function toggleRule(btn, R, window_) {
+    var art = btn.closest("article"), old = art.querySelector(".rl-code");
+    if (old) { old.remove(); btn.setAttribute("aria-expanded", "false"); return; }
+    var r = R[+btn.dataset.view], box = document.createElement("div"); box.className = "rl-code"; box.innerHTML = '<p class="muted">Loading the rule…</p>'; art.appendChild(box); btn.setAttribute("aria-expanded", "true");
+    body(r).then(function (b) {
+      if (!box.isConnected) return;
+      if (!b) { box.innerHTML = '<p class="muted">The rule text could not be loaded just now. <a href="' + esc(window.safeUrl(r.u)) + '" target="_blank" rel="noopener noreferrer">Open the original</a>.</p>'; return; }
+      box.innerHTML = '<div class="rl-ch"><b>' + esc(b.label) + '</b><span><button type="button" class="btn" data-copy>Copy</button> <a class="btn" href="' + esc(window.safeUrl(r.u)) + '" target="_blank" rel="noopener noreferrer">Original</a></span></div><pre></pre>';
+      box.querySelector("pre").textContent = b.text;
+      box.querySelector("[data-copy]").onclick = function () { var me = this; (navigator.clipboard ? navigator.clipboard.writeText(b.text) : Promise.reject()).then(function () { me.textContent = "Copied"; setTimeout(function () { me.textContent = "Copy"; }, 1500); }, function () { me.textContent = "Select and copy"; }); };
+    });
+  }
+
   function render(ctx) {
     var D = ctx.D, view = ctx.view, arg = ctx.arg || "";
     var tname = {}, ttac = {}, tacname = {};
@@ -29,8 +73,8 @@
 
     function start(lib, root) {
       var R = lib.rules;
-      R.forEach(function (r) {
-        if (r._h) return;
+      R.forEach(function (r, ri) {
+        if (r._h) return; r._ri = ri;
         var tc = {}; r.te.forEach(function (t) { var base = ttac[t] || ttac[t.split(".")[0]] || []; base.forEach(function (x) { tc[tacname[x] || x] = 1; }); });
         r.tc = Object.keys(tc).sort(); r.l = r.l in LV ? r.l : "medium"; r.pr = r.pr ? [r.pr] : []; r.g = [r.g]; r.pf = [r.pf]; r.ca = [r.ca]; r.lv = [r.l];
         r._h = [r.t, r.d, r.a, r.g[0], r.pf[0], r.ca[0], r.pr.join(" "), r.te.join(" "), r.te.map(function (t) { return tname[t] || ""; }).join(" "), r.cv.join(" "), r.mw.join(" "), r.ac.join(" ")].join(" ").toLowerCase();
@@ -106,8 +150,8 @@
           (st.q.trim() ? ' <a class="rl-all" href="#/lookup/' + encodeURIComponent(st.q.trim()) + '">Search news, actors and indicators for this</a>' : "") +
           (active ? '<div class="tags rl-act">' + FACETS.reduce(function (a, f) { return a.concat(Object.keys(st.f[f[0]]).map(function (v) { return '<button type="button" class="pill on" data-chip="' + f[0] + '" data-v="' + esc(v) + '" title="Remove filter">' + esc(label(f[0], v)) + " ×</button>"; })); }, []).join("") + "</div>" : "");
         root.querySelector("#rl-list").innerHTML = list.length ? list.slice(0, st.n).map(function (r) {
-          var meta = [esc(r.a), r.m ? "Updated " + esc(ago(r.m)) : ""].filter(Boolean).join(" · ");
-          return '<article class="rl-row"><div class="rl-t"><span class="sev ' + esc(r.l) + '">' + esc(r.l) + '</span><a href="' + esc(window.safeUrl(r.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(r.t) + "</a></div>" +
+          var meta = [esc(r.a), r.m ? "Updated " + esc(ago(r.m)) : "", '<a href="' + esc(window.safeUrl(r.u)) + '" target="_blank" rel="noopener noreferrer">Original source</a>'].filter(Boolean).join(" · ");
+          return '<article class="rl-row"><div class="rl-t"><span class="sev ' + esc(r.l) + '">' + esc(r.l) + '</span><button type="button" class="rl-tl" data-view="' + r._ri + '" aria-expanded="false">' + esc(r.t) + "</button></div>" +
             (r.d ? '<p class="rl-d">' + esc(r.d) + "</p>" : "") + '<div class="rl-m muted">' + meta + '</div><div class="tags">' +
             chip("g", r.g[0], "blu") + r.mw.slice(0, 3).map(function (v) { return chip("mw", v, "red"); }).join("") + r.ac.slice(0, 2).map(function (v) { return chip("ac", v, "pnk"); }).join("") +
             r.cv.slice(0, 3).map(function (v) { return chip("cv", v, "yel"); }).join("") + r.te.slice(0, 4).map(function (v) { return chip("te", v); }).join("") + "</div></article>";
@@ -122,6 +166,7 @@
       root.querySelector("#rl-ft").onclick = function () { root.querySelector("#rl-side").classList.toggle("open"); };
       view.onclick = function (e) {
         var b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.view !== undefined) { toggleRule(b, R); return; }
         if (b.dataset.ex) { st.q = b.dataset.ex; qEl.value = st.q; st.n = 40; draw(); return; }
         if (b.dataset.since !== undefined) { st.since = +b.dataset.since; st.n = 40; draw(); return; }
         if (b.dataset.more) { st.more[b.dataset.more] = !st.more[b.dataset.more]; draw(); return; }
@@ -141,5 +186,5 @@
       draw();
     }
   }
-  window.Rules = { render: render };
+  window.Rules = { render: render, field: field };
 })();

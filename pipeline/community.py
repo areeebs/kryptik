@@ -22,6 +22,8 @@ def scalar(text: str, key: str) -> str:
     if not m:
         return ""
     v = m.group(1).strip()
+    if v[:1] not in "'\"":
+        v = re.sub(r"\s+#.*$", "", v)  # a YAML comment after an unquoted value
     if v in ("|", ">", "|-", ">-"):
         return ""
     return v.strip("'\"")

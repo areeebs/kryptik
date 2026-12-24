@@ -199,7 +199,7 @@ def suricata_records(blob: bytes) -> list[dict]:
                 recs.append({
                     "t": title, "d": f"Suricata rule, sid {sid.group(1)}. {pretty(cls.group(1)) if cls else ''}" + (f" targeting {prod}" if prod else "") + ".", "l": ET_SEV.get(sev, "medium"),
                     "g": "Suricata", "a": "Emerging Threats", "m": day((meta.get("updated_at") or meta.get("created_at") or [""])[0]), "pf": "Network",
-                    "ca": pretty(cat), "pr": prod, "te": techs, "cv": cves, "u": ET_BASE + base, "_tags": [], "_text": msg.group(1), "_fam": fam,
+                    "ca": pretty(cat), "pr": prod, "te": techs, "cv": cves, "u": ET_BASE + base, "i": sid.group(1), "_rule": ln.strip(), "_tags": [], "_text": msg.group(1), "_fam": fam,
                 })
     return recs
 
@@ -226,12 +226,14 @@ def matchers(actors: list[dict]):
 def build(groups: dict, actors: list[dict], now_iso: str) -> dict:
     """groups: {language name: [records]}. Returns the library written to rules.json."""
     sre, soft, sid, gre, grp, gid = matchers(actors)
-    rules = []
+    rules, bodies = [], {}
     for recs in groups.values():
         for r in recs:
             text = r.pop("_text")
+            if "_rule" in r:
+                bodies[r["i"]] = r.pop("_rule")
             tags = r.pop("_tags")
-            mw, ac = set(r.pop("_fam", [])), set()
+            mw, ac = set(r.pop("_fam", [])), set(r.pop("_ac", []))
             for t in tags:
                 m = re.match(r"^attack\.([sg]\d{4})$", t)
                 if m and m.group(1) in sid:
@@ -247,4 +249,4 @@ def build(groups: dict, actors: list[dict], now_iso: str) -> dict:
     rules.sort(key=lambda x: x["t"].lower())
     rules.sort(key=lambda x: -LEVELS.get(x["l"], 2))
     rules.sort(key=lambda x: x["m"], reverse=True)  # newest first, undated Sentinel rules last
-    return {"updated": now_iso, "sources": {k: len(v) for k, v in groups.items()}, "rules": rules}
+    return {"updated": now_iso, "sources": {k: len(v) for k, v in groups.items()}, "rules": rules, "_bodies": bodies}
