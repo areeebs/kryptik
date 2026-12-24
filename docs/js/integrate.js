@@ -39,7 +39,7 @@
     var ex = (ctx.D.summary || {}).exports || {}, b = base();
     var script = "# Pull KRYPTIK every hour and open a ticket for each new critical indicator\nimport json, urllib.request\nbundle = json.load(urllib.request.urlopen(\"" + b + "exports/kryptik.stix.json\"))\nfor o in bundle[\"objects\"]:\n    if o[\"type\"] == \"indicator\" and \"critical\" in o.get(\"labels\", []):\n        print(o[\"name\"], o[\"description\"])   # replace with your ticketing or case API call";
     var curl = "curl -s " + b + "exports/blocklist_ips_high.txt -o kryptik_blocklist.txt";
-    ctx.view.innerHTML = '<div class="ph"><h1>Integrations</h1><p>Plug KRYPTIK into the tools your team already uses. Every file below is rebuilt every three hours and has a fixed address, so other platforms can fetch it on a schedule.</p></div>' +
+    ctx.view.innerHTML = '<div class="ph"><h1>Integrations</h1><p>Plug KRYPTIK into the tools your team already uses. Every file below is rebuilt every hour and has a fixed address, so other platforms can fetch it on a schedule.</p></div>' +
       subscribeCard(b) + '<div class="card mt"><header><h2>Feeds</h2><span class="muted">plain files, no key needed</span></header>' + FILES.map(function (f) { return row(f, ex, b); }).join("") + "</div>" +
       '<div class="card mt"><header><h2>How to connect</h2><span class="muted">steps are from each vendor\'s documented flow, not tested against your tenant</span></header>' +
       GUIDES.map(function (g) { return '<div class="rule"><b>' + esc(g[0]) + '</b><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc(g[1]) + "</span></div>"; }).join("") + "</div>" +

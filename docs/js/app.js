@@ -247,7 +247,7 @@
   function feed() {
     var items = D.news.items || [], st = { g: "all", s: "all", q: "", n: 40, co: "", ind: "" };
     function opts(key) { var c = {}; items.forEach(function (n) { (n[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return Object.keys(c).sort(function (x, y) { return c[y] - c[x]; }).map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + " (" + c[x] + ")</option>"; }).join(""); }
-    view.innerHTML = '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every three hours.</p></div>' +
+    view.innerHTML = '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every hour.</p></div>' +
       '<div class="filters"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
     function draw() {
       var groups = ["all", "News", "Threat intel", "Advisories"];

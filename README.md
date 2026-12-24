@@ -4,7 +4,7 @@ Live, open threat intelligence in one place: news and vendor research, exploited
 
 **Open it:** https://areeebs.github.io/kryptik/
 
-Nothing to install and nothing to configure. A scheduled job pulls fresh data every three hours and redeploys the site, so everyone who opens it sees the current picture.
+Nothing to install and nothing to configure. A scheduled job pulls fresh data every hour and redeploys the site, so everyone who opens it sees the current picture.
 
 ## What is inside
 
@@ -60,7 +60,7 @@ The pipeline uses only the Python standard library (plus `git` to fetch the Sent
 
 ## Deploy your own copy
 
-Fork the repo, set Pages to GitHub Actions, and run the "Refresh feeds and deploy" workflow. It then runs every three hours. Refreshed data is not committed to `main`. Only a small indicator history file is kept, on a separate `data` branch.
+Fork the repo, set Pages to GitHub Actions, and run the "Refresh feeds and deploy" workflow. It then runs every hour. Refreshed data is not committed to `main`. Only a small indicator history file is kept, on a separate `data` branch.
 
 ## Credits
 
