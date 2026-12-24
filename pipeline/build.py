@@ -727,6 +727,24 @@ def community_urls():
     return {"sigma": "https://github.com/SigmaHQ/sigma/archive/refs/heads/master.tar.gz"}
 
 
+ET_URL = "https://rules.emergingthreats.net/open/suricata/emerging.rules.tar.gz"
+
+
+def fetch_splunk() -> Path:
+    """Sparse clone of the Splunk detections folder. Set SPLUNK_DIR to reuse a checkout."""
+    import os
+    import subprocess
+    import tempfile
+    pre = os.environ.get("SPLUNK_DIR")
+    if pre:
+        return Path(pre)
+    d = Path(tempfile.mkdtemp(prefix="splunk-"))
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse",
+                    "https://github.com/splunk/security_content", str(d)], check=True, capture_output=True, timeout=600)
+    subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "/detections/**/*.yml"], cwd=d, check=True, capture_output=True, timeout=600)
+    return d
+
+
 def fetch_sentinel() -> Path:
     """Sparse clone of the Azure Sentinel rule folders. Set SENTINEL_DIR to reuse a checkout."""
     import os
@@ -816,7 +834,14 @@ def main():
         sigma_rules = community.sigma_from_tarball(sigma_blob)
         sentinel_rules = community.sentinel_from_dir(sentinel_dir)
         try:
-            lib = rulelib.build(rulelib.sigma_records(sigma_blob), rulelib.sentinel_records(sentinel_dir), actors, now.isoformat())
+            groups = {"Sigma": rulelib.sigma_records(sigma_blob), "Microsoft Sentinel": rulelib.sentinel_records(sentinel_dir)}
+            for name, get in (("Splunk", lambda: rulelib.splunk_records(fetch_splunk())),
+                              ("Suricata", lambda: rulelib.suricata_records(fetch(ET_URL, timeout=180)))):
+                try:
+                    groups[name] = get()
+                except Exception as e:  # noqa: BLE001
+                    print(f"  {name} rules failed: {e}", file=sys.stderr)
+            lib = rulelib.build(groups, actors, now.isoformat())
             if len(lib["rules"]) > 1000:
                 write_json(OUT / "rules.json", lib)
                 print(f"  rule library: {len(lib['rules'])} rules")

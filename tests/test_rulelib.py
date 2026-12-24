@@ -21,7 +21,7 @@ class Lib(unittest.TestCase):
         self.assertEqual(rulelib.block("description: 'one line'\n", "description"), "one line")
 
     def test_malware_and_actor_matching(self):
-        out = rulelib.build([rec("HackTool - mimikatz run", "seen with Cozy Bear"), rec("Net user added"), rec("Tagged", "", ["attack.s0002", "attack.g0016"])], [], ACTORS, "now")
+        out = rulelib.build({"Sigma": [rec("HackTool - mimikatz run", "seen with Cozy Bear"), rec("Net user added"), rec("Tagged", "", ["attack.s0002", "attack.g0016"])]}, ACTORS, "now")
         by = {r["t"]: r for r in out["rules"]}
         self.assertEqual(by["HackTool - mimikatz run"]["mw"], ["Mimikatz"])
         self.assertEqual(by["HackTool - mimikatz run"]["ac"], ["APT29"])  # matched through the alias Cozy Bear

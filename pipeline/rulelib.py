@@ -3,6 +3,8 @@
 Sources (metadata only, the rule bodies stay in their own repositories and every row links to the original):
   SigmaHQ rules          Detection Rule License 1.1 (credit to each rule author, kept in every record)
   Azure Sentinel rules   MIT
+  Splunk detections      Apache 2.0 (Splunk security_content)
+  Suricata rules         BSD (Emerging Threats Open). Only the higher value ones are kept (Critical, or naming a CVE): the full set is 50,000 rules.
 Output: docs/data/rules.json, read by the Detection rules page in the browser. Standard library only.
 
 Beyond the ATT&CK tags the rules carry, two things are worked out here so a person can search by what they care about:
@@ -23,6 +25,9 @@ import sigma
 LEVELS = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 SIGMA_BASE = "https://github.com/SigmaHQ/sigma/blob/master/"
 SENT_BASE = "https://github.com/Azure/Azure-Sentinel/blob/master/"
+SPL_BASE = "https://github.com/splunk/security_content/blob/develop/"
+ET_BASE = "https://rules.emergingthreats.net/open/suricata/rules/"
+ET_SEV = {"critical": "critical", "major": "high", "minor": "low", "informational": "informational"}
 # ATT&CK lists some very common words and built in Windows commands as "software". Matching them would tag half the library.
 COMMON = {"empire", "spark", "route", "cmd", "net", "at", "ping", "reg", "sc", "arp", "ftp", "netsh", "tasklist", "systeminfo", "netstat",
           "ipconfig", "nbtstat", "whoami", "hostname", "dsquery", "xcopy", "robocopy", "mshta", "regsvr32", "rundll32", "wmic", "bitsadmin"}
@@ -39,7 +44,7 @@ def pretty(s: str) -> str:
 
 
 def day(s: str) -> str:
-    m = re.match(r"^(\d{4})[-/](\d{2})[-/](\d{2})", str(s or "").strip())
+    m = re.match(r"^(\d{4})[-/_](\d{2})[-/_](\d{2})", str(s or "").strip())
     return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
 
 
@@ -127,6 +132,78 @@ def sentinel_records(root: Path) -> list[dict]:
     return recs
 
 
+def splunk_records(root: Path) -> list[dict]:
+    recs = []
+    for p in (root / "detections").rglob("*.yml"):
+        rel = p.relative_to(root).as_posix()
+        if "/deprecated/" in rel:
+            continue
+        try:
+            text = p.read_text("utf-8", "replace")[:200_000]
+        except OSError:
+            continue
+        name = community.scalar(text, "name")
+        if not name or community.scalar(text, "status") in ("deprecated", "experimental"):
+            continue
+        kind = community.scalar(text, "type")
+        story = community.list_items(text, "analytic_story")
+        srcs = community.list_items(text, "data_source")
+        techs = [t.upper() for t in community.list_items(text, "mitre_attack_id") if re.match(r"^T\d{4}(\.\d{3})?$", t, re.I)]
+        desc = block(text, "description")
+        recs.append({
+            "t": name[:140], "d": desc[:240], "l": {"TTP": "high", "Anomaly": "medium", "Hunting": "low", "Correlation": "high"}.get(kind, "medium"),
+            "g": "Splunk", "a": (community.scalar(text, "author") or "Splunk")[:80], "m": day(community.scalar(text, "modification_date") or community.scalar(text, "creation_date")),
+            "pf": pretty(community.scalar(text, "asset_type")) or "Splunk", "ca": story[0] if story else pretty(community.scalar(text, "category")) or "Other",
+            "pr": srcs[0] if srcs else "", "te": sorted(set(techs)), "cv": sorted(set(x.upper() for x in community.list_items(text, "cve") if re.match(r"^CVE-\d{4}-\d{4,}$", x, re.I))),
+            "u": SPL_BASE + urllib.parse.quote(rel), "_tags": [], "_text": name + " " + desc + " " + " ".join(story),
+        })
+    return recs
+
+
+def suricata_records(blob: bytes) -> list[dict]:
+    """Emerging Threats Open, keeping the rules that are rated Critical or name a CVE."""
+    recs = []
+    with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
+        for m in tf:
+            base = m.name.rsplit("/", 1)[-1]
+            if not m.isfile() or not (base.startswith("emerging-") and base.endswith(".rules")):
+                continue
+            cat = base[len("emerging-"):-len(".rules")]
+            if cat in ("deleted", "retired", "info", "games", "inappropriate", "chat", "p2p", "voip", "tftp", "icmp_info", "policy"):
+                continue
+            f = tf.extractfile(m)
+            if not f:
+                continue
+            for ln in f.read().decode("utf-8", "replace").splitlines():
+                if not ln.startswith("alert"):
+                    continue
+                msg = re.search(r'msg:"([^"]+)"', ln)
+                sid = re.search(r"sid:(\d+);", ln)
+                if not msg or not sid:
+                    continue
+                md = re.search(r"metadata:([^;]*);", ln)
+                meta = {}
+                for part in (md.group(1) if md else "").split(","):
+                    k, _, v = part.strip().partition(" ")
+                    if k:
+                        meta.setdefault(k, []).append(v.strip())
+                cves = sorted({"CVE-" + x for x in re.findall(r"reference:cve,(\d{4}-\d{4,})", ln)})
+                techs = sorted({t.upper() for t in meta.get("mitre_technique_id", []) if re.match(r"^T\d{4}(\.\d{3})?$", t, re.I)})
+                fam = [x.replace("_", " ") for x in meta.get("malware_family", [])]
+                sev = (meta.get("signature_severity") or ["Major"])[0].lower()
+                if not (sev == "critical" or cves):
+                    continue
+                cls = re.search(r"classtype:([a-z-]+);", ln)
+                title = re.sub(r"^ET \w+ ", "", msg.group(1))[:140]
+                prod = meta.get("affected_product", [""])[0].replace("_", " ")
+                recs.append({
+                    "t": title, "d": f"Suricata rule, sid {sid.group(1)}. {pretty(cls.group(1)) if cls else ''}" + (f" targeting {prod}" if prod else "") + ".", "l": ET_SEV.get(sev, "medium"),
+                    "g": "Suricata", "a": "Emerging Threats", "m": day((meta.get("updated_at") or meta.get("created_at") or [""])[0]), "pf": "Network",
+                    "ca": pretty(cat), "pr": prod, "te": techs, "cv": cves, "u": ET_BASE + base, "_tags": [], "_text": msg.group(1), "_fam": fam,
+                })
+    return recs
+
+
 def matchers(actors: list[dict]):
     """(software regex, id -> name, group regex, id/alias -> name) built from the ATT&CK data the site already holds."""
     soft, sid = {}, {}
@@ -146,26 +223,28 @@ def matchers(actors: list[dict]):
     return sre, soft, sid, gre, grp, gid
 
 
-def build(sigma_recs: list[dict], sentinel_recs: list[dict], actors: list[dict], now_iso: str) -> dict:
+def build(groups: dict, actors: list[dict], now_iso: str) -> dict:
+    """groups: {language name: [records]}. Returns the library written to rules.json."""
     sre, soft, sid, gre, grp, gid = matchers(actors)
     rules = []
-    for r in sigma_recs + sentinel_recs:
-        text = r.pop("_text")
-        tags = r.pop("_tags")
-        mw, ac = set(), set()
-        for t in tags:
-            m = re.match(r"^attack\.([sg]\d{4})$", t)
-            if m and m.group(1) in sid:
-                mw.add(sid[m.group(1)])
-            if m and m.group(1) in gid:
-                ac.add(gid[m.group(1)])
-        if sre:
-            mw.update(soft[x.lower()] for x in sre.findall(text))
-        if gre:
-            ac.update(grp[x] for x in gre.findall(text))
-        r["mw"], r["ac"] = sorted(mw), sorted(ac)
-        rules.append(r)
+    for recs in groups.values():
+        for r in recs:
+            text = r.pop("_text")
+            tags = r.pop("_tags")
+            mw, ac = set(r.pop("_fam", [])), set()
+            for t in tags:
+                m = re.match(r"^attack\.([sg]\d{4})$", t)
+                if m and m.group(1) in sid:
+                    mw.add(sid[m.group(1)])
+                if m and m.group(1) in gid:
+                    ac.add(gid[m.group(1)])
+            if sre:
+                mw.update(soft[x.lower()] for x in sre.findall(text))
+            if gre:
+                ac.update(grp[x] for x in gre.findall(text))
+            r["mw"], r["ac"] = sorted(mw), sorted(ac)
+            rules.append(r)
     rules.sort(key=lambda x: x["t"].lower())
     rules.sort(key=lambda x: -LEVELS.get(x["l"], 2))
     rules.sort(key=lambda x: x["m"], reverse=True)  # newest first, undated Sentinel rules last
-    return {"updated": now_iso, "sources": {"Sigma": len(sigma_recs), "Microsoft Sentinel": len(sentinel_recs)}, "rules": rules}
+    return {"updated": now_iso, "sources": {k: len(v) for k, v in groups.items()}, "rules": rules}
