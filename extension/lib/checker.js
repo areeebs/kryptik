@@ -1,0 +1,215 @@
+/* KRYPTIK Quick Check engine. Pure logic, no DOM, no chrome.* calls, so it runs in the popup and in Node tests.
+   It never contacts the thing you check. It only asks public services about it (see NOTES.md, Privacy). */
+(function (G) {
+  "use strict";
+
+  var PORT_NAMES = { 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP", 110: "POP3", 111: "rpcbind", 135: "MS RPC", 139: "NetBIOS", 143: "IMAP", 161: "SNMP", 389: "LDAP", 443: "HTTPS", 445: "SMB", 465: "SMTPS", 587: "SMTP", 993: "IMAPS", 995: "POP3S", 1433: "MSSQL", 1521: "Oracle", 2375: "Docker", 3306: "MySQL", 3389: "RDP", 5432: "Postgres", 5900: "VNC", 6379: "Redis", 8080: "HTTP alt", 8443: "HTTPS alt", 9200: "Elasticsearch", 27017: "MongoDB" };
+  var RISKY_PORTS = { 23: 1, 445: 1, 3389: 1, 5900: 1, 2375: 1, 6379: 1, 9200: 1, 27017: 1, 1433: 1, 139: 1, 135: 1 };
+  // Same lists KRYPTIK's own blocklist tool uses (docs/js/osint3.js). Spamhaus is left out: it refuses shared public DNS.
+  var DNSBL = [["bl.spamcop.net", "SpamCop"], ["dnsbl.dronebl.org", "DroneBL"], ["psbl.surriel.com", "Passive Spam Block List"], ["all.s5h.net", "s5h.net"], ["dnsbl-1.uceprotect.net", "UCEPROTECT 1"]];
+  var SHORT = "bit.ly,tinyurl.com,t.co,goo.gl,ow.ly,is.gd,buff.ly,rebrand.ly,cutt.ly,shorturl.at,tiny.cc,rb.gy".split(",");
+  var BADTLD = "zip,mov,top,xyz,click,tk,ml,ga,cf,gq,icu,cyou,rest,support,country,work,live".split(",");
+
+  /* ---------- parsing ---------- */
+  function isIPv4(s) {
+    var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+    return !!m && m.slice(1).every(function (x) { return +x <= 255; });
+  }
+  function isIPv6(s) { return s.indexOf(":") > -1 && /^[0-9a-f:.]+$/i.test(s) && /^[0-9a-f:]*:[0-9a-f:.]*$/i.test(s) && s.split(":").length >= 3 && s.split(":").length <= 9; }
+  function isDomain(s) { return /^([a-z0-9_-]{1,63}\.)+[a-z0-9-]{2,63}$/i.test(s) && s.length <= 253; }
+
+  // Accepts an IP, domain or URL, including defanged forms such as hxxp://evil[.]com
+  function parseInput(raw) {
+    var s = String(raw == null ? "" : raw).trim().replace(/^["'<(\[]+|["'>)\],.;]+$/g, "");
+    if (!s) return { error: "Enter an IP address, a domain or a URL." };
+    s = s.replace(/hxxp/i, "http").replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/\[:\]/g, ":");
+    var bare = s.replace(/^\[|\]$/g, "");
+    if (isIPv4(s)) return { type: "ip", host: s, ip: s, v: 4 };
+    if (isIPv6(bare)) return { type: "ip", host: bare.toLowerCase(), ip: bare.toLowerCase(), v: 6 };
+    var hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(s), u;
+    if (hasScheme && !/^https?:\/\//i.test(s)) return { error: "Only http and https links can be checked." };
+    var looksUrl = hasScheme || /[\/?#@]/.test(s);
+    try { u = new URL(hasScheme ? s : "http://" + s); } catch (e) { return { error: "That does not look like an IP, domain or URL." }; }
+    var host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+    if (isIPv4(host)) return looksUrl ? { type: "url", host: host, ip: host, v: 4, url: u.href, u: u } : { type: "ip", host: host, ip: host, v: 4 };
+    if (host.indexOf(":") > -1 && isIPv6(host)) return { type: "url", host: host, ip: host, v: 6, url: u.href, u: u };
+    if (!isDomain(host)) return { error: "That does not look like an IP, domain or URL." };
+    if (looksUrl) return { type: "url", host: host, url: u.href, u: u };
+    return { type: "domain", host: host.replace(/^www\./, "") };
+  }
+
+  /* ---------- URL heuristics (same rules as the KRYPTIK URL analyzer, docs/js/osint2.js) ---------- */
+  function urlFlags(p) {
+    var u = p.u, host = p.host, flags = [], tld = host.split(".").pop();
+    if (/^xn--|\.xn--/.test(host)) flags.push(["high", "Punycode host, which can hide look-alike characters."]);
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) flags.push(["high", "The link uses a raw IP address instead of a name."]);
+    var authority = u.href.split("?")[0].replace(/^[a-z]+:\/\//i, "").split("/")[0];
+    if (/@/.test(authority) || u.username) flags.push(["high", "The link contains an @ sign, which can disguise the real destination."]);
+    if (SHORT.indexOf(host) >= 0) flags.push(["medium", "A link shortener. The real destination is hidden."]);
+    if (BADTLD.indexOf(tld) >= 0) flags.push(["medium", "The ending ." + tld + " is cheap and often abused."]);
+    if (host.split(".").length > 4) flags.push(["medium", "Many subdomain levels, a common phishing pattern."]);
+    if (u.href.length > 120) flags.push(["low", "A very long link."]);
+    if (u.protocol === "http:") flags.push(["low", "Not encrypted (http)."]);
+    if (/login|verify|secure|account|update|wallet|password/i.test(u.pathname + host)) flags.push(["low", "Contains words often used in phishing, such as login or verify."]);
+    return flags;
+  }
+
+  /* ---------- network helpers ---------- */
+  function ipToInt(ip) { var p = ip.split(".").map(Number); return ((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3]; }
+  function inCidr(ip, cidr) {
+    var m = String(cidr).split("/"), b = m[1] == null ? 32 : +m[1];
+    if (!isIPv4(m[0]) || !(b >= 0 && b <= 32)) return false;
+    if (b === 0) return true;
+    var mask = (~((1 << (32 - b)) - 1)) >>> 0;
+    return ((ipToInt(ip) & mask) >>> 0) === ((ipToInt(m[0]) & mask) >>> 0);
+  }
+  function makeGet(fetchFn, timeoutMs) {
+    return function (url) {
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null, t = ctl && setTimeout(function () { ctl.abort(); }, timeoutMs || 9000);
+      return fetchFn(url, ctl ? { signal: ctl.signal, credentials: "omit", cache: "no-store" } : {}).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+    };
+  }
+
+  function dnsA(get, name) {
+    return get("https://dns.google/resolve?name=" + encodeURIComponent(name) + "&type=A").then(function (r) { return r.json(); }).then(function (j) {
+      return { status: j.Status, ips: (j.Answer || []).filter(function (a) { return a.type === 1; }).map(function (a) { return a.data; }) };
+    }).catch(function () { return null; });
+  }
+  function dnsbl(get, ip) {
+    var rev = ip.split(".").reverse().join(".");
+    return Promise.all(DNSBL.map(function (z) {
+      return get("https://dns.google/resolve?name=" + rev + "." + z[0] + "&type=A").then(function (r) { return r.json(); }).then(function (j) {
+        var codes = (j.Answer || []).filter(function (a) { return a.type === 1 && /^127\./.test(a.data); }).map(function (a) { return a.data; });
+        // 127.255.255.x is how lists say "I refuse queries from public resolvers", not a real listing.
+        var real = codes.filter(function (c) { return !/^127\.255\.255\./.test(c); });
+        return { name: z[1], listed: real.length > 0, refused: codes.length > 0 && !real.length };
+      }).catch(function () { return { name: z[1], failed: true }; });
+    }));
+  }
+  function internetDb(get, ip) {
+    return get("https://internetdb.shodan.io/" + encodeURIComponent(ip)).then(function (r) {
+      if (r.status === 404) return { none: true, ports: [], vulns: [], tags: [] };
+      if (!r.ok) throw 0;
+      return r.json();
+    }).catch(function () { return null; });
+  }
+  function ipwho(get, ip) {
+    return get("https://ipwho.is/" + encodeURIComponent(ip)).then(function (r) { return r.json(); }).then(function (g) { return g && g.success !== false ? g : null; }).catch(function () { return null; });
+  }
+  function rdapAge(get, domain, nowMs) {
+    return get("https://rdap.org/domain/" + encodeURIComponent(domain)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var ev = {}; (j.events || []).forEach(function (e) { ev[e.eventAction] = e.eventDate; });
+      var t = ev.registration ? Date.parse(ev.registration) : NaN;
+      return isNaN(t) ? { unknown: true } : { created: ev.registration.slice(0, 10), days: Math.floor((nowMs - t) / 86400000) };
+    }).catch(function () { return null; });
+  }
+  function netintel(get, url) {
+    return get(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
+  }
+  function registrable(host) { // rough: last two labels, three for common second level endings
+    var p = host.split("."); if (p.length <= 2) return host;
+    return /^(co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2]) && p[p.length - 1].length === 2 ? p.slice(-3).join(".") : p.slice(-2).join(".");
+  }
+
+  /* ---------- main entry ---------- */
+  // opts: { fetch, now (ms), netintelUrl }
+  function check(input, opts) {
+    opts = opts || {};
+    var p = typeof input === "string" ? parseInput(input) : input;
+    if (p.error) return Promise.resolve({ error: p.error });
+    var get = makeGet(opts.fetch || G.fetch.bind(G), opts.timeoutMs), now = opts.now || Date.now();
+    var signals = [], notes = [], failed = [];
+    function sig(sev, text) { signals.push({ sev: sev, text: text }); }
+    var out = { input: p.url || p.host, type: p.type, host: p.host, ports: [], vulns: [], tags: [], age: null, blocklists: { checked: 0, listed: [], refused: 0, failed: 0 }, network: null, ips: [], signals: signals, notes: notes, failed: failed };
+
+    if (p.type === "url") urlFlags(p).forEach(function (f) { sig(f[0], f[1]); });
+
+    var isIpTarget = !!p.ip, domain = isIpTarget ? null : registrable(p.host);
+    var dnsP = isIpTarget ? Promise.resolve({ ips: [p.ip], status: 0 }) : dnsA(get, p.host);
+    var ageP = isIpTarget ? Promise.resolve(null) : rdapAge(get, domain, now);
+    var niP = netintel(get, opts.netintelUrl || (G.KRYPTIK_CONFIG && G.KRYPTIK_CONFIG.netintelUrl));
+
+    return Promise.all([dnsP, ageP, niP]).then(function (r) {
+      var dns = r[0], age = r[1], N = r[2];
+      if (!isIpTarget) {
+        if (!dns) failed.push("DNS (dns.google)");
+        else if (dns.status === 3) sig("medium", "The domain does not exist in DNS (NXDOMAIN).");
+        else if (!dns.ips.length) notes.push("The name has no IPv4 address record.");
+        if (!age) failed.push("domain age (RDAP)");
+        else if (age.unknown) notes.push("Registration date is hidden for this ending.");
+        else {
+          out.age = age;
+          if (age.days < 30) sig("high", "Domain registered only " + age.days + " day" + (age.days === 1 ? "" : "s") + " ago.");
+          else if (age.days < 90) sig("medium", "Domain registered " + age.days + " days ago, still very new.");
+        }
+      }
+      var ips = (dns && dns.ips || []).slice(0, 3); out.ips = ips;
+      var v4 = ips.filter(isIPv4), first = v4[0] || (p.v === 6 ? null : null);
+
+      // Network ranges (IPv4 only, from KRYPTIK's own data file)
+      var ranges = [];
+      if (N && first) {
+        if ((N.tor || []).indexOf(first) >= 0) { ranges.push("Tor exit node"); sig("high", "This address is a Tor exit node."); }
+        var a = (N.aws || []).filter(function (c) { return inCidr(first, c[0]); })[0]; if (a) ranges.push("AWS " + a[1]);
+        var g = (N.gcp || []).filter(function (c) { return inCidr(first, c[0]); })[0]; if (g) ranges.push("Google Cloud " + g[1]);
+        if ((N.cf || []).some(function (c) { return inCidr(first, c); })) ranges.push("Cloudflare");
+        if (N.tor && !N.tor.length) notes.push("The Tor exit list is empty in the current KRYPTIK data, so Tor was not checked.");
+      } else if (!N) failed.push("network ranges (KRYPTIK data)");
+      out.ranges = ranges;
+      var cdn = ranges.some(function (x) { return /^Cloudflare/.test(x); });
+
+      var target = p.ip || first;
+      var tasks = [
+        target ? internetDb(get, target) : Promise.resolve(undefined),
+        target ? ipwho(get, target) : Promise.resolve(undefined),
+        first ? dnsbl(get, first) : Promise.resolve(undefined)
+      ];
+      if (!isIpTarget && v4[1]) tasks.push(internetDb(get, v4[1]));
+      return Promise.all(tasks).then(function (t) {
+        var db = t[0], who = t[1], bl = t[2];
+        if (db === null) failed.push("open ports (Shodan InternetDB)");
+        else if (db) {
+          out.ports = (db.ports || []).slice().sort(function (a, b) { return a - b; }).map(function (n) { return { port: n, name: PORT_NAMES[n] || "", risky: !!RISKY_PORTS[n] }; });
+          out.vulns = db.vulns || []; out.tags = db.tags || [];
+          if (db.none) notes.push("Shodan has no scan data for this address. That does not mean nothing is open.");
+          var risky = out.ports.filter(function (x) { return x.risky; });
+          if (risky.length) sig("medium", "Risky services exposed: " + risky.map(function (x) { return x.port + (x.name ? " " + x.name : ""); }).join(", ") + ".");
+          if (out.vulns.length) sig(out.vulns.length > 5 ? "high" : "medium", out.vulns.length + " known CVE" + (out.vulns.length === 1 ? "" : "s") + " matched to this address by Shodan.");
+          var bad = out.tags.filter(function (x) { return /malware|compromised|c2|botnet/i.test(x); });
+          if (bad.length) sig("high", "Shodan tags this address: " + bad.join(", ") + ".");
+        }
+        if (who === null) failed.push("network owner (ipwho.is)");
+        else if (who) out.network = { country: who.country || "", city: [who.region, who.city].filter(Boolean).join(", "), org: (who.connection && (who.connection.org || who.connection.isp)) || "", asn: who.connection && who.connection.asn || "" };
+        if (bl) {
+          out.blocklists.checked = bl.length;
+          bl.forEach(function (x) { if (x.failed) out.blocklists.failed++; else if (x.refused) out.blocklists.refused++; else if (x.listed) out.blocklists.listed.push(x.name); });
+          var n = out.blocklists.listed.length;
+          if (n >= 2) sig(isIpTarget ? "high" : "medium", "Listed on " + n + " email blocklists" + (isIpTarget ? "." : " (the IP this name points to; shared hosting can cause this)."));
+          else if (n === 1) sig("low", "Listed on 1 email blocklist (" + out.blocklists.listed[0] + ").");
+          if (cdn && n) notes.push("The address belongs to Cloudflare, so a listing says little about this site.");
+          if (out.blocklists.failed === bl.length) failed.push("blocklists (DNS)");
+        }
+        if (!isIpTarget) notes.push("Blocklist and port data describe the server this name points to, not the page itself.");
+        score(out, cdn);
+        return out;
+      });
+    });
+  }
+
+  function score(out, cdn) {
+    var w = { high: 3, medium: 2, low: 1 }, s = 0;
+    out.signals.forEach(function (x) { s += w[x.sev] || 0; });
+    out.score = s;
+    // Honest wording: "no signals" is not "safe".
+    if (s >= 5) out.verdict = "malicious";
+    else if (s >= 3) out.verdict = "suspicious";
+    else out.verdict = "clean";
+    var strongTor = out.signals.some(function (x) { return /Tor exit/.test(x.text); });
+    if (strongTor && out.verdict === "clean") out.verdict = "suspicious";
+    out.verdictLabel = { clean: out.signals.length ? "Minor notes only" : "No signals found", suspicious: "Suspicious signals", malicious: "Likely malicious" }[out.verdict];
+    out.confidenceNote = out.failed.length ? "Some sources did not answer: " + out.failed.join(", ") + ". Treat this verdict as incomplete." : "";
+  }
+
+  var API = { check: check, parseInput: parseInput, urlFlags: urlFlags, inCidr: inCidr, registrable: registrable, DNSBL: DNSBL };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else G.KryptikCheck = API;
+})(typeof self !== "undefined" ? self : globalThis);

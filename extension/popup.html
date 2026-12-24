@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KRYPTIK Quick Check</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/k-48.png" alt="" width="28" height="28">
+  <div><b>KRYPTIK</b><span>Quick Check</span></div>
+  <em id="left" class="left" title="Free checks left today"></em>
+</header>
+
+<main>
+  <form id="f" autocomplete="off">
+    <label class="sr" for="q">IP address, domain or URL</label>
+    <input id="q" type="text" placeholder="IP, domain or URL" spellcheck="false" autofocus>
+    <button type="submit" id="go">Check</button>
+  </form>
+  <p class="hint">Looks the value up in public sources. The page itself is never opened.</p>
+
+  <section id="out" aria-live="polite"></section>
+  <section id="paywall" hidden>
+    <h2>Daily limit reached</h2>
+    <p id="pw-text"></p>
+    <a id="pw-btn" class="btn pri" target="_blank" rel="noopener noreferrer" hidden>Upgrade</a>
+  </section>
+</main>
+
+<footer>
+  <a href="#" id="priv">What gets sent where</a>
+</footer>
+<section id="privacy" hidden>
+  <h2>What this extension sends</h2>
+  <p>No analytics, no accounts, no tracking. Requests go from your browser straight to these services, only when you run a check.</p>
+  <table>
+    <tr><td>dns.google</td><td>The domain, plus reversed IP names for blocklist checks</td></tr>
+    <tr><td>internetdb.shodan.io</td><td>The IP address</td></tr>
+    <tr><td>ipwho.is</td><td>The IP address</td></tr>
+    <tr><td>rdap.org</td><td>The domain, then the registry it points to</td></tr>
+    <tr><td>areeebs.github.io</td><td>Nothing but a file request for the Tor and cloud lists</td></tr>
+  </table>
+  <p>The checked site is never contacted. Every service also sees your IP address, as any web request does. External scanner links only open when you click them.</p>
+  <button type="button" id="priv-close" class="btn">Close</button>
+</section>
+
+<script src="config.js"></script>
+<script src="lib/checker.js"></script>
+<script src="lib/usage.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
