@@ -63,18 +63,20 @@ Done:
 - `node extension/tests/check.test.js`: 8 logic tests with mocked network replies (parsing, CIDR, URL heuristics, scoring, blocklist refusal codes, failure reporting, and a check that no request goes to the target or leaks the URL path). All pass.
 - Live run of the checker in Node against the real services for 8.8.8.8, github.com and a bit.ly link: ports, location, blocklists and DNS answered.
 - Popup page in real headless Chrome 159 (loaded from files with a stubbed storage API): rendered a full result from live data for `https://bit.ly/abc`. Screenshot checked by eye.
-- Chrome 159 loaded the unpacked extension from this folder and registered its service worker, so the manifest, including the Firefox `background.scripts` key next to `service_worker`, is accepted.
+- Real Chrome 159, extension loaded unpacked (through the DevTools `Extensions.loadUnpacked` call, because branded Chrome ignores `--load-extension`): the manifest is accepted, including the Firefox `background.scripts` key next to `service_worker`. The service worker ran, the "Check with KRYPTIK" menu item exists, and firing its click handler with a link stored the value and opened the popup window as the fallback, which then ran a live check from inside the extension (so the host permissions work and the stored value was cleared). An earlier note here claimed the worker was registered; that was wrong, it had matched a built in Chrome extension.
+- Tor: with the live `netintel.json`, a listed Tor exit address returned "Likely malicious" with the Tor signal.
+- IPv6 live: 2001:4860:4860::8888 and 2606:4700:4700::1111 returned ports and network owner. The popup now says blocklist and range checks are IPv4 only.
 
 Not done:
-- Clicking the right click menu item and the `openPopup` call (with its fallback to a small window) were not exercised in a real browser session.
+- The handler was fired by a script, not by a human right click, so Chrome's native `openPopup` with a real user gesture is still unverified (script fired clicks have no gesture and took the fallback window path).
 - Not loaded in Firefox or Edge. Firefox needs 115 or newer; `action.openPopup` support there is unconfirmed, and the fallback window is the safety net. The Firefox id is `kryptik@areeebs.github.io`.
 - Node's default user agent is blocked by rdap.org (HTTP 403), so the Node live run could not show domain age. In Chrome the popup did show it (bit.ly, 6794 days).
-- IPv6 parsing is unit tested, but IPv6 results from the live services were not checked. Range and blocklist checks are IPv4 only.
+- Range and blocklist checks are IPv4 only (IPv6 ports and owner work live).
 - No store packaging, review, or publishing. No accounts created, no keys used.
 
 ## Known limits and ideas
 
-- The Tor exit list in `netintel.json` is currently empty, so Tor is not checked until the data pipeline fills it (the popup says so).
+- Tor: the live `netintel.json` on the site holds 1346 Tor exit addresses (a stale local copy had none, which is where an earlier wrong note came from). The popup says so only if the live list is ever empty.
 - Free services can rate limit or change, and heavy use may get a user throttled by them. The popup reports missing sources instead of guessing.
 - Spamhaus is not queried because it refuses shared public DNS.
 - Later: an options page, and caching results for a few minutes.
