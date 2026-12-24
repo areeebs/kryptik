@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   var api = typeof browser !== "undefined" ? browser : chrome;
+  var Q = window.KryptikQueries, CTX = window.KryptikContext, HDR = window.KryptikHeaders;
   var CFG = window.KRYPTIK_CONFIG, CHK = window.KryptikCheck, EXT = window.KryptikExtras;
   var $ = function (id) { return document.getElementById(id); };
   var busy = false, lastText = "";
@@ -12,6 +13,16 @@
       var c = o && o[LOOKUP_KEY]; if (c && Date.now() - c.t < LOOKUP_TTL) return c.d;
       return fetch(CFG.lookupDataUrl, { credentials: "omit" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
         var w = {}; w[LOOKUP_KEY] = { t: Date.now(), d: d }; return api.storage.local.set(w).catch(function () {}).then(function () { return d; });
+      }).catch(function () { return c ? c.d : null; });
+    });
+  }
+
+  function getData(name, url) {
+    var key = "kq_d_" + name;
+    return api.storage.local.get(key).then(function (o) {
+      var c = o && o[key]; if (c && Date.now() - c.t < LOOKUP_TTL) return c.d;
+      return fetch(url, { credentials: "omit" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+        var w = {}; w[key] = { t: Date.now(), d: d }; return api.storage.local.set(w).catch(function () {}).then(function () { return d; });
       }).catch(function () { return c ? c.d : null; });
     });
   }
@@ -109,6 +120,36 @@
     var cd = el("button", "copy", "Copy defanged"); cd.type = "button"; cd.style.marginLeft = "8px";
     cd.onclick = function () { navigator.clipboard.writeText(EXT.defang(r.input)).then(function () { cd.textContent = "Copied"; }, function () { cd.textContent = "Copy failed"; }); };
     out.appendChild(cp); out.appendChild(cd);
+    addExtras(r, out);
+  }
+
+  /* "In KRYPTIK intel" and "Find it in your logs" cards, added under a result. */
+  function addExtras(r, out) {
+    var ctxCard = card("In KRYPTIK intel"); ctxCard.hidden = true; out.appendChild(ctxCard);
+    if (r.type !== "hash") {
+      var wants = r.type === "cve" ? ["actors", "news"] : ["news", "iocs"];
+      Promise.all(wants.map(function (n) { return getData(n, CFG[n + "Url"]); })).then(function (res) {
+        var D = {}; wants.forEach(function (n, i) { D[n] = n === "news" ? (res[i] && res[i].items) : res[i]; });
+        var c = CTX.build(r, D), any = false;
+        function line(k, node) { var p = el("div", "ctxrow"); p.appendChild(el("b", null, k + " ")); p.appendChild(node); ctxCard.appendChild(p); any = true; }
+        if (c.actors.length) { var s = el("span"); c.actors.slice(0, 4).forEach(function (a, i) { if (i) s.appendChild(document.createTextNode(", ")); s.appendChild(link(a.name + (a.origin ? " (" + a.origin + ")" : ""), CFG.siteBase + "#/actors/" + encodeURIComponent(a.id))); }); line("Used by", s); }
+        if (c.techniques.length) line("ATT&CK techniques", el("span", null, c.techniques.join(", ")));
+        c.iocs.forEach(function (i) { line("KRYPTIK indicator", el("span", null, i.v + ", score " + i.score + " " + i.band + ", from " + i.src.join(", ") + (i.last ? ", last seen " + i.last : ""))); });
+        c.news.forEach(function (n) { var s = el("span"); s.appendChild(link(n.t, n.u)); s.appendChild(document.createTextNode(" (" + n.d + ")")); line("In the news", s); });
+        if (any) ctxCard.hidden = false; else ctxCard.remove();
+      }).catch(function () { ctxCard.remove(); });
+    } else ctxCard.remove();
+    var kind = r.type === "hash" ? "hash" : (r.type === "ip" || (r.type === "url" && r.ip)) ? "ip" : r.type === "cve" ? "" : "domain", val = r.type === "hash" ? r.input : r.host;
+    if (!kind) return;
+    var qc = card("Find it in your logs"), row = el("div", "qrow"), sel = el("select"), pre = el("pre", "dec"), cp = el("button", "copy", "Copy query"); cp.type = "button"; cp.style.marginTop = "0";
+    sel.setAttribute("aria-label", "Query language");
+    var langs = Q.LANGS.filter(function (l) { return Q.query(l[0], kind, val); });
+    langs.forEach(function (l) { var o = el("option", null, l[1]); o.value = l[0]; sel.appendChild(o); });
+    function draw() { pre.textContent = Q.query(sel.value, kind, val); }
+    api.storage.local.get("kq_lang").then(function (o) { if (o && o.kq_lang && langs.some(function (l) { return l[0] === o.kq_lang; })) sel.value = o.kq_lang; draw(); });
+    sel.onchange = function () { api.storage.local.set({ kq_lang: sel.value }); draw(); };
+    cp.onclick = function () { navigator.clipboard.writeText(pre.textContent).then(function () { cp.textContent = "Copied"; setTimeout(function () { cp.textContent = "Copy query"; }, 1500); }, function () { cp.textContent = "Copy failed"; }); };
+    row.appendChild(sel); row.appendChild(cp); qc.appendChild(row); qc.appendChild(pre); qc.appendChild(el("p", "muted", "Field names follow each product's standard schema. Rename them if your logs differ.")); out.appendChild(qc);
   }
 
   function renderCve(r, out) {
@@ -134,6 +175,7 @@
     box.appendChild(link("NVD", "https://nvd.nist.gov/vuln/detail/" + encodeURIComponent(r.id)));
     box.appendChild(link("CISA KEV list", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"));
     more.appendChild(box); out.appendChild(more);
+    addExtras(r, out);
     lastText = text.join("\n") + (r.desc ? "\n" + r.desc : "");
     var cp = el("button", "copy", "Copy summary"); cp.type = "button";
     cp.onclick = function () { navigator.clipboard.writeText(lastText).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy failed"; }); };
@@ -146,6 +188,7 @@
     v.appendChild(el("p", "sub", "A hash only identifies a file. There is no free lookup that works from a browser without a key, so no verdict is given here. Open it in a malware database (the hash is sent there only when you click):"));
     var box = el("div", "links"); r.links.forEach(function (l) { box.appendChild(link(l[0], l[1])); }); v.appendChild(box);
     out.appendChild(v);
+    addExtras(r, out);
   }
 
   function checkOpts() { return { fetch: window.fetch.bind(window), getLookup: getLookup, kevUrl: CFG.kevUrl, netintelUrl: CFG.netintelUrl }; }
@@ -170,7 +213,7 @@
 
   /* ---------- tabs ---------- */
   function showTab(name) {
-    ["check", "bulk", "decode"].forEach(function (t) { $("p-" + t).hidden = t !== name; });
+    ["check", "bulk", "decode", "headers"].forEach(function (t) { $("p-" + t).hidden = t !== name; });
     Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function (b) { var on = b.dataset.tab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
   }
   Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.addEventListener("click", function () { showTab(b.dataset.tab); }); });
@@ -240,6 +283,33 @@
   $("dec-rev").addEventListener("click", function () { var v = needText(); if (v) simple(v.split("").reverse().join(""), "Reversed"); });
   $("dec-defang").addEventListener("click", function () { var v = needText(); if (v) simple(EXT.defang(v), "Defanged"); });
   $("dec-refang").addEventListener("click", function () { var v = needText(); if (v) simple(EXT.refang(v), "Refanged"); });
+
+  /* ---------- email headers ---------- */
+  $("hdr-go").addEventListener("click", function () {
+    var out = $("hdr-out"); out.textContent = ""; var txt = $("hdr-in").value;
+    if (!txt.trim()) { out.appendChild(el("p", "warn", "Paste the email headers in the box first.")); return; }
+    var r = HDR.parse(txt); $("hdr-note").textContent = "";
+    if (r.error) { out.appendChild(el("p", "warn", r.error)); return; }
+    var top = card("Sender checks"), au = el("div", "auth");
+    ["spf", "dkim", "dmarc"].forEach(function (k) { var v = r.auth[k], cls = v === "pass" ? "pass" : /fail|reject|error/.test(v) ? "bad" : "unk"; au.appendChild(el("span", cls, k.toUpperCase() + ": " + v)); });
+    top.appendChild(au);
+    [["From", r.from], ["Reply-To", r.replyTo], ["Return-Path", r.returnPath], ["Subject", r.subject], ["Date", r.date]].forEach(function (p) { if (p[1]) { var d = el("div", "ctxrow"); d.appendChild(el("b", null, p[0] + ": ")); d.appendChild(document.createTextNode(p[1])); top.appendChild(d); } });
+    out.appendChild(top);
+    var sg = card("Warnings");
+    if (r.signals.length) { var ul = el("ul"); r.signals.forEach(function (s) { var li = el("li"); li.appendChild(el("span", "sev " + s.sev, s.sev)); li.appendChild(document.createTextNode(s.text)); ul.appendChild(li); }); sg.appendChild(ul); }
+    else sg.appendChild(el("p", "muted", "No problems found in the headers. That is not proof the message is safe."));
+    out.appendChild(sg);
+    if (r.hops.length) {
+      var hp = card("Route, oldest first"), tb = el("table", "tbl2");
+      r.hops.forEach(function (x, i) { var tr = el("tr"); tr.appendChild(el("td", null, String(i + 1))); var td = el("td"); td.appendChild(document.createTextNode((x.from || "?") + " to " + (x.by || "?"))); if (x.ips.length) td.appendChild(el("div", "ip muted", x.ips.join(", "))); tr.appendChild(td); tr.appendChild(el("td", "muted", x.delay == null ? "" : "+" + (x.delay >= 60 ? Math.round(x.delay / 60) + " min" : x.delay + " s"))); tb.appendChild(tr); });
+      hp.appendChild(tb); out.appendChild(hp);
+    }
+    if (r.ips.length) {
+      var b = el("button", "copy", "Check " + r.ips.length + " sender IP" + (r.ips.length === 1 ? "" : "s")); b.type = "button";
+      b.onclick = function () { $("bulk-in").value = r.ips.join("\n") + (r.fromDomain ? "\n" + r.fromDomain : ""); showTab("bulk"); $("bulk-go").click(); };
+      out.appendChild(b);
+    }
+  });
 
   // A value sent from the right click menu is checked right away, then cleared.
   api.storage.local.get("kq_pending").then(function (o) {

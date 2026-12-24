@@ -33,6 +33,10 @@ One box, auto detected: IPv4 and IPv6, domain, URL, email address, CVE ID, file 
 - **Email:** the sender domain gets the full domain check, plus mail servers, SPF and DMARC. Missing records are low weight facts about spoofing, not proof of anything.
 - **File hash:** no verdict. Links to VirusTotal, MalwareBazaar and Hybrid Analysis; the hash goes there only on click.
 
+- **In KRYPTIK intel card:** from KRYPTIK's own data files (cached 6 hours): for a CVE, the threat actors that use it and their top ATT&CK techniques; for an IP, domain or URL, matching KRYPTIK indicators (score, sources, last seen) and news mentions.
+- **Find it in your logs:** one click copies a hunt query for the checked IP, domain or hash in Defender XDR, Sentinel, Google SecOps, Splunk, CrowdStrike, QRadar, Cortex XDR, Elastic or FortiSIEM (copied from the KRYPTIK lookup page; the value is validated so it cannot break out of the query).
+- **Email tab:** paste raw headers. Shows SPF, DKIM and DMARC results, the route with delays, Reply-To and display name tricks, and a button that checks the sender IPs in Bulk. Local only.
+
 ## How a check works
 
 1. Parse the input (IPv4, IPv6, domain, http or https URL, defanged forms such as `hxxp://a[.]com`).
@@ -72,6 +76,7 @@ Stored locally: only, for a moment, the value you right clicked. The full URL pa
 ## Testing: what was and was not done
 
 Done:
+- `node extension/tests/intel.test.js`: queries, KRYPTIK context matching and the header analyzer. All pass. Real Chrome: CVE-2020-0688 showed Kimsuky, MuddyWater and Dragonfly with techniques; a blocklisted IP showed its KRYPTIK indicator rows; query cards for IP, domain and hash; the Email tab on sample headers and its sender IP check.
 - `node extension/tests/extras.test.js`: 8 tests for the decoder (nested, PowerShell UTF-16, gzip, JWT, binary, hex, hash and encrypted blob messages), defang and refang, IOC extraction, CVE, email and hash checks. All pass.
 - Real Chrome with typed input: the Decode tab (nested Base64 and URL, gzip, hex, JWT, PowerShell, ROT13, defang and refang, an encrypted looking blob, an MD5 hash, ordinary words left alone, empty input message), the Bulk tab (mixed text with a phishing URL, IPs, email, CVE and hash; empty and no match messages). An earlier build wrongly Base64 decoded ordinary words with spaces; that is fixed and has a test.
 - Real Chrome: CVE-2021-44228 (10 critical, exploited), an email address, a hash, a Bulk paste with a URL, IPs, domain, email and CVE, and a PowerShell Base64 decode all worked in the popup.

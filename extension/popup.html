@@ -19,6 +19,7 @@
   <button type="button" role="tab" data-tab="check" class="on" aria-selected="true">Check</button>
   <button type="button" role="tab" data-tab="bulk" aria-selected="false">Bulk</button>
   <button type="button" role="tab" data-tab="decode" aria-selected="false">Decode</button>
+  <button type="button" role="tab" data-tab="headers" aria-selected="false">Email</button>
 </nav>
 
 <main>
@@ -53,12 +54,22 @@
   <p class="hint">Decodes encodings, not encryption. Real encryption and hashes cannot be undone without the key.</p>
   <section id="dec-out" aria-live="polite"></section>
  </div>
+
+ <div id="p-headers" class="panel" hidden>
+  <label class="sr" for="hdr-in">Email headers</label>
+  <textarea id="hdr-in" rows="6" spellcheck="false" placeholder="Paste the full raw email headers (Gmail: Show original. Outlook: Message properties). They are read here in the popup and never sent anywhere."></textarea>
+  <div class="row"><button type="button" id="hdr-go">Analyze headers</button><span id="hdr-note" class="muted"></span></div>
+  <section id="hdr-out" aria-live="polite"></section>
+ </div>
 </main>
 
 
 <script src="config.js"></script>
 <script src="lib/checker.js"></script>
 <script src="lib/extras.js"></script>
+<script src="lib/queries.js"></script>
+<script src="lib/context.js"></script>
+<script src="lib/headers.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
