@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src 'self' https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://buttondown.email https://formspree.io">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>KRYPTIK | Live threat intelligence</title>
 <meta name="description" content="KRYPTIK is an open threat intelligence platform. Live news, exploited vulnerabilities, threat actor reports, scored indicators and ready to run hunts.">
 <meta property="og:title" content="KRYPTIK | Live threat intelligence">
@@ -59,7 +61,7 @@
         <path class="l-k" d="M21 31l26 15H33.5L16 37z"/>
         <path class="l-b" d="M40 9l7-6-2 9z"/>
       </svg>
-      <span class="wm">KRYPTIK</span>
+      <span class="wm" aria-hidden="true">RYPTIK</span>
     </a>
     <button class="collapse" id="collapse" aria-label="Collapse or expand the menu" title="Collapse menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <nav aria-label="Main" id="nav">
@@ -76,8 +78,8 @@
       <a href="#/hunts" data-r="hunts"><i>⌕</i><span data-t="n_hunts">Hunt library</span></a>
     </nav>
     <button class="godark" id="godark" type="button"><span class="gd-p">&gt;_</span><span><b data-t="godark">Go dark</b><small data-t="godark_sub">OSINT toolkit</small></span></button>
-    <nav aria-label="OSINT tools" id="nav3" class="nav3"></nav>
     <button class="godark leave" id="leavedark" type="button" hidden><span class="gd-p">&lt;&lt;</span><span><b data-t="leave">Leave dark mode</b></span></button>
+    <nav aria-label="OSINT tools" id="nav3" class="nav3"></nav>
     <div class="side-foot">MITRE ATT&amp;CK® is a registered trademark of The MITRE Corporation.<br><a href="#/about">About</a> · <a href="https://github.com/areeebs/kryptik" rel="noopener">GitHub</a></div>
   </aside>
   <div class="main-col">
