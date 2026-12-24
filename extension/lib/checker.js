@@ -96,6 +96,11 @@
   function ipwho(get, ip) {
     return get("https://ipwho.is/" + encodeURIComponent(ip)).then(function (r) { return r.json(); }).then(function (g) { return g && g.success !== false ? g : null; }).catch(function () { return null; });
   }
+  function ptr(get, ip) {
+    return get("https://dns.google/resolve?name=" + ip.split(".").reverse().join(".") + ".in-addr.arpa&type=PTR").then(function (r) { return r.json(); }).then(function (j) {
+      var a = (j.Answer || []).filter(function (x) { return x.type === 12; })[0]; return a ? String(a.data).replace(/\.$/, "") : "";
+    }).catch(function () { return ""; });
+  }
   function rdapAge(get, domain, nowMs) {
     return get("https://rdap.org/domain/" + encodeURIComponent(domain)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       var ev = {}; (j.events || []).forEach(function (e) { ev[e.eventAction] = e.eventDate; });
@@ -110,6 +115,13 @@
   }
   function netintel(get, url) {
     return get(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
+  }
+  function usageType(ranges) {
+    var r = ranges.join(" ");
+    if (/Tor/.test(r)) return "Tor exit node";
+    if (/Cloudflare/.test(r)) return "CDN / proxy";
+    if (/AWS|Google Cloud/.test(r)) return "Data center / cloud (" + ranges.filter(function (x) { return !/Tor/.test(x); }).join(", ") + ")";
+    return "";
   }
   function target6(p, ips) { return p.v === 6 ? p.ip : ""; }
   /* Threat feed matches from KRYPTIK's own lookup.json (OpenPhish, Feodo, ET compromised, IPsum, Spamhaus DROP, blocklist.de). */
@@ -201,11 +213,11 @@
       var tasks = [
         target ? internetDb(get, target) : Promise.resolve(undefined),
         target ? ipwho(get, target) : Promise.resolve(undefined),
-        first ? dnsbl(get, first) : Promise.resolve(undefined)
+        first ? dnsbl(get, first) : Promise.resolve(undefined),
+        isIPv4(target || "") ? ptr(get, target) : Promise.resolve("")
       ];
-      if (!isIpTarget && v4[1]) tasks.push(internetDb(get, v4[1]));
       return Promise.all(tasks).then(function (t) {
-        var db = t[0], who = t[1], bl = t[2];
+        var db = t[0], who = t[1], bl = t[2], host = t[3]; out.targetIp = target || ""; out.hostname = host || "";
         if (db === null) failed.push("open ports (Shodan InternetDB)");
         else if (db) {
           out.ports = (db.ports || []).slice().sort(function (a, b) { return a - b; }).map(function (n) { return { port: n, name: PORT_NAMES[n] || "", risky: !!RISKY_PORTS[n] }; });
@@ -213,12 +225,12 @@
           if (db.none) notes.push("Shodan has no scan data for this address. That does not mean nothing is open.");
           var risky = out.ports.filter(function (x) { return x.risky; });
           if (risky.length) sig("medium", "Risky services exposed: " + risky.map(function (x) { return x.port + (x.name ? " " + x.name : ""); }).join(", ") + ".");
-          if (out.vulns.length) sig(out.vulns.length > 5 ? "high" : "medium", out.vulns.length + " known CVE" + (out.vulns.length === 1 ? "" : "s") + " matched to this address by Shodan.");
+          if (out.vulns.length) sig(out.vulns.length > 20 ? "medium" : "low", out.vulns.length + " known CVE" + (out.vulns.length === 1 ? "" : "s") + " matched by Shodan (version based guesses, not proof of exposure).");
           var bad = out.tags.filter(function (x) { return /malware|compromised|c2|botnet/i.test(x); });
           if (bad.length) sig("high", "Shodan tags this address: " + bad.join(", ") + ".");
         }
         if (who === null) failed.push("network owner (ipwho.is)");
-        else if (who) out.network = { country: who.country || "", city: [who.region, who.city].filter(Boolean).join(", "), org: (who.connection && (who.connection.org || who.connection.isp)) || "", asn: who.connection && who.connection.asn || "" };
+        else if (who) { var cn = who.connection || {}; out.network = { country: who.country || "", city: [who.city, who.region].filter(Boolean).join(", "), org: cn.org || cn.isp || "", isp: cn.isp || cn.org || "", asn: cn.asn || "", domain: cn.domain || "", usage: usageType(ranges) }; }
         if (bl) {
           out.blocklists.checked = bl.length;
           bl.forEach(function (x) { if (x.failed) out.blocklists.failed++; else if (x.refused) out.blocklists.refused++; else if (x.listed) out.blocklists.listed.push(x.name); });
@@ -238,14 +250,15 @@
   function score(out, cdn) {
     var w = { critical: 5, high: 3, medium: 2, low: 1 }, s = 0;
     out.signals.forEach(function (x) { s += w[x.sev] || 0; });
-    out.score = s;
+    out.score = s; out.risk = Math.min(100, s * 12);
+    out.riskLevel = out.risk >= 60 ? "High" : out.risk >= 25 ? "Medium" : "Low";
     // Honest wording: "no signals" is not "safe".
     if (s >= 5) out.verdict = "malicious";
     else if (s >= 3) out.verdict = "suspicious";
     else out.verdict = "clean";
     var strongTor = out.signals.some(function (x) { return /Tor exit/.test(x.text); });
     if (strongTor && out.verdict === "clean") out.verdict = "suspicious";
-    out.verdictLabel = { clean: out.signals.length ? "Minor notes only" : "No signals found", suspicious: "Suspicious signals", malicious: "Likely malicious" }[out.verdict];
+    out.verdictLabel = out.riskLevel + " risk";
     out.confidenceNote = out.failed.length ? "Some sources did not answer: " + out.failed.join(", ") + ". Treat this verdict as incomplete." : "";
   }
 

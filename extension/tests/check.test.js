@@ -33,7 +33,7 @@ var NOW = Date.parse("2026-12-24T00:00:00Z");
   await t("clean IP, ports and blocklists, no signals", async function () {
     var f = mock({ "internetdb": { ports: [80, 443], vulns: [], tags: [] }, "ipwho.is": { success: true, country: "US", region: "CA", city: "LA", connection: { asn: 15169, org: "Google" } }, "dns.google": { Status: 3 }, "netintel": NI });
     var r = await C.check("8.8.8.8", { fetch: f, now: NOW, netintelUrl: "https://x/netintel" });
-    assert.strictEqual(r.verdict, "clean"); assert.deepStrictEqual(r.ports.map(function (p) { return p.port; }), [80, 443]);
+    assert.strictEqual(r.verdict, "clean"); assert.strictEqual(r.risk, 0); assert.strictEqual(r.verdictLabel, "Low risk"); assert.deepStrictEqual(r.ports.map(function (p) { return p.port; }), [80, 443]);
     assert.strictEqual(r.blocklists.checked, 5); assert.strictEqual(r.blocklists.listed.length, 0); assert.strictEqual(r.network.org, "Google");
   });
   await t("IP on two blocklists with risky port is malicious; refusal codes ignored", async function () {

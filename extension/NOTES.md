@@ -31,9 +31,9 @@ No `tabs`, no `activeTab`, no `<all_urls>`, no content scripts, no remote code. 
 3. Domain: A record via dns.google, registration details via RDAP (age, registrar, expiry, nameservers, status).
 4. Threat feeds from KRYPTIK's own `lookup.json`: OpenPhish URLs, Feodo, Emerging Threats compromised IPs, IPsum, Spamhaus DROP, blocklist.de. A listed phishing URL makes the verdict "Likely malicious".
 5. IP (given, or the first A record): open ports, CVEs and tags from Shodan InternetDB, owner and place from ipwho.is, five DNS blocklists asked through dns.google, Tor and AWS, Google Cloud, Cloudflare ranges from `netintel.json`.
-6. Score signals (critical 5, high 3, medium 2, low 1): 5 or more is "Likely malicious", 3 or more "Suspicious signals", otherwise "Minor notes only" or "No signals found".
+6. Score signals (critical 5, high 3, medium 2, low 1). Risk percent is points times 12, capped at 100: under 25% is Low risk, 25 to 59% Medium, 60% and up High. This is KRYPTIK's own score from the signals above. It is not AbuseIPDB's confidence score, which needs an API key and a report database we do not have. The popup shows the percent, the number of warnings, blocklist hits and feed matches. Shodan CVE counts are treated as weak signals because they are version based guesses.
 
-Honesty rules built into the UI: "No signals found" is never worded as "safe". If a source does not answer, the popup says which one and calls the verdict incomplete. Blocklist and port data for a domain describe the server it points to, not the page. DNSBL replies in 127.255.255.x are refusals, not listings, and are not counted. The verdict is a heuristic, not a reputation database.
+Honesty rules built into the UI: a Low risk result is never worded as "safe". If a source does not answer, the popup says which one and calls the verdict incomplete. Blocklist and port data for a domain describe the server it points to, not the page. DNSBL replies in 127.255.255.x are refusals, not listings, and are not counted. The verdict is a heuristic, not a reputation database.
 
 ## What is NOT included: remote isolation or detonation
 

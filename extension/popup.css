@@ -5,8 +5,8 @@ body{width:400px;min-height:200px;background:var(--bg);color:var(--ink);font:14p
 body.tab{margin:0 auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 a{color:var(--b)}
-.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1a0a10,#0c0508)}
-.top b{font:800 18px/1 "Arial Narrow","Barlow Condensed",Impact,sans-serif;letter-spacing:.16em;color:var(--r);display:block}
+.top{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1a0a10,#0c0508)}
+.top b{font:800 18px/1 "Arial Narrow","Barlow Condensed",Impact,sans-serif;letter-spacing:.16em;color:var(--r);display:block;margin-left:-4px}
 .top span{font-size:11px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
 main{padding:12px 14px}
 form{display:flex;gap:8px}
@@ -40,8 +40,17 @@ ul{list-style:none} li{margin:4px 0}
 .spin{color:var(--dim)}
 [hidden]{display:none!important}
 .field{position:relative;flex:1;min-width:0;display:flex}
-.field input{width:100%;padding-right:62px}
-.paste{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;font-size:12px;background:#1d0d13}
-.paste:hover{border-color:var(--b)}
+.field input{width:100%;padding-right:44px}
+.paste{position:absolute;right:4px;top:4px;bottom:4px;width:34px;padding:0;display:flex;align-items:center;justify-content:center;background:#1d0d13;color:var(--dim)}
+.paste:hover{border-color:var(--b);color:var(--ink)}
 .sub{font-size:12.5px;color:var(--dim);margin-top:2px}
 .copy{margin-top:10px;font-size:12px;padding:5px 10px}
+.risk{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.risk .pct{font-size:34px;font-weight:800;line-height:1}
+.risk .pct small{font-size:16px;margin-left:2px}
+.risk .lvl{font-size:15px;font-weight:700;margin-left:8px}
+.verdict.clean .pct,.verdict.clean .lvl{color:var(--g)}.verdict.suspicious .pct,.verdict.suspicious .lvl{color:var(--o)}.verdict.malicious .pct,.verdict.malicious .lvl{color:var(--r)}
+.reports{text-align:right;font-size:12px;color:var(--dim)}.reports b{display:block;font-size:15px;color:var(--ink)}
+.bar{height:6px;border-radius:99px;background:#24131a;margin:8px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.verdict.suspicious .bar i{background:var(--o)}.verdict.malicious .bar i{background:var(--r)}
+.top .logo{flex:none}
