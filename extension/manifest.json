@@ -21,6 +21,7 @@
     "https://ipwho.is/*",
     "https://rdap.org/*",
     "https://api.certspotter.com/*",
+    "https://api.xposedornot.com/*",
     "https://services.nvd.nist.gov/*",
     "https://api.first.org/*",
     "https://areeebs.github.io/kryptik/data/*"
@@ -29,6 +30,10 @@
     "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'none'"
   },
   "browser_specific_settings": {
-    "gecko": { "id": "kryptik@areeebs.github.io", "strict_min_version": "115.0" }
+    "gecko": {
+      "id": "kryptik@areeebs.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["searchTerms"], "optional": ["personallyIdentifyingInfo"] }
+    }
   }
 }

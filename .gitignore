@@ -7,3 +7,4 @@ __pycache__/
 .DS_Store
 live/
 docs/kryptik-quick-check.zip
+extension/dist/

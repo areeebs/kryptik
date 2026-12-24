@@ -8,6 +8,7 @@
     actorsUrl: "https://areeebs.github.io/kryptik/data/actors.json",
     newsUrl: "https://areeebs.github.io/kryptik/data/news.json",
     iocsUrl: "https://areeebs.github.io/kryptik/data/iocs.json",
+    sigmaUrl: "https://areeebs.github.io/kryptik/data/sigma.json",
     siteBase: "https://areeebs.github.io/kryptik/",
     netintelUrl: "https://areeebs.github.io/kryptik/data/netintel.json"
   };

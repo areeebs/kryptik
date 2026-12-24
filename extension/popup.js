@@ -127,6 +127,17 @@
     var cd = el("button", "copy", "Copy defanged"); cd.type = "button"; cd.style.marginLeft = "8px";
     cd.onclick = function () { navigator.clipboard.writeText(EXT.defang(r.input)).then(function () { cd.textContent = "Copied"; }, function () { cd.textContent = "Copy failed"; }); };
     out.appendChild(cp); out.appendChild(cd);
+    if (r.type === "email" && r.email) {
+      var xc = card("Email breaches"), xb = el("button", "copy", "Check breaches (sends this address to XposedOrNot)"); xb.type = "button"; xb.style.marginTop = "0";
+      var xr = el("div"); xc.appendChild(xb); xc.appendChild(xr); xc.appendChild(el("p", "muted", "Free, no key. Names of breaches only. The address is sent to XposedOrNot only when you press the button.")); out.appendChild(xc);
+      xb.onclick = function () {
+        xb.disabled = true; xr.textContent = "";
+        fetch("https://api.xposedornot.com/v1/check-email/" + encodeURIComponent(r.email), { credentials: "omit" }).then(function (res) { if (res.status === 429) throw "limit"; return res.json(); }).then(function (jn) {
+          xb.disabled = false; var l = jn && jn.breaches && jn.breaches[0];
+          xr.appendChild(el("p", l && l.length ? "warn" : "muted", l && l.length ? "Found in " + l.length + " known breaches: " + l.slice(0, 25).join(", ") + (l.length > 25 ? " and " + (l.length - 25) + " more" : "") + "." : "No breach on record at XposedOrNot. That does not prove it was never exposed."));
+        }).catch(function (e) { xb.disabled = false; xr.appendChild(el("p", "warn", e === "limit" ? "XposedOrNot's free limit was reached (about 25 an hour, 100 a day). Try later." : "XposedOrNot did not answer. Try again.")); });
+      };
+    }
     addExtras(r, out);
   }
 
@@ -158,6 +169,18 @@
         row2("Status", c.daysLeft < 0 ? "Expired " + (-c.daysLeft) + " days ago" : "Expires in " + c.daysLeft + " days");
         row2("Earliest returned", c.firstSeen + " (" + c.count + " certificates returned, the service may show only recent ones)"); if (c.wildcard) row2("Wildcard", "Yes, covers subdomains");
         cc.appendChild(el("p", "muted", "These are certificates issued for this name. It is not the certificate the site shows right now; checking that would mean connecting to the site."));
+      });
+    }
+    if (r.type === "cve") {
+      getData("sigma", CFG.sigmaUrl).then(function (d) {
+        var m = d && d.rules ? d.rules.filter(function (x) { return x.cv.indexOf(r.id) >= 0; }) : [];
+        if (!m.length) return;
+        var sc = card("Detection rules for " + r.id);
+        m.slice(0, 5).forEach(function (x) { var p = el("div", "ctxrow"); p.appendChild(el("span", "sev " + (x.l === "critical" ? "critical" : x.l === "high" ? "high" : x.l === "medium" ? "medium" : "low"), x.l || "n/a")); p.appendChild(link(x.t, d.base + x.p)); p.appendChild(el("div", "muted", (x.ls ? x.ls + ", " : "") + "by " + x.a)); sc.appendChild(p); });
+        if (m.length > 5) sc.appendChild(el("p", "muted", "+" + (m.length - 5) + " more. Search all on KRYPTIK."));
+        var b = el("div", "links"); b.appendChild(link("All rules for this CVE", CFG.siteBase + "#/osint/rules/" + encodeURIComponent(r.id))); sc.appendChild(b);
+        sc.appendChild(el("p", "muted", "Sigma rules from SigmaHQ (Detection Rule License 1.1). They open on GitHub with the author credited."));
+        out.appendChild(sc);
       });
     }
     var kind = r.type === "hash" ? "hash" : (r.type === "ip" || (r.type === "url" && r.ip)) ? "ip" : r.type === "cve" ? "" : "domain", val = r.type === "hash" ? r.input : r.host;
