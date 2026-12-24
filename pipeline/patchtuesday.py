@@ -94,7 +94,7 @@ def run(root: Path, kev, now: dt.datetime):
     return {"patch_release": rel["ID"], "patch_exploited": len(data["exploited"]), "patch_disclosed": len(data["disclosed"])}
 
 
-def email_html(d):
+def email_html(d, mode="auto"):
     rows = []
     ne, nd = len(d["exploited"]), len(d["disclosed"])
     sub = (f"{h(d['title'])}, released {h(d['date'])}. <b>{ne}</b> bug{'s' if ne != 1 else ''} already being exploited, "
@@ -113,15 +113,16 @@ def email_html(d):
     block("Exploited right now (zero-days)", d["exploited"])
     block("Publicly disclosed", d["disclosed"])
     if not d["exploited"] and not d["disclosed"]:
-        rows.append('<tr><td style="padding:10px 32px;font:15px Arial,sans-serif;color:#15090c">No bugs in this release are marked as exploited or publicly disclosed.</td></tr>')
-    rows.append(f'<tr><td style="padding:16px 32px 4px;font:14px/1.6 Arial,sans-serif;color:#15090c"><a href="{h(d["url"])}" style="color:#d3182b">Read the full Microsoft release notes</a></td></tr>')
-    return digest.shell(f"Patch Tuesday, {d['title'].replace(' Security Updates', '')}", sub, rows)
+        rows.append('<tr><td class="kink" style="padding:10px 32px;font:15px Arial,sans-serif;color:#15090c">No bugs in this release are marked as exploited or publicly disclosed.</td></tr>')
+    rows.append(f'<tr><td class="kink" style="padding:16px 32px 4px;font:14px/1.6 Arial,sans-serif;color:#15090c"><a href="{h(d["url"])}" style="color:#d3182b">Read the full Microsoft release notes</a></td></tr>')
+    return digest.shell(f"Patch Tuesday, {d['title'].replace(' Security Updates', '')}", sub, rows, None, mode)
 
 
 def write_outputs(root: Path, d, now):
     (root / "docs" / "exports").mkdir(parents=True, exist_ok=True)
     (root / "docs" / "feeds").mkdir(parents=True, exist_ok=True)
     (root / "docs" / "exports" / "patch_tuesday.html").write_text(email_html(d), encoding="utf-8")
+    (root / "docs" / "exports" / "patch_tuesday_dark.html").write_text(email_html(d, "dark"), encoding="utf-8")
     items = [(f"{r['id']} {r['title']}", r["url"], r["id"], d["date"] + "T08:00:00+00:00",
               f"<p>{'Exploited' if r in d['exploited'] else 'Publicly disclosed'}. {h(r['severity'])}. {'Fix available.' if r['fix'] else 'No fix listed.'}</p>")
              for r in d["exploited"] + d["disclosed"]]
