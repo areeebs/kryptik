@@ -119,7 +119,7 @@ def fetch(url: str, timeout: int = 90, retries: int = 2) -> bytes:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
+                return r.read(80_000_000)  # cap what one feed can send
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(2 * (attempt + 1))
