@@ -9,7 +9,7 @@ Privacy policy URL (live after you push the site): https://areeebs.github.io/kry
 ## Listing text
 
 **Name:** KRYPTIK Quick Check
-**Short summary (under 132 characters):** Check an IP, domain, URL, email, CVE or hash in one click. Decode text and analyze email headers. No tracking.
+**Short summary (under 132 characters):** Check an IP, domain, URL, email, CVE or hash in one click. Decode text, check payloads, read email headers. No tracking.
 
 **Description:**
 KRYPTIK Quick Check gives you a fast, plain verdict on anything suspicious, from free public sources, without ever opening the thing you are checking.
@@ -23,7 +23,7 @@ Paste or right click an IP address, domain, URL, email address, CVE ID or file h
 - For a CVE: severity, whether it is being exploited, the chance it will be, the threat groups that use it and open Sigma detection rules
 - Paste a whole sentence, log or report and it finds the indicators for you
 
-Also included: a Bulk tab that checks up to 30 indicators at once, a Decode tab (Base64, hex, URL encoding, PowerShell encoded commands, gzip, JWT and more) that runs entirely on your device, an Email tab that analyzes raw email headers (SPF, DKIM, DMARC, route, reply-to tricks), ready made hunt queries for Sentinel, Splunk, CrowdStrike, Elastic and more, and defang buttons for safe sharing.
+Also included: a Bulk tab that checks up to 30 indicators at once, a Decode tab (Base64, hex, URL encoding, PowerShell encoded commands, gzip, JWT and more) that runs entirely on your device, an Email tab that analyzes raw email headers (SPF, DKIM, DMARC, route, reply-to tricks), a Payload tab that decodes a pasted script or command and flags known attack patterns with MITRE ATT&CK technique IDs (it never runs anything), ready made hunt queries for Sentinel, Splunk, CrowdStrike, Elastic and more, and defang buttons for safe sharing.
 
 Private by design: no account, no analytics, no tracking, no KRYPTIK server. The site you check is never contacted. Free.
 
