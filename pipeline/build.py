@@ -56,9 +56,11 @@ SOURCE_WEIGHT = {
     "cins": 0.45,
     "binarydefense": 0.45,
     "greensnow": 0.40,
+    "botvrij_domain": 0.60,
+    "botvrij_sha256": 0.60,
 }
-HALF_LIFE_DAYS = {"ip": 14, "cidr": 90, "url": 7}
-TTL_DAYS = {"ip": 45, "cidr": 180, "url": 14}
+HALF_LIFE_DAYS = {"ip": 14, "cidr": 90, "url": 7, "domain": 30, "sha256": 60}
+TTL_DAYS = {"ip": 45, "cidr": 180, "url": 14, "domain": 90, "sha256": 180}
 KEEP_IN_HISTORY_MIN_BASE = 40
 MAX_EXPORTED_IOCS = 6000
 IPSUM_MIN_LEVEL = 3
@@ -111,6 +113,18 @@ FEEDS = {
         "url": "https://blocklist.greensnow.co/greensnow.txt",
         "kind": "Brute force and scanning sources",
         "license": "Free for use, see GreenSnow terms",
+    },
+    "botvrij_domain": {
+        "name": "Botvrij.eu domains",
+        "url": "https://www.botvrij.eu/data/ioclist.domain",
+        "kind": "Malicious domains from analysed incidents",
+        "license": "Free for use, see botvrij.eu",
+    },
+    "botvrij_sha256": {
+        "name": "Botvrij.eu file hashes",
+        "url": "https://www.botvrij.eu/data/ioclist.sha256",
+        "kind": "SHA-256 hashes of malware samples",
+        "license": "Free for use, see botvrij.eu",
     },
     "blocklist_de": {
         "name": "blocklist.de",
@@ -219,6 +233,41 @@ def parse_openphish(raw: bytes):
     return rows
 
 
+_DOM = re.compile(r"^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
+_SHA = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _report(note: str):
+    """Botvrij lines look like 'value # domain - Report title (123)'. Keep the report title."""
+    t = note.split(" - ", 1)[1] if " - " in note else ""
+    t = re.sub(r"\s*\(\d+\)\s*$", "", t).strip()
+    return {"report": t[:140]} if t else {}
+
+
+def parse_domains(raw: bytes):
+    rows = []
+    for line in raw.decode("utf-8", "replace").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        val, _, note = line.partition(" # ")
+        d = val.strip().lower()
+        if _DOM.match(d):
+            rows.append({"value": d, "type": "domain", "conf": 1.0, "strong": True, "meta": _report(note)})
+    return rows
+
+
+def parse_sha256(raw: bytes):
+    rows = []
+    for line in raw.decode("utf-8", "replace").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        val, _, note = line.partition(" # ")
+        h = val.strip().lower()
+        if _SHA.match(h):
+            rows.append({"value": h, "type": "sha256", "conf": 1.0, "strong": True, "meta": _report(note)})
+    return rows
+
+
 def parse_ipsum(raw: bytes):
     rows = []
     for line in raw.decode("utf-8", "replace").splitlines():
@@ -251,6 +300,7 @@ PARSERS = {
     "feodo": parse_feodo, "spamhaus_drop": parse_drop, "openphish": parse_openphish,
     "ipsum": parse_ipsum, "et_compromised": parse_iplist, "blocklist_de": parse_iplist,
     "cins": parse_iplist, "binarydefense": parse_iplist, "greensnow": parse_iplist,
+    "botvrij_domain": parse_domains, "botvrij_sha256": parse_sha256,
 }
 
 
@@ -378,7 +428,13 @@ def score_iocs(per_feed: dict, history: dict, today: dt.date):
         new_hist[hkey] = h
 
     out.sort(key=lambda x: (-x["s"], -x["n"], x["v"]))
-    return out[:MAX_EXPORTED_IOCS], new_hist
+    # Rare types (domains, hashes) would be crowded out by thousands of IPs, so they always get a place.
+    rare = [x for x in out if x["t"] in ("domain", "sha256")][:1500]
+    keep = {id(x) for x in rare}
+    rest = [x for x in out if id(x) not in keep][:max(0, MAX_EXPORTED_IOCS - len(rare))]
+    merged = rest + rare
+    merged.sort(key=lambda x: (-x["s"], -x["n"], x["v"]))
+    return merged, new_hist
 
 
 # --------------------------------------------------------------------------
@@ -620,11 +676,15 @@ def write_stix(iocs, kev, actors, now):
     objs = [{"type": "identity", "spec_version": "2.1", "id": me, "created": "2026-01-01T00:00:00.000Z",
              "modified": "2026-01-01T00:00:00.000Z", "name": "KRYPTIK", "identity_class": "system",
              "description": "Open source threat intelligence built from public feeds."}]
-    sel = sorted((i for i in iocs if i["t"] in ("ip", "cidr", "url") and i["s"] >= 40), key=lambda i: -i["s"])[:3000]
+    sel = sorted((i for i in iocs if i["t"] in ("ip", "cidr", "url", "domain", "sha256") and i["s"] >= 40), key=lambda i: -i["s"])[:3000]
     for i in sel:
         v = i["v"]
         if i["t"] == "url":
             pat = f"[url:value = '{_stix_str(v)}']"
+        elif i["t"] == "domain":
+            pat = f"[domain-name:value = '{_stix_str(v)}']"
+        elif i["t"] == "sha256":
+            pat = f"[file:hashes.'SHA-256' = '{v}']"
         else:
             kind = "ipv6-addr" if ":" in v else "ipv4-addr"
             pat = f"[{kind}:value = '{v}']"

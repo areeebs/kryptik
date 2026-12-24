@@ -7,7 +7,8 @@
     pressure: "Threat pressure gauge", spark: "Exploited per month chart", topactors: "Highest risk threat groups", countries: "Countries in the news", industries: "Industries in the news",
     stories: "News and stories", kev: "Newly exploited vulnerabilities", vendor: "Vendor or product watch", actor: "Threat actor watch",
     rss: "Your own RSS or Atom feed", note: "Note (supports **bold**, links and lists)", links: "Link list", checklist: "Checklist",
-    stat: "Big number", countdown: "Countdown", clock: "World clock", lookup: "Quick lookup box", embed: "Embed a web page", image: "Image"
+    stat: "Big number", countdown: "Countdown", clock: "World clock", lookup: "Quick lookup box", embed: "Embed a web page", image: "Image",
+    newioc: "New indicators (last 24 hours)", toptech: "Techniques in new exploits", ransom: "Ransomware linked vulnerabilities", feedhealth: "Source health", patch: "Patch Tuesday countdown"
   };
   var COLORS = { "": "None", "#ff2e3f": "Red", "#3f8cff": "Blue", "#f2b230": "Amber", "#34c77b": "Green", "#b46bff": "Purple", "#ff7ab6": "Pink" };
   var WIDTHS = { 3: "Small", 4: "Third", 6: "Half", 8: "Two thirds", 12: "Full width" };
@@ -83,6 +84,29 @@
       case "topactors": el.innerHTML = G.Risk.widgets.topactors(D, n); break;
       case "countries": el.innerHTML = G.Risk.widgets.bars(D, "co", n); break;
       case "industries": el.innerHTML = G.Risk.widgets.bars(D, "in", n); break;
+      case "newioc": {
+        var since = new Date(Date.now() - 864e5).toISOString().slice(0, 10), nl = (D.iocs || []).filter(function (i) { return i.f >= since; }).sort(function (a, b) { return b.s - a.s; }).slice(0, n);
+        el.innerHTML = nl.length ? nl.map(function (i) { return '<div class="rule"><span class="sev ' + esc(i.b) + '">' + esc(i.b) + '</span><b class="mono" style="word-break:break-all">' + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : i.v) + '</b><small>' + esc(i.t) + " · " + i.s + "</small></div>"; }).join("") : '<p class="muted">No indicators first seen in the last 24 hours.</p>'; break;
+      }
+      case "toptech": {
+        var cnt = {}, nm = {}; D.kev.forEach(function (k) { if (k.tech && k.days != null && k.days <= 30) cnt[k.tech] = (cnt[k.tech] || 0) + 1; }); D.techniques.forEach(function (t) { nm[t.id] = t.name; });
+        var ks = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, n), mx = ks.length ? cnt[ks[0]] : 1;
+        el.innerHTML = ks.length ? ks.map(function (id) { return '<a class="pk" href="#/hunts/' + esc(id) + '"><span>' + esc(id) + " " + esc(nm[id] || "") + '</span><i><b style="width:' + (cnt[id] / mx * 100) + '%"></b></i><em>' + cnt[id] + "</em></a>"; }).join("") + '<p class="muted" style="margin-top:8px">Counted from vulnerabilities CISA added in the last 30 days.</p>' : '<p class="muted">Nothing added in the last 30 days.</p>'; break;
+      }
+      case "ransom": {
+        var rl = D.kev.filter(function (k) { return k.ransom && k.days != null; }).sort(function (a, b) { return a.days - b.days; }).slice(0, n);
+        el.innerHTML = rl.length ? rl.map(function (k) { return li(k.id + " " + (k.name || ""), "#/vulns/" + k.id, k.days + " d ago"); }).join("") : '<p class="muted">None.</p>'; break;
+      }
+      case "feedhealth": {
+        var ns = (D.summary.news_sources || []), fd = D.summary.feeds || [], okN = ns.filter(function (x) { return x.ok && x.count; }).length, qt = ns.filter(function (x) { return x.ok && !x.count; }).length, dn = ns.filter(function (x) { return !x.ok; }).concat(fd.filter(function (x) { return !x.ok; }));
+        el.innerHTML = '<div class="det"><div class="big">' + okN + '<small> / ' + ns.length + '</small></div><div><b>news sources reporting</b><div class="muted">' + qt + ' quiet, ' + dn.length + ' down</div></div></div>' + (dn.length ? '<p class="muted">Down: ' + dn.map(function (x) { return esc(x.name); }).join(", ") + "</p>" : '<p class="muted">Indicator feeds: ' + fd.filter(function (x) { return x.ok; }).length + " of " + fd.length + " reporting.</p>"); break;
+      }
+      case "patch": {
+        var nowD = new Date(), pt = null;
+        for (var mo = 0; mo < 3 && !pt; mo++) { var d0 = new Date(Date.UTC(nowD.getUTCFullYear(), nowD.getUTCMonth() + mo, 1, 17, 0, 0)); d0.setUTCDate(1 + ((2 - d0.getUTCDay() + 7) % 7) + 7); if (d0 > nowD) pt = d0; }
+        var left = Math.max(0, pt - nowD), dd = Math.floor(left / 864e5), hh = Math.floor(left % 864e5 / 36e5);
+        el.innerHTML = '<div class="det"><div class="big">' + dd + '<small> days ' + hh + " h</small></div><div><b>until Patch Tuesday</b><div class=\"muted\">" + esc(pt.toUTCString().slice(0, 16)) + ", Microsoft releases fixes around 17:00 UTC</div></div></div>"; break;
+      }
       case "note": el.innerHTML = o.text ? md(o.text) : '<p class="muted">Open settings to write a note.</p>'; break;
       case "links":
         var ls = (o.text || "").split("\n").map(function (r) { var p = r.split("|"); return { t: (p[0] || "").trim(), u: safeUrl(p[1]) }; }).filter(function (x) { return x.t && x.u; });
@@ -145,7 +169,7 @@
     function draw() {
       var b = board(), cfg = S.cfg, accent = cfg.accent || "";
       ctx.view.innerHTML = '<div class="ph"><h1 contenteditable="false">' + esc(cfg.title || "My feed") + '</h1><p>Build any page you like. Add widgets, size them, colour them, drag them into place and point them at your own sources. Saved in this browser only.</p></div>' +
-        '<div class="tags" style="margin-bottom:12px">' + S.boards.map(function (x) { return '<button class="pill' + (x.id === S.active ? " on" : "") + '" data-act="board" data-b="' + x.id + '" type="button">' + esc(x.name) + "</button>"; }).join("") + '<button class="pill" data-act="newboard" type="button">+ New board</button><button class="pill" data-act="renameboard" type="button">Rename</button>' + (S.boards.length > 1 ? '<button class="pill" data-act="delboard" type="button">Delete board</button>' : "") + "</div>" +
+        '<div class="tags" style="margin-bottom:12px">' + S.boards.map(function (x) { return '<button class="pill' + (x.id === S.active ? " on" : "") + '" data-act="board" data-b="' + x.id + '" type="button">' + esc(x.name) + "</button>"; }).join("") + '<button class="pill" data-act="newboard" type="button">+ New board</button><button class="pill" data-act="preset" type="button">+ SOC wall preset</button><button class="pill tvbtn" data-act="tv" type="button">TV mode</button><button class="pill" data-act="renameboard" type="button">Rename</button>' + (S.boards.length > 1 ? '<button class="pill" data-act="delboard" type="button">Delete board</button>' : "") + "</div>" +
         '<div class="filters" style="margin-bottom:14px"><select id="mf-type">' + Object.keys(TYPES).map(function (k) { return '<option value="' + k + '">' + esc(TYPES[k]) + "</option>"; }).join("") + '</select><button class="btn pri" data-act="add" type="button">Add widget</button><button class="btn" data-act="theme" type="button">Page style</button><button class="btn" data-act="export" type="button">Copy setup</button><button class="btn" data-act="import" type="button">Paste setup</button><button class="btn" data-act="reset" type="button">Reset</button></div>' +
         (open.__theme ? '<div class="card" style="margin-bottom:14px"><header><h2>Page style</h2></header><label class="muted">Page title</label><input data-cfg="title" value="' + esc(cfg.title || "") + '" style="width:100%"><label class="muted" style="display:block;margin-top:10px">Accent colour</label><select data-cfg="accent">' + Object.keys(COLORS).map(function (k) { return '<option value="' + k + '"' + (accent === k ? " selected" : "") + ">" + (k ? COLORS[k] : "KRYPTIK red") + "</option>"; }).join("") + '</select><label style="display:block;margin:12px 0"><input type="checkbox" data-cfg="dense"' + (cfg.dense ? " checked" : "") + '> Compact spacing</label><button class="btn pri" data-act="applytheme" type="button">Apply</button></div>' : "") +
         '<div id="mf-grid" style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:' + (cfg.dense ? 10 : 18) + 'px;' + (accent ? "--y:" + accent + ";" : "") + '">' + b.w.map(function (w) {
@@ -159,6 +183,8 @@
       var chk = e.target.closest("[data-chk]");
       if (chk) { var cw = board().w.filter(function (x) { return x.id === chk.closest("[data-id]").getAttribute("data-id"); })[0], idx = +chk.getAttribute("data-chk"); cw.o = cw.o || {}; var dn = cw.o.done || []; var p = dn.indexOf(idx); if (p >= 0) dn.splice(p, 1); else dn.push(idx); cw.o.done = dn; save(S); draw(); return; }
       var bt = e.target.closest("[data-act]"); if (!bt) return; var act = bt.getAttribute("data-act"), card = bt.closest("[data-id]"), id = card && card.getAttribute("data-id"), bd = board(), i = bd.w.findIndex(function (x) { return x.id === id; });
+      if (act === "tv") { startTv(); return; }
+      if (act === "preset") { var pw = function (type, title, w, o, c, h) { return { id: uid(), type: type, title: title, o: o || {}, w: w, c: c || "", h: h || "" }; }; var nb = { id: uid(), name: "SOC wall", w: [pw("stat", "Newly exploited this week", 3, { metric: "kev_week" }, "#ff2e3f"), pw("stat", "Stories in the last day", 3, { metric: "stories24" }, "#3f8cff"), pw("stat", "Critical indicators", 3, { metric: "crit" }, "#f2b230"), pw("patch", "Patch Tuesday", 3, {}, "#34c77b"), pw("pressure", "Threat pressure", 4, {}, "#ff2e3f"), pw("stories", "Top stories", 8, { n: 6 }, ""), pw("kev", "Newly exploited", 4, { n: 6 }, ""), pw("newioc", "New indicators", 4, { n: 6 }, "#f2b230"), pw("toptech", "Techniques in new exploits", 4, { n: 6 }, "#3f8cff"), pw("ransom", "Ransomware linked", 6, { n: 5 }, "#ff7a3d"), pw("topactors", "Highest risk groups", 6, { n: 5 }, ""), pw("feedhealth", "Source health", 4, {}, "")] }; S.boards.push(nb); S.active = nb.id; save(S); draw(); return; }
       if (act === "add") { var t = document.getElementById("mf-type").value, w = { id: uid(), type: t, title: TYPES[t].replace(/ \(.*/, ""), o: { n: 6 }, w: t === "stat" || t === "clock" || t === "countdown" || t === "lookup" ? 4 : 6 }; bd.w.push(w); open[w.id] = ["stories", "kev"].indexOf(t) < 0; }
       else if (act === "del") bd.w.splice(i, 1);
       else if (act === "up" && i > 0) { var x = bd.w[i]; bd.w[i] = bd.w[i - 1]; bd.w[i - 1] = x; }
@@ -188,6 +214,26 @@
       var bd = board(), from = bd.w.findIndex(function (x) { return x.id === dragId; }), to = bd.w.findIndex(function (x) { return x.id === c.getAttribute("data-id"); });
       if (from >= 0 && to >= 0 && from !== to) { var m = bd.w.splice(from, 1)[0]; bd.w.splice(to, 0, m); save(S); } dragId = null; draw();
     };
+    /* TV mode: full screen, no menus, boards rotate and the data refreshes. Press Escape to leave. */
+    var tv = { on: false, a: 0, b: 0, c: 0 };
+    function stopTv() {
+      if (!tv.on) return; tv.on = false; clearInterval(tv.a); clearInterval(tv.b); clearInterval(tv.c);
+      document.body.classList.remove("tv"); [].forEach.call(document.querySelectorAll("#tv-head,#tv-exit"), function (x) { x.remove(); });
+      document.removeEventListener("keydown", tvKey); removeEventListener("hashchange", stopTv);
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () { });
+      if (document.getElementById("mf-grid") || ctx.view) draw();
+    }
+    function tvKey(e) { if (e.key === "Escape") stopTv(); }
+    function startTv() {
+      tv.on = true; document.body.classList.add("tv");
+      try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { }); } catch (e) { }
+      var head = document.createElement("div"); head.id = "tv-head"; ctx.view.parentNode.insertBefore(head, ctx.view);
+      var ex = document.createElement("button"); ex.id = "tv-exit"; ex.type = "button"; ex.textContent = "Exit TV mode (Esc)"; ex.onclick = stopTv; document.body.appendChild(ex);
+      function tick() { var b = board(); head.innerHTML = '<b>KRYPTIK</b><span>' + esc(b ? b.name : "") + '</span><span class="live"><i></i> live</span><em>' + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "</em>"; }
+      tick(); tv.a = setInterval(tick, 1000); tv.b = setInterval(draw, 60000);
+      if (S.boards.length > 1) tv.c = setInterval(function () { var i = S.boards.findIndex(function (x) { return x.id === S.active; }); S.active = S.boards[(i + 1) % S.boards.length].id; draw(); }, 30000);
+      document.addEventListener("keydown", tvKey); addEventListener("hashchange", stopTv); draw();
+    }
     draw();
   }
   window.MyFeed = { render: render, md: md };

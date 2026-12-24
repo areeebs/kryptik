@@ -694,3 +694,21 @@ html[dir=rtl] select:not([multiple]){padding-right:14px!important;padding-left:3
 .advbox .tags{margin-top:10px;gap:6px}
 .advp{border-color:color-mix(in srgb,var(--c) 45%,transparent)}
 .advp b{color:var(--c);font-weight:700;margin-left:4px}
+
+.livebadge{display:inline-flex;align-items:center;gap:8px;margin-left:12px;vertical-align:middle;font:600 13px var(--body);letter-spacing:.04em;color:var(--dim);border:1px solid var(--line2);border-radius:14px;padding:3px 12px}
+.livebadge i{width:8px;height:8px;border-radius:50%;background:#3ddc97;box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:lp 2s infinite}
+@keyframes lp{70%{box-shadow:0 0 0 8px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+.filters label{display:inline-flex;align-items:center;gap:8px;color:var(--dim)}
+
+/* TV mode for My feed */
+body.tv .side,body.tv .top{display:none!important}
+body.tv #view{max-width:none;padding:12px 22px 30px;zoom:1.25}
+body.tv #view>*:not(#mf-grid){display:none}
+body.tv .main-col{width:100%}
+#tv-head{display:flex;align-items:center;gap:18px;padding:14px 26px;border-bottom:1px solid var(--line2);font:600 20px var(--body)}
+#tv-head b{font:800 26px var(--disp);letter-spacing:.2em;color:var(--y)}
+#tv-head span{color:var(--dim)}#tv-head em{margin-left:auto;font:600 26px ui-monospace,Menlo,monospace;font-style:normal}
+#tv-head .live{display:inline-flex;align-items:center;gap:8px;font-size:15px}#tv-head .live i{width:9px;height:9px;border-radius:50%;background:#3ddc97;animation:lp 2s infinite}
+#tv-exit{position:fixed;right:14px;bottom:14px;z-index:90;opacity:.25;transition:opacity .2s;background:rgba(0,0,0,.6);color:#fff;border:1px solid var(--line2);border-radius:4px;padding:8px 14px;font:inherit;cursor:pointer}
+#tv-exit:hover,body.tv:hover #tv-exit{opacity:1}
+.tvbtn{border-color:var(--y)!important;color:var(--y)}

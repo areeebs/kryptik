@@ -347,16 +347,18 @@
 
   /* ---------- IOCS ---------- */
   function iocs() {
-    var all = D.iocs, st = { q: "", t: "", b: "", s: "", st: "", min: 0, defang: true, sort: "s", dir: -1, p: 0 }, PER = 50;
+    var all = D.iocs, st = { q: "", t: "", b: "", s: "", st: "", min: 0, defang: true, sort: "s", dir: -1, p: 0, nw: false, rp: false }, PER = 50;
     var feeds = {}; D.summary.feeds.forEach(function (f) { feeds[f.id] = f; });
-    view.innerHTML = '<div class="ph"><h1>Indicators</h1><p>Scored by how many independent sources agree and how fresh the sighting is. An indicator that drops out of every feed decays and then expires. A listing is something to investigate, not proof of compromise.</p></div>' +
+    view.innerHTML = '<div class="ph"><h1>Indicators <span class="livebadge" id="i-live"><i></i> live</span></h1><p>Scored by how many independent sources agree and how fresh the sighting is. An indicator that drops out of every feed decays and then expires. A listing is something to investigate, not proof of compromise.</p></div>' +
       '<div class="grid g3"><div class="card"><header><h2>By severity</h2></header>' + C.donut(["critical", "high", "medium"].map(function (b, i) { return { label: b, value: D.summary.by_band[b] || 0, color: ["#ff2e3f", "#ff7ab6", "#ff2e3f"][i] }; }), { size: 150, center: { big: fmt(all.length), small: "indicators" } }) + '</div><div class="card"><header><h2>By source</h2></header>' + C.bars(Object.keys(D.summary.by_source).map(function (s, i) { return { label: (feeds[s] || {}).name || s, value: D.summary.by_source[s], color: PAL[i % 5] }; })) + '</div><div class="card"><header><h2>Take them with you</h2></header><p class="muted" style="margin-bottom:12px">Load these straight into your tools. They refresh with every run.</p><div class="row"><a class="btn" href="exports/sentinel_watchlist_ips.csv">Sentinel watchlist (IPs)</a><a class="btn" href="exports/sentinel_watchlist_urls.csv">Sentinel watchlist (URLs)</a><a class="btn" href="exports/secops_reference_ips.txt">SecOps list (IPs)</a><a class="btn" href="exports/secops_reference_urls.txt">SecOps list (URLs)</a></div></div></div>' +
-      '<div class="filters mt"><input type="search" id="i-q" placeholder="IP, URL fragment"><select id="i-t"><option value="">All types</option><option value="ip">IP</option><option value="cidr">CIDR</option><option value="url">URL</option></select><select id="i-b"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option></select><select id="i-s"><option value="">All sources</option>' + Object.keys(D.summary.by_source).map(function (s) { return '<option value="' + s + '">' + esc((feeds[s] || {}).name || s) + "</option>"; }).join("") + '</select><label>Min score <input type="range" id="i-m" min="0" max="100" value="0"><span id="i-mv">0</span></label><label><input type="checkbox" id="i-d" checked> Defang URLs</label><button class="btn" id="i-csv">Export filtered CSV</button><span class="muted" id="i-c"></span></div>' +
+      '<div class="filters mt"><input type="search" id="i-q" placeholder="Search an IP, domain, URL, hash or report name"><select id="i-t"><option value="">All types</option><option value="ip">IP address</option><option value="cidr">Network range</option><option value="url">URL</option><option value="domain">Domain</option><option value="sha256">File hash</option></select><select id="i-b"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option></select><select id="i-s"><option value="">All sources</option>' + Object.keys(D.summary.by_source).map(function (s) { return '<option value="' + s + '">' + esc((feeds[s] || {}).name || s) + "</option>"; }).join("") + '</select><label>Min score <input type="range" id="i-m" min="0" max="100" value="0"><span id="i-mv">0</span></label><label><input type="checkbox" id="i-n"> New in the last 24 hours</label><label><input type="checkbox" id="i-r"> Linked to a report</label><label><input type="checkbox" id="i-d" checked> Defang URLs</label><button class="btn" id="i-csv">Export filtered CSV</button><span class="muted" id="i-c"></span></div>' +
       '<div class="tbl-wrap"><table><thead><tr><th class="s" data-k="v">Indicator</th><th>Type</th><th class="s" data-k="s">Score</th><th>Severity</th><th>Sources</th><th class="s" data-k="l">Last seen</th></tr></thead><tbody id="i-b2"></tbody></table></div><div class="pager"><button class="btn" id="i-prev">Previous</button><span id="i-pg"></span><button class="btn" id="i-next">Next</button></div>';
+    var since24 = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    $("#i-live").title = "Updated " + ago(D.summary.generated) + ". Rebuilt every hour."; $("#i-live").appendChild(document.createTextNode(" · updated " + ago(D.summary.generated)));
     function dfg(v, t) { return st.defang && t === "url" ? v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : v; }
     function filtered() {
       var q = st.q.toLowerCase();
-      var l = all.filter(function (i) { return (!q || i.v.toLowerCase().indexOf(q) >= 0) && (!st.t || i.t === st.t) && (!st.b || i.b === st.b) && (!st.s || i.src.indexOf(st.s) >= 0) && i.s >= st.min; });
+      var l = all.filter(function (i) { return (!q || i.v.toLowerCase().indexOf(q) >= 0 || (((i.m || {}).report || "").toLowerCase().indexOf(q) >= 0)) && (!st.nw || i.f >= since24) && (!st.rp || (i.m || {}).report) && (!st.t || i.t === st.t) && (!st.b || i.b === st.b) && (!st.s || i.src.indexOf(st.s) >= 0) && i.s >= st.min; });
       var k = st.sort; l.sort(function (a, b) { return (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * st.dir; }); return l;
     }
     function draw() {
@@ -370,16 +372,80 @@
     bind("#i-q", "q"); bind("#i-t", "t"); bind("#i-b", "b"); bind("#i-s", "s");
     $("#i-m").oninput = function () { st.min = +this.value; $("#i-mv").textContent = this.value; st.p = 0; draw(); };
     $("#i-d").onchange = function () { st.defang = this.checked; draw(); };
+    $("#i-n").onchange = function () { st.nw = this.checked; st.p = 0; draw(); };
+    $("#i-r").onchange = function () { st.rp = this.checked; st.p = 0; draw(); };
     $("#i-prev").onclick = function () { st.p--; draw(); }; $("#i-next").onclick = function () { st.p++; draw(); };
     $$("th.s").forEach(function (th) { th.onclick = function () { var k = th.dataset.k; if (st.sort === k) st.dir *= -1; else { st.sort = k; st.dir = -1; } draw(); }; });
     $("#i-csv").onclick = function () { var l = filtered(); download("kryptik_indicators.csv", "indicator,type,score,severity,sources,last_seen\n" + l.map(function (i) { return [i.v, i.t, i.s, i.b, i.src.join("|"), i.l].map(function (x) { var s = String(x); return /^[=+\-@]/.test(s) ? "'" + s : s; }).join(","); }).join("\n"), "text/csv"); toast(fmt(l.length) + " rows exported"); };
   }
+  /* Query templates for one indicator, in the languages SOC teams use. Field names differ per environment, so these are starting points. */
+  function q1(v) { return String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"'); }
+  function iocQueries(i) {
+    var v = q1(i.v), t = i.t, host = "";
+    if (t === "url") { try { host = new URL(i.v).hostname; } catch (e) { host = ""; } }
+    var Q = [];
+    if (t === "ip") Q = [
+      ["KQL (Sentinel, Defender)", 'let ioc = "' + v + '";\nunion isfuzzy=true\n  (CommonSecurityLog | where DestinationIP == ioc or SourceIP == ioc | project TimeGenerated, Source="Firewall", SourceIP, DestinationIP, DeviceVendor),\n  (DeviceNetworkEvents | where RemoteIP == ioc or LocalIP == ioc | project TimeGenerated, Source="Defender", DeviceName, RemoteIP, RemotePort, InitiatingProcessFileName),\n  (SigninLogs | where IPAddress == ioc | project TimeGenerated, Source="Entra sign in", UserPrincipalName, IPAddress, ResultType)\n| sort by TimeGenerated desc'],
+      ["Splunk SPL", 'index=* (src_ip="' + v + '" OR dest_ip="' + v + '" OR src="' + v + '" OR dest="' + v + '")\n| stats count earliest(_time) as first latest(_time) as last by index, sourcetype, src_ip, dest_ip\n| convert ctime(first) ctime(last)'],
+      ["Elastic (KQL)", 'source.ip: "' + v + '" or destination.ip: "' + v + '" or related.ip: "' + v + '"'],
+      ["CrowdStrike LogScale", '#event_simpleName=NetworkConnectIP4 RemoteAddressIP4="' + v + '"\n| groupBy([ComputerName, RemoteAddressIP4, RemotePort])'],
+      ["QRadar AQL", "SELECT DATEFORMAT(starttime,'YYYY-MM-dd HH:mm:ss') AS time, sourceip, destinationip, LOGSOURCENAME(logsourceid) AS logsource FROM events WHERE sourceip='" + v + "' OR destinationip='" + v + "' LAST 7 DAYS"]];
+    else if (t === "cidr") Q = [
+      ["KQL (Sentinel, Defender)", 'let range = "' + v + '";\nunion isfuzzy=true\n  (DeviceNetworkEvents | where ipv4_is_in_range(RemoteIP, range) | project TimeGenerated, DeviceName, RemoteIP, RemotePort),\n  (CommonSecurityLog | where ipv4_is_in_range(DestinationIP, range) | project TimeGenerated, SourceIP, DestinationIP)\n| sort by TimeGenerated desc'],
+      ["Splunk SPL", 'index=* | where cidrmatch("' + v + '", dest_ip) OR cidrmatch("' + v + '", src_ip)\n| stats count by index, sourcetype, src_ip, dest_ip'],
+      ["Elastic (KQL)", 'destination.ip: "' + v + '" or source.ip: "' + v + '"'],
+      ["CrowdStrike LogScale", '#event_simpleName=NetworkConnectIP4\n| cidr(RemoteAddressIP4, subnet="' + v + '")\n| groupBy([ComputerName, RemoteAddressIP4])'],
+      ["QRadar AQL", "SELECT sourceip, destinationip, LOGSOURCENAME(logsourceid) FROM events WHERE INCIDR('" + v + "', destinationip) LAST 7 DAYS"]];
+    else if (t === "domain") Q = [
+      ["KQL (Sentinel, Defender)", 'let ioc = "' + v + '";\nunion isfuzzy=true\n  (DnsEvents | where Name == ioc or Name endswith strcat(".", ioc) | project TimeGenerated, Source="DNS", Computer, ClientIP, Name),\n  (DeviceNetworkEvents | where RemoteUrl has ioc | project TimeGenerated, Source="Defender", DeviceName, RemoteUrl, InitiatingProcessFileName),\n  (UrlClickEvents | where Url has ioc | project TimeGenerated, Source="Email click", AccountUpn, Url)\n| sort by TimeGenerated desc'],
+      ["Splunk SPL", 'index=* (query="' + v + '" OR query="*.' + v + '" OR url="*' + v + '*" OR dest_host="' + v + '")\n| stats count by index, sourcetype, src_ip, query, url'],
+      ["Elastic (KQL)", 'dns.question.name: "' + v + '" or url.domain: "' + v + '" or destination.domain: "' + v + '"'],
+      ["CrowdStrike LogScale", '#event_simpleName=DnsRequest DomainName="' + v + '"\n| groupBy([ComputerName, DomainName])'],
+      ["QRadar AQL", "SELECT DATEFORMAT(starttime,'YYYY-MM-dd HH:mm:ss') AS time, sourceip, URL FROM events WHERE URL ILIKE '%" + v + "%' LAST 7 DAYS"]];
+    else if (t === "url") Q = [
+      ["KQL (Sentinel, Defender)", 'let ioc = "' + v + '";\nunion isfuzzy=true\n  (DeviceNetworkEvents | where RemoteUrl == ioc or RemoteUrl has "' + q1(host) + '" | project TimeGenerated, DeviceName, RemoteUrl, InitiatingProcessFileName),\n  (UrlClickEvents | where Url == ioc | project TimeGenerated, AccountUpn, Url, ActionType),\n  (EmailUrlInfo | where Url == ioc | project TimeGenerated, NetworkMessageId, Url)\n| sort by TimeGenerated desc'],
+      ["Splunk SPL", 'index=* (url="' + v + '" OR uri="' + v + '")\n| stats count by index, sourcetype, src_ip, url'],
+      ["Elastic (KQL)", 'url.full: "' + v + '"'],
+      ["CrowdStrike LogScale", '#event_simpleName=DnsRequest DomainName="' + q1(host) + '"\n| groupBy([ComputerName, DomainName])'],
+      ["QRadar AQL", "SELECT DATEFORMAT(starttime,'YYYY-MM-dd HH:mm:ss') AS time, sourceip, URL FROM events WHERE URL='" + v + "' LAST 7 DAYS"]];
+    else if (t === "sha256") Q = [
+      ["KQL (Sentinel, Defender)", 'let ioc = "' + v + '";\nunion isfuzzy=true\n  (DeviceFileEvents | where SHA256 == ioc | project TimeGenerated, DeviceName, FileName, FolderPath, ActionType),\n  (DeviceProcessEvents | where SHA256 == ioc | project TimeGenerated, DeviceName, FileName, ProcessCommandLine),\n  (EmailAttachmentInfo | where SHA256 == ioc | project TimeGenerated, SenderFromAddress, FileName)\n| sort by TimeGenerated desc'],
+      ["Splunk SPL", 'index=* (file_hash="' + v + '" OR SHA256="' + v + '" OR sha256="' + v + '")\n| stats count by index, sourcetype, host, file_name'],
+      ["Elastic (KQL)", 'file.hash.sha256: "' + v + '" or process.hash.sha256: "' + v + '"'],
+      ["CrowdStrike LogScale", 'SHA256HashData="' + v + '"\n| groupBy([ComputerName, FileName, SHA256HashData])'],
+      ["QRadar AQL", "SELECT DATEFORMAT(starttime,'YYYY-MM-dd HH:mm:ss') AS time, sourceip, \"SHA256 Hash\" FROM events WHERE \"SHA256 Hash\"='" + v + "' LAST 7 DAYS"]];
+    var yl = { ip: '$e.target.ip = "' + v + '" or $e.principal.ip = "' + v + '"', cidr: 'net.ip_in_range_cidr($e.target.ip, "' + v + '") or net.ip_in_range_cidr($e.principal.ip, "' + v + '")', domain: '$e.network.dns.questions.name = "' + v + '" or $e.target.hostname = "' + v + '"', url: '$e.target.url = "' + v + '"', sha256: '$e.target.file.sha256 = "' + v + '" or $e.principal.process.file.sha256 = "' + v + '"' }[t];
+    if (yl) Q.splice(1, 0, ["YARA-L (Google SecOps)", 'rule kryptik_ioc_match {\n  meta:\n    author = "kryptik"\n    severity = "MEDIUM"\n  events:\n    ' + yl + '\n  condition:\n    $e\n}']);
+    return Q;
+  }
+  function tokens(t) { var o = {}; String(t || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).forEach(function (w) { if (w.length >= 4 && ["with", "that", "this", "from", "targeting", "campaign", "delivers", "lives", "microsoft", "store", "attack", "malware", "phishing"].indexOf(w) < 0) o[w] = 1; }); return Object.keys(o); }
   function iocDrawer(key) {
     var p = key.split("|"), i = D.iocs.filter(function (x) { return x.t === p[0] && x.v === p.slice(1).join("|"); })[0]; if (!i) return;
-    var hk = i.t === "url" ? D.hunts.ioc.url : D.hunts.ioc.ip;
-    openDrawer('<div class="tags"><span class="sev ' + esc(i.b) + '">' + esc(i.b) + "</span>" + pill(i.t) + pill(i.st, i.st === "active" ? "grn" : "yel") + "</div><h2 class=\"mono\" style=\"word-break:break-all;font-size:22px\">" + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : i.v) + '</h2><div class="facts"><div class="fact"><span>Score</span><span>' + i.s + ' out of 100</span></div><div class="fact"><span>Sources</span><span>' + esc(i.src.join(", ")) + '</span></div><div class="fact"><span>First seen</span><span>' + esc(i.f) + '</span></div><div class="fact"><span>Last seen</span><span>' + esc(i.l) + "</span></div></div>" +
-      '<section><h4>Find it in your logs</h4><div class="tabs" data-tabs><button class="on" data-t="kql">KQL (Sentinel)</button><button data-t="yaral">YARA-L (SecOps)</button></div><div data-pane="kql">' + code(hk.kql) + '</div><div data-pane="yaral" hidden>' + code(hk.yaral) + '</div><p class="muted">Load the exported watchlist first. See the Indicators page.</p></section>', null);
+    var m = i.m || {}, feedName = {}; D.summary.feeds.forEach(function (f) { feedName[f.id] = f.name; });
+    var host = ""; if (i.t === "url") { try { host = new URL(i.v).hostname; } catch (e) { } } else if (i.t === "domain") host = i.v;
+    // Stories that name this indicator or its report
+    var val = i.v.toLowerCase(), repT = tokens(m.report), said = [], rel = [];
+    (D.news.items || []).forEach(function (n) {
+      var tx = (n.t + " " + (n.x || "")).toLowerCase();
+      if (val.length > 5 && tx.indexOf(val) >= 0 || (host && host.length > 5 && tx.indexOf(host) >= 0)) said.push(n);
+      else if (repT.length >= 2) { var hit = repT.filter(function (w) { return tx.indexOf(w) >= 0; }).length; if (hit >= 2 && hit >= repT.length * .6) rel.push(n); }
+    });
+    // Groups known to use the malware family, from ATT&CK software lists
+    var fam = String(m.malware || "").toLowerCase(), grp = fam.length > 2 ? D.actors.filter(function (a) { return (a.software || []).some(function (s) { return String(s.name).toLowerCase() === fam; }); }) : [];
+    var rows = '<div class="facts"><div class="fact"><span>Score</span><span>' + i.s + ' out of 100</span></div><div class="fact"><span>Listed by</span><span>' + esc(i.src.map(function (s) { return feedName[s] || s; }).join(", ")) + '</span></div><div class="fact"><span>First seen</span><span>' + esc(i.f) + '</span></div><div class="fact"><span>Last seen</span><span>' + esc(i.l) + "</span></div>" +
+      (m.malware ? '<div class="fact"><span>Malware family</span><span>' + esc(m.malware) + "</span></div>" : "") + (m.report ? '<div class="fact"><span>From the report</span><span>' + esc(m.report) + "</span></div>" : "") + (m.lists ? '<div class="fact"><span>Blocklists</span><span>' + esc(m.lists) + " public lists</span></div>" : "") + "</div>";
+    var ctx = "";
+    if (grp.length) ctx += '<section><h4>Groups known to use ' + esc(m.malware) + '</h4><div class="tags">' + grp.slice(0, 12).map(function (a) { return pill(a.name, "blu", "#/actors/" + a.id); }).join("") + '</div><p class="muted">From the MITRE ATT&amp;CK software list. It shows who has used the family, not who owns this address.</p></section>';
+    if (said.length) ctx += "<section><h4>Named in recent stories</h4>" + said.slice(0, 5).map(function (n) { return '<div class="rule"><b>' + ext(n.u, esc(n.t), "") + "</b><small>" + esc((IDX.src[n.s] || {}).name || n.s) + " · " + ago(n.d) + "</small></div>"; }).join("") + "</section>";
+    if (rel.length) ctx += "<section><h4>Stories about the same report</h4>" + rel.slice(0, 4).map(function (n) { return '<div class="rule"><b>' + ext(n.u, esc(n.t), "") + "</b><small>" + esc((IDX.src[n.s] || {}).name || n.s) + " · " + ago(n.d) + "</small></div>"; }).join("") + "</section>";
+    if (m.report && !said.length && !rel.length) ctx += '<section><h4>From the report</h4><p class="muted">' + esc(m.report) + '</p><div class="row">' + ext("https://www.google.com/search?q=" + encodeURIComponent(m.report + " IOC"), "Search for this report", "btn") + "</div></section>";
+    if (!ctx) ctx = '<section><p class="muted">KRYPTIK found no named group, report or story for this indicator. Blocklist feeds list addresses without saying who is behind them, so this is a lead to investigate, not an attribution.</p></section>';
+    var links = '<div class="row" style="margin:10px 0">' + (i.t === "ip" ? '<a class="btn" href="#/lookup/' + encodeURIComponent(i.v) + '">Full lookup</a>' : "") + (host ? '<a class="btn" href="#/lookup/' + encodeURIComponent(host) + '">Look up ' + esc(host) + "</a>" : "") + (i.t === "sha256" ? ext("https://www.virustotal.com/gui/file/" + i.v, "VirusTotal", "btn") + ext("https://bazaar.abuse.ch/browse.php?search=sha256%3A" + i.v, "MalwareBazaar", "btn") : "") + "</div>";
+    var Q = iocQueries(i);
+    var tabs = Q.length ? '<section><h4>Find it in your logs</h4><div class="tabs" data-tabs>' + Q.map(function (x, k) { return '<button class="' + (k ? "" : "on") + '" data-t="q' + k + '">' + esc(x[0]) + "</button>"; }).join("") + "</div>" + Q.map(function (x, k) { return '<div data-pane="q' + k + '"' + (k ? " hidden" : "") + ">" + code(x[1], x[0]) + "</div>"; }).join("") + '<p class="muted">Starting points for a single indicator. Table and field names differ per environment. For many indicators at once, use the exported watchlists on the Indicators page.</p></section>' : "";
+    openDrawer('<div class="tags"><span class="sev ' + esc(i.b) + '">' + esc(i.b) + "</span>" + pill(i.t === "sha256" ? "file hash" : i.t) + pill(i.st, i.st === "active" ? "grn" : "yel") + (i.f >= new Date(Date.now() - 864e5).toISOString().slice(0, 10) ? pill("new today", "red") : "") + "</div><h2 class=\"mono\" style=\"word-break:break-all;font-size:22px\">" + esc(i.t === "url" ? i.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : i.v) + "</h2>" + rows + links + ctx + tabs, null);
   }
+
 
   /* ---------- MATRIX ---------- */
   function matrix() {
