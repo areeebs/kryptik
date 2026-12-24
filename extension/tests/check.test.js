@@ -53,6 +53,18 @@ var NOW = Date.parse("2026-12-24T00:00:00Z");
     assert.deepStrictEqual(r.blocklists.listed.sort(), ["DroneBL", "SpamCop"]); assert.strictEqual(r.blocklists.refused, 1);
     assert.strictEqual(r.verdict, "malicious");
   });
+  await t("threat feeds: OpenPhish URL, Feodo IP, DROP range, host match", async function () {
+    var L = { ip: { feodo: ["5.6.7.8"], et_compromised: [], blocklist_de: [] }, cidr: ["9.9.0.0/16"], url: ["http://bad.example/login.php", "http://other.test/x"], ipsum_level: { "5.6.7.8": 4 } };
+    var base = { "internetdb": { ports: [], vulns: [], tags: [] }, "ipwho.is": { success: true }, "dns.google/resolve?name=bad.example": { Status: 0, Answer: [{ type: 1, data: "1.1.1.1" }] }, "dns.google/resolve?name=1": { Status: 3 }, "rdap.org": { events: [{ eventAction: "registration", eventDate: "2020-01-01T00:00:00Z" }, { eventAction: "expiration", eventDate: "2027-01-01T00:00:00Z" }], nameservers: [{ ldhName: "NS1.X.COM" }], status: ["active"], entities: [{ roles: ["registrar"], vcardArray: ["vcard", [["fn", {}, "text", "Reg Inc"]]] }] }, "netintel": NI };
+    var f = mock(base), opt = { fetch: f, now: NOW, netintelUrl: "https://x/netintel", getLookup: function () { return L; } };
+    var a = await C.check("http://bad.example/login.php", opt);
+    assert.ok(a.feeds.indexOf("OpenPhish") >= 0 && a.verdict === "malicious", JSON.stringify(a.signals));
+    assert.strictEqual(a.whois.registrar, "Reg Inc"); assert.deepStrictEqual(a.whois.ns, ["ns1.x.com"]); assert.strictEqual(a.whois.expires, "2027-01-01");
+    var b = await C.check("http://bad.example/other", opt); assert.ok(b.feeds.indexOf("OpenPhish (host)") >= 0);
+    var c = await C.check("5.6.7.8", opt); assert.ok(c.feeds.indexOf("Feodo") >= 0 && c.feeds.some(function (x) { return /IPsum 4/.test(x); }) && c.verdict === "malicious");
+    var d = await C.check("9.9.1.1", opt); assert.ok(d.feeds.indexOf("Spamhaus DROP") >= 0);
+    var e = await C.check("8.8.4.4", opt); assert.strictEqual(e.feeds.length, 0); assert.ok(e.feedsChecked);
+  });
   await t("source failures are reported, not hidden", async function () {
     var r = await C.check("example.com", { fetch: function () { return Promise.reject(new Error("offline")); }, now: NOW, netintelUrl: "https://x/n" });
     assert.ok(r.failed.length >= 2); assert.ok(/did not answer/.test(r.confidenceNote));

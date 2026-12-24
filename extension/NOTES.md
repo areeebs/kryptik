@@ -17,7 +17,8 @@ Load it unpacked: Chrome or Edge, open `chrome://extensions` (or `edge://extensi
 | Permission | Why |
 | --- | --- |
 | `contextMenus` | The "Check with KRYPTIK" item on links and selected text |
-| `storage` | Only to hand a right clicked value to the popup, then it is deleted |
+| `storage` | Hands a right clicked value to the popup (then deleted) and caches KRYPTIK's threat feed file for 6 hours |
+| `clipboardRead` | Only when you press the Paste button in the popup. Chrome shows this as "read data you copy and paste" at install |
 | host: `dns.google`, `internetdb.shodan.io`, `ipwho.is`, `rdap.org` | The lookups. Declared so the browser lets the popup read the replies |
 | host: `areeebs.github.io/kryptik/data/*` | Tor and cloud ranges from `netintel.json` |
 
@@ -27,9 +28,10 @@ No `tabs`, no `activeTab`, no `<all_urls>`, no content scripts, no remote code. 
 
 1. Parse the input (IPv4, IPv6, domain, http or https URL, defanged forms such as `hxxp://a[.]com`).
 2. URL heuristics, the same rules as the KRYPTIK URL analyzer: punycode, raw IP, `@` tricks, shorteners, cheap endings, deep subdomains, long links, http, phishing words.
-3. Domain: A record via dns.google, domain age via RDAP.
-4. IP (given, or the first A record): open ports, CVEs and tags from Shodan InternetDB, owner and place from ipwho.is, five DNS blocklists asked through dns.google, Tor and AWS, Google Cloud, Cloudflare ranges from `netintel.json`.
-5. Score signals (high 3, medium 2, low 1): 5 or more is "Likely malicious", 3 or more "Suspicious signals", otherwise "Minor notes only" or "No signals found".
+3. Domain: A record via dns.google, registration details via RDAP (age, registrar, expiry, nameservers, status).
+4. Threat feeds from KRYPTIK's own `lookup.json`: OpenPhish URLs, Feodo, Emerging Threats compromised IPs, IPsum, Spamhaus DROP, blocklist.de. A listed phishing URL makes the verdict "Likely malicious".
+5. IP (given, or the first A record): open ports, CVEs and tags from Shodan InternetDB, owner and place from ipwho.is, five DNS blocklists asked through dns.google, Tor and AWS, Google Cloud, Cloudflare ranges from `netintel.json`.
+6. Score signals (critical 5, high 3, medium 2, low 1): 5 or more is "Likely malicious", 3 or more "Suspicious signals", otherwise "Minor notes only" or "No signals found".
 
 Honesty rules built into the UI: "No signals found" is never worded as "safe". If a source does not answer, the popup says which one and calls the verdict incomplete. Blocklist and port data for a domain describe the server it points to, not the page. DNSBL replies in 127.255.255.x are refusals, not listings, and are not counted. The verdict is a heuristic, not a reputation database.
 
@@ -51,8 +53,8 @@ No analytics, no accounts, no cookies (`credentials: omit`), no third party scri
 | internetdb.shodan.io | The IP address | IP checks, or the IP a domain points to |
 | ipwho.is | The IP address | Same |
 | rdap.org, then the registry it redirects to | The registrable domain | Domain and URL checks |
-| areeebs.github.io | A request for `netintel.json`, nothing about your input | Every check |
-| urlscan.io, virustotal.com | The host (or URL for VirusTotal) | Only if you click those links |
+| areeebs.github.io | Requests for `netintel.json` and `lookup.json` (threat feeds, cached 6 hours), nothing about your input | Every check |
+| urlscan.io, virustotal.com, abuseipdb.com | The host (or URL for VirusTotal) | Only if you click those links |
 | KRYPTIK lookup page | The checked value in the link | Only if you click the link |
 
 Stored locally: only, for a moment, the value you right clicked. The full URL path and query are not sent to the lookup services, only the host (VirusTotal gets the full URL if you click its link).
@@ -60,10 +62,11 @@ Stored locally: only, for a moment, the value you right clicked. The full URL pa
 ## Testing: what was and was not done
 
 Done:
-- `node extension/tests/check.test.js`: 8 logic tests with mocked network replies (parsing, CIDR, URL heuristics, scoring, blocklist refusal codes, failure reporting, and a check that no request goes to the target or leaks the URL path). All pass.
+- `node extension/tests/check.test.js`: 9 logic tests with mocked network replies (parsing, CIDR, URL heuristics, scoring, blocklist refusal codes, failure reporting, and a check that no request goes to the target or leaks the URL path). All pass.
 - Live run of the checker in Node against the real services for 8.8.8.8, github.com and a bit.ly link: ports, location, blocklists and DNS answered.
 - Popup page in real headless Chrome 159 (loaded from files with a stubbed storage API): rendered a full result from live data for `https://bit.ly/abc`. Screenshot checked by eye.
 - Real Chrome 159, extension loaded unpacked (through the DevTools `Extensions.loadUnpacked` call, because branded Chrome ignores `--load-extension`): the manifest is accepted, including the Firefox `background.scripts` key next to `service_worker`. The service worker ran, the "Check with KRYPTIK" menu item exists, and firing its click handler with a link stored the value and opened the popup window as the fallback, which then ran a live check from inside the extension (so the host permissions work and the stored value was cleared). An earlier note here claimed the worker was registered; that was wrong, it had matched a built in Chrome extension.
+- Real Chrome, popup: IP, domain and URL checks, the Paste button (clipboard read then automatic check), WHOIS style details from RDAP, and a known OpenPhish URL from the live feed (flagged as listed). Opening the KRYPTIK lookup link in a fresh tab shows the guest or Google sign in gate, then lands directly on the lookup for that value.
 - Tor: with the live `netintel.json`, a listed Tor exit address returned "Likely malicious" with the Tor signal.
 - IPv6 live: 2001:4860:4860::8888 and 2606:4700:4700::1111 returned ports and network owner. The popup now says blocklist and range checks are IPv4 only.
 

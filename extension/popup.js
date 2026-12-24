@@ -4,7 +4,17 @@
   var api = typeof browser !== "undefined" ? browser : chrome;
   var CFG = window.KRYPTIK_CONFIG, CHK = window.KryptikCheck;
   var $ = function (id) { return document.getElementById(id); };
-  var busy = false;
+  var busy = false, lastText = "";
+  var LOOKUP_KEY = "kq_lookup", LOOKUP_TTL = 6 * 3600 * 1000;
+  // KRYPTIK threat feeds (OpenPhish, Feodo and others). Cached for 6 hours so most checks need no download.
+  function getLookup() {
+    return api.storage.local.get(LOOKUP_KEY).then(function (o) {
+      var c = o && o[LOOKUP_KEY]; if (c && Date.now() - c.t < LOOKUP_TTL) return c.d;
+      return fetch(CFG.lookupDataUrl, { credentials: "omit" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+        var w = {}; w[LOOKUP_KEY] = { t: Date.now(), d: d }; return api.storage.local.set(w).catch(function () {}).then(function () { return d; });
+      }).catch(function () { return c ? c.d : null; });
+    });
+  }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function card(title, cls) { var c = el("div", "card" + (cls ? " " + cls : "")); if (title) c.appendChild(el("h3", null, title)); return c; }
@@ -15,9 +25,11 @@
     if (r.type === "ip") {
       box.appendChild(link("urlscan.io", "https://urlscan.io/ip/" + h));
       box.appendChild(link("VirusTotal", "https://www.virustotal.com/gui/ip-address/" + h));
+      box.appendChild(link("AbuseIPDB", "https://www.abuseipdb.com/check/" + h));
     } else {
       box.appendChild(link("urlscan.io", "https://urlscan.io/domain/" + h));
       box.appendChild(link("VirusTotal", "https://www.virustotal.com/gui/" + (r.type === "url" ? "search/" + encodeURIComponent(r.input) : "domain/" + h)));
+      box.appendChild(link("AbuseIPDB", "https://www.abuseipdb.com/check/" + h));
     }
     return box;
   }
@@ -29,6 +41,8 @@
     var v = card(null, "verdict " + r.verdict);
     v.appendChild(el("div", "v", r.verdictLabel));
     v.appendChild(el("div", "target", r.input));
+    var subs = { clean: r.signals.length ? "Small things worth knowing, nothing alarming." : "", suspicious: "Several warning signs. Be careful and look closer.", malicious: "Strong warning signs from several sources. Do not trust it." };
+    if (subs[r.verdict]) v.appendChild(el("div", "sub", subs[r.verdict]));
     if (r.signals.length) {
       var ul = el("ul"); v.appendChild(ul); ul.style.marginTop = "8px";
       r.signals.forEach(function (s) { var li = el("li"); li.appendChild(el("span", "sev " + s.sev, s.sev)); li.appendChild(document.createTextNode(s.text)); ul.appendChild(li); });
@@ -39,17 +53,22 @@
     if (r.type !== "ip" || r.ports.length) {
       var pc = card("Open ports" + (r.ips.length && r.type !== "ip" ? " on " + r.ips[0] : ""));
       if (r.ports.length) {
-        var box = el("div", "ports");
-        r.ports.slice(0, 24).forEach(function (p) { box.appendChild(el("span", "pill" + (p.risky ? " risky" : ""), p.port + (p.name ? " " + p.name : ""))); });
+        var box = el("div", "ports"), sorted = r.ports.slice().sort(function (a, b) { return (b.risky ? 1 : 0) - (a.risky ? 1 : 0) || a.port - b.port; });
+        sorted.slice(0, 12).forEach(function (p) { box.appendChild(el("span", "pill" + (p.risky ? " risky" : ""), String(p.port))); });
         pc.appendChild(box);
-        if (r.ports.length > 24) pc.appendChild(el("p", "muted", "and " + (r.ports.length - 24) + " more"));
+        if (sorted.length > 12) pc.appendChild(el("p", "muted", "+" + (sorted.length - 12) + " more open ports"));
       } else pc.appendChild(el("p", "muted", "None recorded by Shodan InternetDB."));
       out.appendChild(pc);
     }
 
     var facts = card("Details"), dl = el("dl", "kv"); facts.appendChild(dl);
     function row(k, val) { if (!val) return; dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, val)); }
-    if (r.type !== "ip") row("Domain age", r.age ? r.age.created + " (" + r.age.days + " days)" : "unknown");
+    if (r.type !== "ip") {
+      var w = r.whois;
+      row("Domain age", r.age ? r.age.created + " (" + r.age.days + " days)" : "unknown");
+      if (w) { row("Registrar", w.registrar); row("Expires", w.expires); row("Last changed", w.changed); row("Nameservers", (w.ns || []).join(", ")); row("Status", (w.status || []).join(", ")); }
+    }
+    if (r.feedsChecked) row("Threat feeds", r.feeds.length ? "Listed: " + r.feeds.join(", ") : "No match in OpenPhish, Feodo, IPsum, Spamhaus DROP");
     if (r.type !== "ip" && r.ips.length) row("Resolves to", r.ips.join(", "));
     if (r.blocklists.checked) {
       var n = r.blocklists.listed.length;
@@ -69,6 +88,10 @@
     more.appendChild(el("p", "muted", "This tool does not open the page or run a sandbox. For a remote scan or detonation, use an outside service (opens only when you click):"));
     more.appendChild(scannerLinks(r));
     out.appendChild(more);
+    lastText = "KRYPTIK Quick Check: " + r.input + "\nVerdict: " + r.verdictLabel + (r.signals.length ? "\n" + r.signals.map(function (s) { return "- [" + s.sev + "] " + s.text; }).join("\n") : "") + "\nPorts: " + (r.ports.map(function (p) { return p.port; }).join(", ") || "none recorded") + "\nFull lookup: " + CFG.lookupBase + encodeURIComponent(r.host);
+    var cp = el("button", "copy", "Copy summary"); cp.type = "button";
+    cp.onclick = function () { navigator.clipboard.writeText(lastText).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy failed"; }); };
+    out.appendChild(cp);
   }
 
   function run(value) {
@@ -78,14 +101,16 @@
     busy = true; $("go").disabled = true;
     Promise.resolve().then(function () {
       var out = $("out"); out.textContent = ""; out.appendChild(el("p", "spin", "Checking public sources…"));
-      return CHK.check(parsed, { fetch: window.fetch.bind(window) }).then(render);
+      return CHK.check(parsed, { fetch: window.fetch.bind(window), getLookup: getLookup }).then(render);
     }).catch(function () { $("out").textContent = ""; $("out").appendChild(el("p", "warn", "Something went wrong. Try again.")); })
       .then(function () { busy = false; $("go").disabled = false; });
   }
 
+  $("paste").addEventListener("click", function () {
+    navigator.clipboard.readText().then(function (t) { t = (t || "").trim(); if (!t) return; $("q").value = t.split(/\s+/)[0]; run($("q").value); },
+      function () { $("q").focus(); $("out").textContent = ""; $("out").appendChild(el("p", "warn", "The browser blocked clipboard access. Press Ctrl+V or Cmd+V in the box instead.")); });
+  });
   $("f").addEventListener("submit", function (e) { e.preventDefault(); run($("q").value); });
-  $("priv").addEventListener("click", function (e) { e.preventDefault(); $("privacy").hidden = false; });
-  $("priv-close").addEventListener("click", function () { $("privacy").hidden = true; });
   if (location.search.indexOf("tab") > -1 || window.innerWidth > 500) document.body.classList.add("tab");
 
   // A value sent from the right click menu is checked right away, then cleared.
