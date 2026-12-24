@@ -140,11 +140,23 @@
     if (!url) return Promise.resolve(null);
     return get(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
   }
+  // VPN, proxy and relay detection. "published" means the operator or Tor Project publishes the list; "likely" is a hint only.
+  var VPN_BRANDS = /(nord ?vpn|nord security|express ?vpn|surfshark|proton ?(vpn|ag)|mullvad|windscribe|cyberghost|ipvanish|tunnelbear|private internet access|hide\.me|hotspot shield|hidemyass|purevpn|vyprvpn|opera software)/i;
+  function anonymizers(ranges, tags, net) {
+    var out = [], r = ranges.join(" ");
+    if (/Tor exit/.test(r)) out.push({ kind: "Tor exit node", basis: "Tor Project's published list", sure: true });
+    if (/iCloud Private Relay/.test(r)) out.push({ kind: "Apple iCloud Private Relay", basis: "Apple's published ranges", sure: true });
+    (tags || []).forEach(function (t) { if (/^(vpn|proxy)$/i.test(t)) out.push({ kind: t.toUpperCase() + " server", basis: "Shodan tag, not confirmed", sure: false }); });
+    var text = net ? [net.org, net.isp, net.domain].join(" ") : "", m = VPN_BRANDS.exec(text);
+    if (m) out.push({ kind: "Network owned by " + m[1], basis: "network owner name, a hint only", sure: false });
+    return out;
+  }
   function usageType(ranges) {
     var r = ranges.join(" ");
     if (/Tor/.test(r)) return "Tor exit node";
-    if (/Cloudflare/.test(r)) return "CDN / proxy";
-    if (/AWS|Google Cloud/.test(r)) return "Data center / cloud (" + ranges.filter(function (x) { return !/Tor/.test(x); }).join(", ") + ")";
+    if (/iCloud Private Relay/.test(r)) return "Apple iCloud Private Relay (shared by many real users)";
+    if (/Cloudflare|Fastly/.test(r)) return "CDN / proxy";
+    if (/AWS|Google Cloud|DigitalOcean|Oracle Cloud/.test(r)) return "Data center / cloud (" + ranges.filter(function (x) { return !/Tor/.test(x); }).join(", ") + ")";
     return "";
   }
   function target6(p, ips) { return p.v === 6 ? p.ip : ""; }
@@ -176,6 +188,18 @@
     });
     return { hits: hits, sigs: sigs };
   }
+  // Certificates seen in public Certificate Transparency logs (via Certspotter). Not the certificate the site serves right now.
+  function certInfo(get, host, nowMs) {
+    return get("https://api.certspotter.com/v1/issuances?domain=" + encodeURIComponent(host) + "&include_subdomains=false&expand=issuer&expand=dns_names").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      if (!Array.isArray(j)) throw 0;
+      if (!j.length) return { count: 0 };
+      var sorted = j.slice().sort(function (a, b) { return Date.parse(b.not_before) - Date.parse(a.not_before); }), last = sorted[0], first = sorted[sorted.length - 1];
+      var names = {}; (last.dns_names || []).forEach(function (n) { names[n] = 1; });
+      var days = Math.floor((Date.parse(last.not_after) - nowMs) / 86400000);
+      return { count: j.length, issuer: (last.issuer && (last.issuer.friendly_name || last.issuer.name)) || "", validFrom: String(last.not_before).slice(0, 10), validTo: String(last.not_after).slice(0, 10), daysLeft: days,
+        firstSeen: String(first.not_before).slice(0, 10), names: Object.keys(names).length, wildcard: Object.keys(names).some(function (n) { return n.charAt(0) === "*"; }) };
+    }).catch(function () { return null; });
+  }
   function registrable(host) { // rough: last two labels, three for common second level endings
     var p = host.split("."); if (p.length <= 2) return host;
     return /^(co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2]) && p[p.length - 1].length === 2 ? p.slice(-3).join(".") : p.slice(-2).join(".");
@@ -190,7 +214,7 @@
     var get = makeGet(opts.fetch || G.fetch.bind(G), opts.timeoutMs), now = opts.now || Date.now();
     var signals = [], notes = [], failed = [];
     function sig(sev, text) { signals.push({ sev: sev, text: text }); }
-    var out = { input: p.url || p.host, type: p.type, host: p.host, ports: [], vulns: [], tags: [], age: null, blocklists: { checked: 0, listed: [], refused: 0, failed: 0 }, network: null, ips: [], signals: signals, notes: notes, failed: failed };
+    var out = { input: p.host, url: p.url || "", type: p.type, host: p.host, ports: [], vulns: [], tags: [], age: null, blocklists: { checked: 0, listed: [], refused: 0, failed: 0 }, network: null, ips: [], signals: signals, notes: notes, failed: failed };
 
     if (p.type === "url") urlFlags(p).forEach(function (f) { sig(f[0], f[1]); });
 
@@ -224,6 +248,10 @@
         var a = (N.aws || []).filter(function (c) { return inCidr(first, c[0]); })[0]; if (a) ranges.push("AWS " + a[1]);
         var g = (N.gcp || []).filter(function (c) { return inCidr(first, c[0]); })[0]; if (g) ranges.push("Google Cloud " + g[1]);
         if ((N.cf || []).some(function (c) { return inCidr(first, c); })) ranges.push("Cloudflare");
+        if ((N.icloud || []).some(function (c) { return inCidr(first, c); })) ranges.push("iCloud Private Relay");
+        if ((N.do || []).some(function (c) { return inCidr(first, c); })) ranges.push("DigitalOcean");
+        if ((N.fastly || []).some(function (c) { return inCidr(first, c); })) ranges.push("Fastly");
+        var oc = (N.oracle || []).filter(function (c) { return inCidr(first, c[0]); })[0]; if (oc) ranges.push("Oracle Cloud " + oc[1]);
         if (N.tor && !N.tor.length) notes.push("The Tor exit list is empty in the current KRYPTIK data, so Tor was not checked.");
       } else if (!N) failed.push("network ranges (KRYPTIK data)");
       out.ranges = ranges;
@@ -255,6 +283,7 @@
         }
         if (who === null) failed.push("network owner (ipwho.is)");
         else if (who) { var cn = who.connection || {}; out.network = { country: who.country || "", city: [who.city, who.region].filter(Boolean).join(", "), org: cn.org || cn.isp || "", isp: cn.isp || cn.org || "", asn: cn.asn || "", domain: cn.domain || "", usage: usageType(ranges) }; }
+        out.anon = anonymizers(ranges, out.tags, out.network);
         if (bl) {
           out.blocklists.checked = bl.length;
           bl.forEach(function (x) { if (x.failed) out.blocklists.failed++; else if (x.refused) out.blocklists.refused++; else if (x.listed) out.blocklists.listed.push(x.name); });
@@ -286,6 +315,6 @@
     out.confidenceNote = out.failed.length ? "Some sources did not answer: " + out.failed.join(", ") + ". Treat this verdict as incomplete." : "";
   }
 
-  var API = { score: score, makeGet: makeGet, isIPv4: isIPv4, check: check, parseInput: parseInput, urlFlags: urlFlags, inCidr: inCidr, registrable: registrable, DNSBL: DNSBL };
+  var API = { certInfo: certInfo, score: score, makeGet: makeGet, isIPv4: isIPv4, check: check, parseInput: parseInput, urlFlags: urlFlags, inCidr: inCidr, registrable: registrable, DNSBL: DNSBL };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else G.KryptikCheck = API;
 })(typeof self !== "undefined" ? self : globalThis);

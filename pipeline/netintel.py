@@ -5,7 +5,10 @@ Standard library only.
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
+import ipaddress
 import json
 import urllib.request
 from pathlib import Path
@@ -66,9 +69,56 @@ def cloudflare() -> list[str]:
         return []
 
 
+def icloud_relay() -> list[str]:
+    """Apple publishes the egress ranges of iCloud Private Relay. IPv4 only, merged to keep the file small."""
+    try:
+        nets = []
+        for row in csv.reader(io.StringIO(_get("https://mask-api.icloud.com/egress-ip-ranges.csv", 120).decode())):
+            if row:
+                try:
+                    n = ipaddress.ip_network(row[0], strict=False)
+                except ValueError:
+                    continue
+                if n.version == 4:
+                    nets.append(n)
+        return [str(n) for n in ipaddress.collapse_addresses(nets)]
+    except Exception as e:  # noqa: BLE001
+        print(f"  icloud relay failed: {e}")
+        return []
+
+
+def digitalocean() -> list[str]:
+    try:
+        out = set()
+        for row in csv.reader(io.StringIO(_get("https://digitalocean.com/geo/google.csv").decode())):
+            if row and ":" not in row[0]:
+                out.add(row[0])
+        return sorted(out)
+    except Exception as e:  # noqa: BLE001
+        print(f"  digitalocean failed: {e}")
+        return []
+
+
+def fastly() -> list[str]:
+    try:
+        return json.loads(_get("https://api.fastly.com/public-ip-list")).get("addresses", [])
+    except Exception as e:  # noqa: BLE001
+        print(f"  fastly failed: {e}")
+        return []
+
+
+def oracle() -> list[list[str]]:
+    try:
+        j = json.loads(_get("https://docs.oracle.com/iaas/tools/public_ip_ranges.json"))
+        return [[c["cidr"], r["region"]] for r in j["regions"] for c in r["cidrs"]]
+    except Exception as e:  # noqa: BLE001
+        print(f"  oracle failed: {e}")
+        return []
+
+
 def run(root: Path) -> dict:
-    data = {"tor": tor_exits(), "aws": aws(), "gcp": gcp(), "cf": cloudflare(), "updated": dt.datetime.now(dt.timezone.utc).isoformat()}
+    data = {"tor": tor_exits(), "aws": aws(), "gcp": gcp(), "cf": cloudflare(), "icloud": icloud_relay(), "do": digitalocean(), "fastly": fastly(), "oracle": oracle(), "updated": dt.datetime.now(dt.timezone.utc).isoformat()}
     out = root / "docs" / "data"
     out.mkdir(parents=True, exist_ok=True)
     (out / "netintel.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    return {"tor_exits": len(data["tor"]), "aws_ranges": len(data["aws"]), "gcp_ranges": len(data["gcp"])}
+    return {"tor_exits": len(data["tor"]), "aws_ranges": len(data["aws"]), "gcp_ranges": len(data["gcp"]), "icloud_relay_ranges": len(data["icloud"]), "do_ranges": len(data["do"]), "oracle_ranges": len(data["oracle"])}

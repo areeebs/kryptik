@@ -28,6 +28,28 @@ var NOW = Date.parse("2026-12-24T00:00:00Z");
     assert.strictEqual(C.parseInput("[2001:db8::1]:443").type, "ip"); assert.strictEqual(C.parseInput("mailto:a@b.com").type, "email"); assert.strictEqual(C.parseInput("example.com:8080").host, "example.com");
     assert.strictEqual(C.parseInput("bücher.de").host, "xn--bcher-kva.de"); assert.strictEqual(C.parseInput("8.8.8.8").type, "ip"); assert.strictEqual(C.parseInput("http://1.2.3.4:8080/a").ip, "1.2.3.4");
   });
+  await t("VPN, relay and cloud detection from ranges, Shodan tags and owner names", async function () {
+    var N2 = { tor: [], aws: [], gcp: [], cf: [], icloud: ["17.1.0.0/16"], do: ["159.65.0.0/16"], fastly: [], oracle: [["130.35.0.0/16", "us-ashburn-1"]], updated: "x" };
+    var base = function (ip, who, tags) { return mock({ "internetdb": { ports: [], vulns: [], tags: tags || [] }, "ipwho.is": { success: true, country: "US", connection: who || { org: "Some Net", isp: "Some Net" } }, "dns.google": { Status: 3 }, "netintel": N2 }); };
+    var o = { now: NOW, netintelUrl: "https://x/netintel" };
+    var a = await C.check("17.1.2.3", Object.assign({ fetch: base("17.1.2.3") }, o)); assert.ok(a.anon[0].sure && /iCloud/.test(a.anon[0].kind)); assert.ok(/Apple iCloud Private Relay/.test(a.network.usage));
+    var b = await C.check("8.8.4.4", Object.assign({ fetch: base("8.8.4.4", null, ["vpn", "cloud"]) }, o)); assert.ok(b.anon.length === 1 && !b.anon[0].sure && /VPN/.test(b.anon[0].kind));
+    var c = await C.check("8.8.4.5", Object.assign({ fetch: base("8.8.4.5", { org: "NordVPN S.A.", isp: "Nord Security" }) }, o)); assert.ok(c.anon.some(function (x) { return /nord/i.test(x.kind) && !x.sure; }));
+    var d = await C.check("159.65.1.1", Object.assign({ fetch: base("159.65.1.1") }, o)); assert.deepStrictEqual(d.anon, []); assert.ok(d.ranges.indexOf("DigitalOcean") >= 0 && /Data center/.test(d.network.usage));
+    var e = await C.check("130.35.9.9", Object.assign({ fetch: base("130.35.9.9") }, o)); assert.ok(e.ranges[0] === "Oracle Cloud us-ashburn-1");
+  });
+  await t("URL result shows the domain only but keeps the full URL for feed matching", async function () {
+    var L = { ip: {}, cidr: [], url: ["http://bad.example/login.php"], ipsum_level: {} };
+    var r = await C.check("http://bad.example/login.php?x=1", { fetch: mock({ "dns.google": { Status: 3 }, "rdap.org": {} }), now: NOW, getLookup: function () { return L; } });
+    assert.strictEqual(r.input, "bad.example"); assert.ok(/login\.php/.test(r.url)); assert.ok(!r.signals.some(function (s) { return /exact URL/.test(s.text); }) && r.signals.some(function (s) { return /host serves URLs/.test(s.text); }));
+    var r2 = await C.check("http://bad.example/login.php", { fetch: mock({ "dns.google": { Status: 3 }, "rdap.org": {} }), now: NOW, getLookup: function () { return L; } });
+    assert.ok(r2.signals.some(function (s) { return /exact URL/.test(s.text); }));
+  });
+  await t("certificate transparency summary", async function () {
+    var get = function (u) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve([{ not_before: "2026-10-01T00:00:00Z", not_after: "2027-01-01T00:00:00Z", issuer: { friendly_name: "Let's Encrypt" }, dns_names: ["a.com", "*.a.com"] }, { not_before: "2025-01-01T00:00:00Z", not_after: "2025-04-01T00:00:00Z", issuer: { name: "Old CA" }, dns_names: ["a.com"] }]); } }); };
+    var c = await C.certInfo(get, "a.com", NOW); assert.strictEqual(c.count, 2); assert.strictEqual(c.issuer, "Let's Encrypt"); assert.strictEqual(c.firstSeen, "2025-01-01"); assert.strictEqual(c.daysLeft, 8); assert.ok(c.wildcard);
+    assert.strictEqual(await C.certInfo(function () { return Promise.reject(new Error("x")); }, "a.com", NOW), null);
+  });
   await t("inCidr", function () { assert.ok(C.inCidr("3.5.141.2", "3.5.140.0/22")); assert.ok(!C.inCidr("3.5.144.2", "3.5.140.0/22")); });
   await t("url heuristics flag phishing pattern as malicious", async function () {
     var f = mock({ "dns.google/resolve?name=a.b.c.d.login-verify.xn--abc.top": { Status: 3 }, "rdap.org": { events: [{ eventAction: "registration", eventDate: "2026-12-20T00:00:00Z" }] }, "netintel": NI });

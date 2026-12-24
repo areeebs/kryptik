@@ -39,6 +39,10 @@ One box, auto detected: IPv4 and IPv6, domain, URL, email address, CVE ID, file 
 - **Find it in your logs:** one click copies a hunt query for the checked IP, domain or hash in Defender XDR, Sentinel, Google SecOps, Splunk, CrowdStrike, QRadar, Cortex XDR, Elastic or FortiSIEM (copied from the KRYPTIK lookup page; the value is validated so it cannot break out of the query).
 - **Email tab:** paste raw headers. Shows SPF, DKIM and DMARC results, the route with delays, Reply-To and display name tricks, and a button that checks the sender IPs in Bulk. Local only.
 
+- **Sentences and URLs:** paste any text. If it holds one indicator, that is checked; if several, a picker (or Check all in Bulk). A URL is shown and looked up by its domain only; the full link is kept locally for the phishing feed match and the link heuristics, and only the host is ever sent out.
+- **VPN, proxy and relay detection:** confirmed from published lists (Tor exit list, Apple's iCloud Private Relay egress ranges) and shown as likely from Shodan's `vpn` or `proxy` tag or a VPN brand in the network owner name. Cloud ranges (AWS, Google Cloud, DigitalOcean, Oracle, Cloudflare, Fastly) show as the usage type. Opera VPN, NordVPN and most commercial VPNs publish no IP list I could reach, so they are only caught through the tag or owner name hints. A free community VPN list (X4BNet) exists but has no licence, so it is not bundled.
+- **Certificates (public logs):** issuer, validity, days left and earliest certificate from Certificate Transparency logs through Certspotter. This is what was issued for the name, not the certificate the site serves right now.
+
 ## How a check works
 
 1. Parse the input (IPv4, IPv6, domain, http or https URL, defanged forms such as `hxxp://a[.]com`).

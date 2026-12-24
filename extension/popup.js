@@ -39,7 +39,7 @@
       box.appendChild(link("AbuseIPDB", "https://www.abuseipdb.com/check/" + h));
     } else {
       box.appendChild(link("urlscan.io", "https://urlscan.io/domain/" + h));
-      box.appendChild(link("VirusTotal", "https://www.virustotal.com/gui/" + (r.type === "url" ? "search/" + encodeURIComponent(r.input) : "domain/" + h)));
+      box.appendChild(link("VirusTotal", "https://www.virustotal.com/gui/" + (r.type === "url" ? "search/" + encodeURIComponent(r.url || r.input) : "domain/" + h)));
       box.appendChild(link("AbuseIPDB", "https://www.abuseipdb.com/check/" + h));
     }
     return box;
@@ -62,6 +62,10 @@
     v.appendChild(el("div", "target", r.input));
     var subs = { clean: r.signals.length ? "Small things worth knowing, nothing alarming." : "No warning signs found. That is not a guarantee it is safe.", suspicious: "Several warning signs. Be careful and look closer.", malicious: "Strong warning signs from several sources. Do not trust it." };
     v.appendChild(el("div", "sub", subs[r.verdict]));
+    if (r.anon && r.anon.length) {
+      var an = el("div", "anon"); an.appendChild(el("b", null, (r.type === "ip" ? "" : "Server it points to: ") + r.anon.map(function (a) { return a.kind; }).join(", ")));
+      an.appendChild(el("span", null, r.anon.map(function (a) { return a.kind + ": " + (a.sure ? "confirmed by " : "") + a.basis; }).join("; "))); v.appendChild(an);
+    }
     if (r.signals.length) {
       var ul = el("ul"); v.appendChild(ul); ul.style.marginTop = "8px";
       r.signals.forEach(function (s) { var li = el("li"); li.appendChild(el("span", "sev " + s.sev, s.sev)); li.appendChild(document.createTextNode(s.text)); ul.appendChild(li); });
@@ -93,6 +97,7 @@
     }
     var nw = r.network || {};
     row("ISP", nw.isp); row("Usage type", nw.usage); row("ASN", nw.asn ? "AS" + nw.asn : ""); row("Hostname", r.hostname); row("Domain name", nw.domain);
+    if (r.anon && r.anon.length) row("VPN or proxy", r.anon.map(function (a) { return a.kind + " (" + (a.sure ? "confirmed, " : "likely, ") + a.basis + ")"; }).join("; "));
     row("Country", nw.country); row("City", nw.city); row("Shodan tags", (r.tags || []).join(", ")); row("Range", r.ranges && r.ranges.length ? r.ranges.join(", ") : "");
     if (r.feedsChecked) row("Threat feeds", r.feeds.length ? "Listed: " + r.feeds.join(", ") : "No match in OpenPhish, Feodo, IPsum, Spamhaus DROP");
     if (r.blocklists.checked) {
@@ -141,6 +146,20 @@
         if (any) ctxCard.hidden = false; else ctxCard.remove();
       }).catch(function () { ctxCard.remove(); });
     } else ctxCard.remove();
+    if (r.type === "domain" || r.type === "url" || r.type === "email") {
+      var cc = card("Certificates (public logs)"); cc.appendChild(el("p", "spin", "Looking in Certificate Transparency logs…")); out.appendChild(cc);
+      CHK.certInfo(CHK.makeGet(window.fetch.bind(window), 12000), r.host, Date.now()).then(function (c) {
+        cc.textContent = ""; cc.appendChild(el("h3", null, "Certificates (public logs)"));
+        if (!c) { cc.appendChild(el("p", "muted", "The certificate log service did not answer.")); return; }
+        if (!c.count) { cc.appendChild(el("p", "muted", "No certificate issued for this exact name appears in the logs.")); return; }
+        var dl2 = el("dl", "kv"); cc.appendChild(dl2);
+        function row2(k, val) { dl2.appendChild(el("dt", null, k)); dl2.appendChild(el("dd", null, val)); }
+        row2("Newest certificate", c.issuer + ", valid " + c.validFrom + " to " + c.validTo);
+        row2("Status", c.daysLeft < 0 ? "Expired " + (-c.daysLeft) + " days ago" : "Expires in " + c.daysLeft + " days");
+        row2("Earliest returned", c.firstSeen + " (" + c.count + " certificates returned, the service may show only recent ones)"); if (c.wildcard) row2("Wildcard", "Yes, covers subdomains");
+        cc.appendChild(el("p", "muted", "These are certificates issued for this name. It is not the certificate the site shows right now; checking that would mean connecting to the site."));
+      });
+    }
     var kind = r.type === "hash" ? "hash" : (r.type === "ip" || (r.type === "url" && r.ip)) ? "ip" : r.type === "cve" ? "" : "domain", val = r.type === "hash" ? r.input : r.host;
     if (!kind) return;
     var qc = card("Find it in your logs"), row = el("div", "qrow"), sel = el("select"), pre = el("pre", "dec"), cp = el("button", "copy", "Copy query"); cp.type = "button"; cp.style.marginTop = "0";
@@ -194,20 +213,32 @@
   }
 
   function checkOpts() { return { fetch: window.fetch.bind(window), getLookup: getLookup, kevUrl: CFG.kevUrl, netintelUrl: CFG.netintelUrl }; }
-  function run(value) {
+  // A sentence or a copied block: pick out the indicator instead of failing.
+  function pickFromText(value) {
+    var ex = EXT.extractIocs(value, 12), out = $("out"); out.textContent = "";
+    if (!ex.items.length) { out.appendChild(el("p", "warn", "No IP address, domain, URL, email, CVE ID or file hash found in that text.")); return; }
+    if (ex.items.length === 1) { $("q").value = ex.items[0].value; run(ex.items[0].value, "Found a " + ex.items[0].type + " in your text"); return; }
+    var c = card("Found " + ex.items.length + " indicators in your text"), box = el("div", "links");
+    ex.items.forEach(function (it) { var b = el("button", "sm", it.value.length > 34 ? it.value.slice(0, 32) + "…" : it.value); b.type = "button"; b.title = it.type + ": " + it.value; b.onclick = function () { $("q").value = it.value; run(it.value); }; box.appendChild(b); });
+    c.appendChild(box);
+    var all = el("button", "copy", "Check all in Bulk"); all.type = "button"; all.onclick = function () { $("bulk-in").value = value; showTab("bulk"); $("bulk-go").click(); };
+    c.appendChild(el("p", "muted", "Pick one to check.")); c.appendChild(all); out.appendChild(c);
+  }
+  function run(value, foundNote) {
     if (busy) return;
+    if (/\s/.test(String(value).trim())) return pickFromText(String(value));
     var parsed = CHK.parseInput(value);
     if (parsed.error) { render({ error: parsed.error }); return; }  
     busy = true; $("go").disabled = true;
     Promise.resolve().then(function () {
       var out = $("out"); out.textContent = ""; out.appendChild(el("p", "spin", "Checking public sources…"));
-      return EXT.checkAny(parsed, checkOpts()).then(render);
+      return EXT.checkAny(parsed, checkOpts()).then(function (r) { render(r); if (foundNote && !r.error) { var n = el("p", "muted", foundNote + ": " + value); $("out").insertBefore(n, $("out").firstChild); } });
     }).catch(function () { $("out").textContent = ""; $("out").appendChild(el("p", "warn", "Something went wrong. Try again.")); })
       .then(function () { busy = false; $("go").disabled = false; });
   }
 
   $("paste").addEventListener("click", function () {
-    navigator.clipboard.readText().then(function (t) { t = (t || "").trim(); if (!t) return; $("q").value = t.split(/\s+/)[0]; run($("q").value); },
+    navigator.clipboard.readText().then(function (t) { t = (t || "").trim(); if (!t) return; $("q").value = t.length > 200 ? t.slice(0, 200) + "…" : t; run(t); },
       function () { $("q").focus(); $("out").textContent = ""; $("out").appendChild(el("p", "warn", "The browser blocked clipboard access. Press Ctrl+V or Cmd+V in the box instead.")); });
   });
   $("f").addEventListener("submit", function (e) { e.preventDefault(); run($("q").value); });
