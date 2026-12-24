@@ -66,12 +66,14 @@
     route();
     if (window.KBG) setTimeout(KBG.rescroll, 50);
   }
-  function drawMe() {
-    var u = USER || {}, g = u.provider === "google" || u.provider === "local", ini = (u.name || "G").trim().charAt(0).toUpperCase();
-    var first = (u.name || "").trim().split(/\s+/)[0];
-    $("#me").innerHTML = (g ? '<div class="av" data-tip="' + esc(u.name || "") + (u.email ? " (" + esc(u.email) + ")" : "") + '">' + (u.picture && /^https:\/\//.test(u.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : esc(ini)) + '</div><span class="nm">' + esc(first) + "</span>" : "") + '<button class="out" id="signout">' + (g ? "Sign out" : "Sign in") + "</button>";
-    $("#signout").onclick = function () { try { localStorage.removeItem("kryptik_user"); } catch (e) { } if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); USER = null; $("#app").hidden = true; document.body.classList.add("locked"); if (window.KBG) KBG.show(); history.replaceState(null, "", "#/overview"); };
+  function doSignOut() {
+    try { localStorage.removeItem("kryptik_user"); } catch (e) { }
+    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+    USER = null; $("#app").hidden = true; document.body.classList.add("locked");
+    var s1 = $("#lg-step1"), s2 = $("#lg-step2"); if (s1 && s2) { s1.hidden = false; s2.hidden = true; $("#login").classList.remove("step2"); }
+    if (window.KBG) KBG.show(); history.replaceState(null, "", "#/overview");
   }
+  function drawMe() { Settings.mount($("#me"), USER, { signOut: doSignOut }); }
   function initLogin() {
     var s = D.summary, c = s.counts || {};
     $("#lg-live").innerHTML = ["<span><b>" + fmt(c.kev || 0) + "</b> exploited vulnerabilities</span>", "<span><b>" + fmt(c.iocs || 0) + "</b> scored indicators</span>", "<span><b>" + fmt(s.news_total || 0) + "</b> stories this fortnight</span>", "<span><b>" + fmt(c.actors || 0) + "</b> threat actors</span>"].join("");
@@ -494,6 +496,7 @@
     var sec = Math.max(0, Math.round((Date.now() - Date.parse(n.d)) / 1000)), age = sec < 60 ? sec + " s" : sec < 3600 ? Math.floor(sec / 60) + " min " + (sec % 60) + " s" : ago(n.d).replace(" ago", "");
     el.querySelector("[data-age]").textContent = age + " ago" + (LIVE.checked ? ". Checked " + Math.round((Date.now() - LIVE.checked) / 1000) + " s ago" : "");
   }
+  function liveToast(m) { if (Settings.prefs().toasts) toast(m); Settings.notify("KRYPTIK", m); }
   function startLive() {
     var busy = false, extra = [];
     function key(u) { return String(u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase(); }
@@ -503,8 +506,8 @@
       if (!fresh.length) return;
       var idle = window.scrollY < 120 && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $("#drawer").hidden;
       var msg = fresh.length + " new " + (fresh.length > 1 ? "stories" : "story");
-      if (idle && (cur === "overview" || cur === "feed" || cur === "risk")) { route(); toast(msg + ": " + fresh[0].t.slice(0, 70)); }
-      else toast(msg + ". Press refresh to see " + (fresh.length > 1 ? "them" : "it") + ".");
+      if (idle && (cur === "overview" || cur === "feed" || cur === "risk")) { route(); liveToast(msg + ": " + fresh[0].t.slice(0, 70)); }
+      else liveToast(msg + ". Press refresh to see " + (fresh.length > 1 ? "them" : "it") + ".");
     }
     function pollBranch() {
       if (busy || document.hidden || !USER) return; busy = true;

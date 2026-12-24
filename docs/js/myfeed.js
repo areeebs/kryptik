@@ -2,8 +2,9 @@
    your own feeds, links, notes, checklists, countdowns and more. Saved only in this browser. */
 (function () {
   "use strict";
-  var C = window.Charts, esc = C.esc, KEY = "kryptik_feed2", OLD = "kryptik_feed";
+  var G = window, C = window.Charts, esc = C.esc, KEY = "kryptik_feed2", OLD = "kryptik_feed";
   var TYPES = {
+    pressure: "Threat pressure gauge", spark: "Exploited per month chart", topactors: "Highest risk threat groups", countries: "Countries in the news", industries: "Industries in the news",
     stories: "News and stories", kev: "Newly exploited vulnerabilities", vendor: "Vendor or product watch", actor: "Threat actor watch",
     rss: "Your own RSS or Atom feed", note: "Note (supports **bold**, links and lists)", links: "Link list", checklist: "Checklist",
     stat: "Big number", countdown: "Countdown", clock: "World clock", lookup: "Quick lookup box", embed: "Embed a web page", image: "Image"
@@ -13,8 +14,17 @@
   var METRICS = { kev_total: "Exploited vulnerabilities tracked", kev_week: "Newly exploited this week", ransom: "Used in ransomware", stories24: "Stories in the last day", actors: "Threat actors", iocs: "Scored indicators", crit: "Critical indicators" };
   function uid() { return "w" + Math.random().toString(36).slice(2, 8); }
   function safeUrl(u) { return /^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : ""; }
-  function def() { return { boards: [{ id: uid(), name: "Main", w: [{ id: uid(), type: "stories", title: "Top stories", o: { n: 6 }, w: 6 }, { id: uid(), type: "kev", title: "Newly exploited", o: { n: 6 }, w: 6 }] }], cfg: { title: "My feed", accent: "", dense: false } }; }
-  function load() { var s = loadRaw(); if (!s.cfg) s.cfg = {}; if (!s.boards.some(function (b) { return b.id === s.active; })) s.active = s.boards[0].id; return s; }
+  function def() {
+    function W(type, title, w, o, c, h) { return { id: uid(), type: type, title: title, o: o || {}, w: w, c: c || "", h: h || "" }; }
+    return { v: 2, boards: [{ id: uid(), name: "KRYPTIK", w: [
+      W("stat", "Newly exploited this week", 3, { metric: "kev_week" }, "#ff2e3f"), W("stat", "Stories in the last day", 3, { metric: "stories24" }, "#3f8cff"), W("stat", "Critical indicators", 3, { metric: "crit" }, "#f2b230"), W("stat", "Threat actors tracked", 3, { metric: "actors" }, "#b46bff"),
+      W("pressure", "Threat pressure today", 4, {}, "#ff2e3f"), W("stories", "Top stories", 8, { n: 7 }, "", "tall"),
+      W("spark", "Exploited per month", 6, {}, "#ff2e3f"), W("topactors", "Highest risk threat groups", 6, { n: 6 }, "#ff7a3d"),
+      W("kev", "Newly exploited", 6, { n: 6 }, ""), W("countries", "Countries in the news", 3, { n: 7 }, "#3f8cff"), W("industries", "Industries in the news", 3, { n: 7 }, "#34c77b")
+    ] }], cfg: { title: "My feed", accent: "", dense: false } };
+  }
+  function untouched(s) { return !s.v && s.boards.length === 1 && s.boards[0].w.length <= 2 && s.boards[0].w.every(function (w) { return (w.type === "stories" && w.title === "Top stories") || (w.type === "kev" && w.title === "Newly exploited"); }); }
+  function load() { var s = loadRaw(); if (untouched(s)) { s = def(); save(s); } if (!s.cfg) s.cfg = {}; if (!s.boards.some(function (b) { return b.id === s.active; })) s.active = s.boards[0].id; return s; }
   function loadRaw() {
     try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.boards) && s.boards.length) { s.cfg = s.cfg || {}; s.active = s.boards.some(function (b) { return b.id === s.active; }) ? s.active : s.boards[0].id; return s; }
       var o = JSON.parse(localStorage.getItem(OLD) || "null"); if (o && Array.isArray(o.w)) { var d = def(); d.boards[0].w = o.w.map(function (w) { w.w = w.w || 6; return w; }); return d; } } catch (e) { }
@@ -68,6 +78,11 @@
         if (!safeUrl(o.url)) { el.innerHTML = '<p class="muted">Open settings and paste a feed address starting with https://</p>'; break; }
         el.innerHTML = '<p class="muted">Loading…</p>';
         fetchRss(safeUrl(o.url)).then(function (r) { el.innerHTML = r.items.slice(0, n).map(function (i) { return li(i.t, safeUrl(i.u) || "#", ago(i.d)); }).join("") + (r.via ? '<p class="muted" style="margin-top:8px">' + esc(r.via) + "</p>" : ""); }).catch(function () { el.innerHTML = '<p class="muted">That address did not return a readable feed.</p>'; }); break;
+      case "pressure": el.innerHTML = G.Risk.widgets.pressure(D); break;
+      case "spark": el.innerHTML = G.Risk.widgets.spark(D); break;
+      case "topactors": el.innerHTML = G.Risk.widgets.topactors(D, n); break;
+      case "countries": el.innerHTML = G.Risk.widgets.bars(D, "co", n); break;
+      case "industries": el.innerHTML = G.Risk.widgets.bars(D, "in", n); break;
       case "note": el.innerHTML = o.text ? md(o.text) : '<p class="muted">Open settings to write a note.</p>'; break;
       case "links":
         var ls = (o.text || "").split("\n").map(function (r) { var p = r.split("|"); return { t: (p[0] || "").trim(), u: safeUrl(p[1]) }; }).filter(function (x) { return x.t && x.u; });
@@ -98,7 +113,7 @@
 
   var FIELDS = {
     stories: [["kw", "text", "Keywords, separated by commas"], ["co", "co", "Country mentioned"], ["in", "in", "Industry mentioned"], ["n", "number", "How many items"]],
-    kev: [["n", "number", "How many items"]], vendor: [["q", "text", "Vendor or product"], ["n", "number", "How many items"]],
+    kev: [["n", "number", "How many items"]], pressure: [], spark: [], topactors: [["n", "number", "How many groups"]], countries: [["n", "number", "How many"]], industries: [["n", "number", "How many"]], vendor: [["q", "text", "Vendor or product"], ["n", "number", "How many items"]],
     actor: [["id", "actor", "Threat actor"], ["n", "number", "How many items"]], rss: [["url", "text", "Feed address (https://…)"], ["n", "number", "How many items"]],
     note: [["text", "area", "Note"]], links: [["text", "area", "One per line: Title | https://link"]], checklist: [["text", "area", "One task per line"]],
     stat: [["metric", "metric", "What to show"]], countdown: [["date", "date", "Date"], ["label", "text", "What it counts to"]],

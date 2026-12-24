@@ -2,7 +2,7 @@
    crystal, double helix) and bends away from the pointer. Also the sign in wordmark. No libraries. */
 (function () {
   "use strict";
-  var RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var RM = matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("kryptik_calm") === "1";
   var DPR = Math.min(2, window.devicePixelRatio || 1);
   var mx = -999, my = -999, nx = 0, ny = 0, active = false;
   var COL = { r: [255, 46, 63], k: [255, 150, 140], b: [63, 140, 255], l: [140, 200, 255], p: [255, 122, 182], w: [240, 246, 255], d: [58, 78, 112] };

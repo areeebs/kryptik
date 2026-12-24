@@ -261,6 +261,38 @@
       if (line) { line.setAttribute("x1", p.x * 880); line.setAttribute("x2", p.x * 880); line.setAttribute("visibility", "visible"); }
     };
   }
-  G.Risk = { render: render, scoreActor: scoreActor, hwBest: hwBest, hwForecast: hwForecast, series: series };
+  /* ---------- small versions for My feed ---------- */
+  function wdata(D) { var news = (D.news && D.news.items) || [], now = Date.parse((D.summary && D.summary.generated) || new Date().toISOString()), by = {}; D.kev.forEach(function (k) { by[k.id] = k; }); return { news: news, now: now, by: by, sr: series(D.kev, new Date(now).toISOString()) }; }
+  function pressureOf(D) {
+    var w = wdata(D), last30 = D.kev.filter(function (k) { return k.days != null && k.days <= 30; }).length, avg = mean(w.sr.y.slice(-12)) || 1, rec = D.kev.filter(function (k) { return k.days != null && k.days <= 90; }), rs = rec.filter(function (k) { return k.ransom; }).length;
+    var n24 = w.news.filter(function (n) { return w.now - Date.parse(n.d) < 864e5; }).length, per = w.news.length / 14;
+    var tot = Math.round(mean([Math.min(100, 50 * last30 / avg), Math.min(100, rs / Math.max(1, rec.length) * 400), Math.min(100, 50 * n24 / Math.max(1, per))]));
+    return { tot: tot, lab: tot < 25 ? "Calm" : tot < 45 ? "Low" : tot < 65 ? "Elevated" : tot < 80 ? "High" : "Severe" };
+  }
+  function gaugeM(p) {
+    var cx = 150, cy = 140, rr = 112, bands = [[0, 25, "#3f8cff"], [25, 45, "#6aa2ff"], [45, 65, "#f2b230"], [65, 80, "#ff7a3d"], [80, 100, "#ff2e3f"]];
+    function pt(v, rad) { var a = Math.PI - Math.PI * v / 100; return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
+    var s = '<svg viewBox="0 0 300 160" style="width:100%;max-width:300px" role="img" aria-label="Threat pressure ' + p.tot + ' out of 100, ' + p.lab + '">';
+    bands.forEach(function (b) { var s1 = pt(b[0], rr), s2 = pt(b[1], rr); s += '<path d="M' + s1[0] + " " + s1[1] + " A" + rr + " " + rr + " 0 0 1 " + s2[0] + " " + s2[1] + '" stroke="' + b[2] + '" stroke-width="16" fill="none" opacity=".92"/>'; });
+    var nd = pt(p.tot, rr - 22); return s + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nd[0] + '" y2="' + nd[1] + '" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="7" fill="currentColor"/><text x="' + cx + '" y="' + (cy - 38) + '" text-anchor="middle" fill="currentColor" font-size="44" font-weight="800">' + p.tot + "</text></svg>";
+  }
+  var WIDGETS = {
+    pressure: function (D) { var p = pressureOf(D); return '<div style="text-align:center">' + gaugeM(p) + '<div style="font:800 20px var(--disp);letter-spacing:.12em;text-transform:uppercase">' + p.lab + '</div><p class="muted" style="margin-top:6px"><a href="#/risk">How this is worked out</a></p></div>'; },
+    spark: function (D) {
+      var w = wdata(D), y = w.sr.y.slice(-24), mx = Math.max.apply(null, y.concat([1])), W = 420, H = 130, pts = y.map(function (v, i) { return [8 + i * (W - 16) / (y.length - 1), H - 12 - v / mx * (H - 28)]; });
+      var line = pts.map(function (p) { return p[0] + "," + p[1]; }).join(" "), last = pts[pts.length - 1];
+      return '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%" role="img" aria-label="Exploited vulnerabilities added per month"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2e3f" stop-opacity=".45"/><stop offset="1" stop-color="#ff2e3f" stop-opacity="0"/></linearGradient></defs><polygon points="8,' + (H - 12) + ' ' + line + ' ' + last[0] + ',' + (H - 12) + '" fill="url(#sg)"/><polyline points="' + line + '" fill="none" stroke="#ff2e3f" stroke-width="2.4" stroke-linejoin="round"/><circle cx="' + last[0] + '" cy="' + last[1] + '" r="4" fill="#ff2e3f"/></svg><p class="muted" style="margin-top:4px">Added per month over two years. The last full month had ' + y[y.length - 1] + ", and " + w.sr.thisMonth + ' so far this month. <a href="#/risk">Open the forecast</a></p>';
+    },
+    topactors: function (D, n) {
+      var w = wdata(D), list = D.actors.map(function (a) { return scoreActor(a, w.news, w.by, w.now); }).sort(function (a, b) { return b.total - a.total; }).slice(0, n || 6);
+      return list.map(function (s, i) { return '<a class="rule" href="#/actors/' + esc(s.a.id) + '" style="text-decoration:none;color:inherit"><span class="mono" style="width:22px;color:var(--mute)">' + (i + 1) + '</span><b style="flex:1">' + esc(s.a.name) + '</b><span style="width:90px;height:8px;background:rgba(127,127,127,.2)"><span style="display:block;height:100%;width:' + s.total * 10 + '%;background:linear-gradient(90deg,#ff7a3d,#ff2e3f)"></span></span><b style="width:34px;text-align:right">' + s.total.toFixed(1) + "</b></a>"; }).join("");
+    },
+    bars: function (D, key, n) {
+      var w = wdata(D), c = {}; w.news.forEach(function (s) { (s[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); });
+      var l = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, n || 6), m = c[l[0]] || 1;
+      return l.map(function (x) { return '<a class="pk" href="#/lookup/' + encodeURIComponent(x) + '" style="text-decoration:none"><span>' + esc(x) + '</span><i><b style="width:' + c[x] / m * 100 + '%"></b></i><em>' + c[x] + "</em></a>"; }).join("") || '<p class="muted">No stories carry these tags yet.</p>';
+    }
+  };
+  G.Risk = { widgets: WIDGETS, render: render, scoreActor: scoreActor, hwBest: hwBest, hwForecast: hwForecast, series: series };
   if (typeof module !== "undefined") module.exports = G.Risk;
 })();
