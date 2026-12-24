@@ -17,7 +17,7 @@ Load it unpacked: Chrome or Edge, open `chrome://extensions` (or `edge://extensi
 | Permission | Why |
 | --- | --- |
 | `contextMenus` | The "Check with KRYPTIK" item on links and selected text |
-| `storage` | The daily counter, plus handing a right clicked value to the popup |
+| `storage` | Only to hand a right clicked value to the popup, then it is deleted |
 | host: `dns.google`, `internetdb.shodan.io`, `ipwho.is`, `rdap.org` | The lookups. Declared so the browser lets the popup read the replies |
 | host: `areeebs.github.io/kryptik/data/*` | Tor and cloud ranges from `netintel.json` |
 
@@ -37,14 +37,9 @@ Honesty rules built into the UI: "No signals found" is never worded as "safe". I
 
 A real sandbox (loading the page in a remote isolated browser, watching what it does, screenshots, file detonation) needs servers. This extension has none and never opens the target. It does not claim otherwise. Instead the popup links to urlscan.io and VirusTotal, which run that sort of scan themselves. Those links open only when you click.
 
-## Usage limit and paywall (read this before charging anyone)
+## Price
 
-- `config.js` holds `dailyFreeChecks` (default 10) and `upgradeUrl` (default empty). A counter in `chrome.storage.local` resets each local day. Invalid input does not use a check.
-- When the limit is hit the popup shows a limit screen. It shows an Upgrade button only if `upgradeUrl` is set. Empty means no button and no promise of a paid plan.
-- **This limit is client side and can be bypassed.** Anyone can clear extension storage, reinstall, edit the unpacked files, or call the same public APIs directly. Any paywall that lives only in the extension has the same weakness. It is a polite nudge, not security.
-- **Real payment needs a licence service** that the owner sets up: for example ExtensionPay, or Stripe Payment Links plus a small licence check endpoint the extension calls. Even then the check is easy to patch out of an unpacked copy, so expect some leakage. Nothing here collects payment details and no prices are set.
-- **Pricing note.** At $1 a month card fees (typically 2.9% plus a fixed 30 cents) take about a third before tax, and refunds and support cost more than that. A licence service adds its own fee. $3 to 5 a month, or a yearly plan, loses a much smaller share. Confirm current fees with the provider you pick.
-- Free sources have their own rate limits, so a high daily cap could get a user throttled by them, not by us.
+The extension is free and no payment is planned. There is no usage limit, counter, account or licence check.
 
 ## Privacy: what each request sends where
 
@@ -60,19 +55,19 @@ No analytics, no accounts, no cookies (`credentials: omit`), no third party scri
 | urlscan.io, virustotal.com | The host (or URL for VirusTotal) | Only if you click those links |
 | KRYPTIK lookup page | The checked value in the link | Only if you click the link |
 
-Stored locally: the daily counter, and for a moment the value you right clicked. The full URL path and query are not sent to the lookup services, only the host (VirusTotal gets the full URL if you click its link).
+Stored locally: only, for a moment, the value you right clicked. The full URL path and query are not sent to the lookup services, only the host (VirusTotal gets the full URL if you click its link).
 
 ## Testing: what was and was not done
 
 Done:
-- `node extension/tests/check.test.js`: 9 logic tests with mocked network replies (parsing, CIDR, URL heuristics, scoring, blocklist refusal codes, failure reporting, usage counter and day rollover, and a check that no request goes to the target or leaks the URL path). All pass.
+- `node extension/tests/check.test.js`: 8 logic tests with mocked network replies (parsing, CIDR, URL heuristics, scoring, blocklist refusal codes, failure reporting, and a check that no request goes to the target or leaks the URL path). All pass.
 - Live run of the checker in Node against the real services for 8.8.8.8, github.com and a bit.ly link: ports, location, blocklists and DNS answered.
-- Popup page in real headless Chrome 159 (loaded from files with a stubbed storage API): rendered a full result from live data for `https://bit.ly/abc`, and the limit screen with and without `upgradeUrl`. Screenshot checked by eye.
+- Popup page in real headless Chrome 159 (loaded from files with a stubbed storage API): rendered a full result from live data for `https://bit.ly/abc`. Screenshot checked by eye.
 - Chrome 159 loaded the unpacked extension from this folder and registered its service worker, so the manifest, including the Firefox `background.scripts` key next to `service_worker`, is accepted.
 
 Not done:
 - Clicking the right click menu item and the `openPopup` call (with its fallback to a small window) were not exercised in a real browser session.
-- Not loaded in Firefox or Edge. Firefox needs 115 or newer; `action.openPopup` support there is unconfirmed, and the fallback window is the safety net. The Firefox id `quickcheck@kryptik.invalid` is a placeholder; set a real one before signing.
+- Not loaded in Firefox or Edge. Firefox needs 115 or newer; `action.openPopup` support there is unconfirmed, and the fallback window is the safety net. The Firefox id is `kryptik@areeebs.github.io`.
 - Node's default user agent is blocked by rdap.org (HTTP 403), so the Node live run could not show domain age. In Chrome the popup did show it (bit.ly, 6794 days).
 - IPv6 parsing is unit tested, but IPv6 results from the live services were not checked. Range and blocklist checks are IPv4 only.
 - No store packaging, review, or publishing. No accounts created, no keys used.
@@ -80,6 +75,6 @@ Not done:
 ## Known limits and ideas
 
 - The Tor exit list in `netintel.json` is currently empty, so Tor is not checked until the data pipeline fills it (the popup says so).
-- Free services can rate limit or change. The popup reports missing sources instead of guessing.
+- Free services can rate limit or change, and heavy use may get a user throttled by them. The popup reports missing sources instead of guessing.
 - Spamhaus is not queried because it refuses shared public DNS.
-- Later: an options page, caching results for a few minutes so repeat checks do not use the counter, a licence check behind `upgradeUrl`.
+- Later: an options page, and caching results for a few minutes.

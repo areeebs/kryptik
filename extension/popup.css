@@ -8,7 +8,6 @@ a{color:var(--b)}
 .top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1a0a10,#0c0508)}
 .top b{font:800 18px/1 "Arial Narrow","Barlow Condensed",Impact,sans-serif;letter-spacing:.16em;color:var(--r);display:block}
 .top span{font-size:11px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
-.left{margin-left:auto;font-style:normal;font-size:12px;color:var(--dim);border:1px solid var(--line2);border-radius:99px;padding:2px 9px}
 main{padding:12px 14px}
 form{display:flex;gap:8px}
 input{flex:1;min-width:0;background:var(--p);border:1px solid var(--line2);border-radius:6px;padding:9px 10px;color:var(--ink);font:13px ui-monospace,Menlo,Consolas,monospace}
@@ -39,9 +38,7 @@ ul{list-style:none} li{margin:4px 0}
 .links a{font-size:12.5px;border:1px solid var(--line2);border-radius:6px;padding:5px 9px;color:var(--ink);text-decoration:none}
 .links a:hover{border-color:var(--b)}
 .spin{color:var(--dim)}
-#paywall{margin-top:12px;border:1px solid var(--r);border-radius:8px;padding:12px;background:#1a0a10}
-#paywall h2,#privacy h2{font-size:15px;margin-bottom:6px}
-#paywall p{margin-bottom:10px;color:var(--dim)}
+#privacy h2{font-size:15px;margin-bottom:6px}
 footer{padding:8px 14px;border-top:1px solid var(--line);font-size:12px}
 #privacy{padding:12px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim)}
 #privacy table{width:100%;margin:8px 0;border-collapse:collapse}

@@ -2,22 +2,13 @@
 (function () {
   "use strict";
   var api = typeof browser !== "undefined" ? browser : chrome;
-  var CFG = window.KRYPTIK_CONFIG, CHK = window.KryptikCheck, USE = window.KryptikUsage;
+  var CFG = window.KRYPTIK_CONFIG, CHK = window.KryptikCheck;
   var $ = function (id) { return document.getElementById(id); };
-  var store = { get: function (k) { return api.storage.local.get(k); }, set: function (o) { return api.storage.local.set(o); } };
   var busy = false;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function card(title, cls) { var c = el("div", "card" + (cls ? " " + cls : "")); if (title) c.appendChild(el("h3", null, title)); return c; }
   function link(text, href) { var a = el("a", null, text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
-
-  function showLeft(st) { $("left").textContent = st.left + " of " + st.limit + " left today"; }
-  function showPaywall(st) {
-    $("out").textContent = ""; $("paywall").hidden = false;
-    $("pw-text").textContent = "You have used all " + st.limit + " free checks for today. The counter resets tomorrow." + (CFG.upgradeUrl ? " Upgrade for more." : "");
-    var b = $("pw-btn");
-    if (CFG.upgradeUrl) { b.href = CFG.upgradeUrl; b.hidden = false; } else { b.hidden = true; b.removeAttribute("href"); }
-  }
 
   function scannerLinks(r) {
     var h = encodeURIComponent(r.host), box = el("div", "links");
@@ -83,12 +74,9 @@
   function run(value) {
     if (busy) return;
     var parsed = CHK.parseInput(value);
-    $("paywall").hidden = true;
-    if (parsed.error) { render({ error: parsed.error }); return; }   // invalid input does not use up a check
+    if (parsed.error) { render({ error: parsed.error }); return; }  
     busy = true; $("go").disabled = true;
-    USE.consume(store, CFG.dailyFreeChecks).then(function (st) {
-      showLeft(st);
-      if (!st.ok) { showPaywall(st); return; }
+    Promise.resolve().then(function () {
       var out = $("out"); out.textContent = ""; out.appendChild(el("p", "spin", "Checking public sources…"));
       return CHK.check(parsed, { fetch: window.fetch.bind(window) }).then(render);
     }).catch(function () { $("out").textContent = ""; $("out").appendChild(el("p", "warn", "Something went wrong. Try again.")); })
@@ -100,9 +88,8 @@
   $("priv-close").addEventListener("click", function () { $("privacy").hidden = true; });
   if (location.search.indexOf("tab") > -1 || window.innerWidth > 500) document.body.classList.add("tab");
 
-  USE.status(store, CFG.dailyFreeChecks).then(showLeft);
   // A value sent from the right click menu is checked right away, then cleared.
-  store.get("kq_pending").then(function (o) {
+  api.storage.local.get("kq_pending").then(function (o) {
     var v = o && o.kq_pending;
     if (v) { $("q").value = v; return api.storage.local.remove("kq_pending").then(function () { run(v); }); }
   });
