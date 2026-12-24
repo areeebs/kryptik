@@ -54,7 +54,7 @@
     run(body, pre, function (v) {
       var d = h().cleanDomain(v); if (!d) return out.innerHTML = card("Certificates", '<div class="empty">Enter a domain like example.com.</div>');
       out.innerHTML = card("Certificates", '<p class="muted">Searching…</p>');
-      h().timed("https://crt.sh/?q=" + encodeURIComponent(d) + "&output=json", 25000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      h().certrows(d).then(function (j) {
         var seen = {}, l = j.filter(function (c) { var k = c.serial_number; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return a.not_before < b.not_before ? 1 : -1; });
         var soon = l.filter(function (c) { var dd = (Date.parse(c.not_after) - Date.now()) / 864e5; return dd > 0 && dd < 30; }).length;
         out.innerHTML = card(l.length + " certificates", (soon ? '<p><span class="sev high">' + soon + " expire within 30 days</span></p>" : "") + l.slice(0, 60).map(function (c) { return '<div class="rule"><b style="word-break:break-all">' + esc(String(c.name_value).split("\n")[0]) + '</b><span class="muted">' + esc(fmtDate(c.not_before)) + " to " + esc(fmtDate(c.not_after)) + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc((c.issuer_name || "").replace(/^.*O=([^,]+).*$/, "$1")) + "</span></div>"; }).join("") + (l.length > 60 ? '<p class="muted">Showing the newest 60.</p>' : ""));
@@ -81,7 +81,7 @@
       out.innerHTML = card("Email security", '<p class="muted">Checking…</p>');
       var sel = ["google", "selector1", "selector2", "default", "k1", "s1", "mail", "dkim", "smtp", "mandrill", "mxvault"];
       Promise.all([txt(d), txt("_dmarc." + d), txt("_mta-sts." + d), txt("_smtp._tls." + d), txt("default._bimi." + d), h().dns(d, "MX"), Promise.all(sel.map(function (s) { return txt(s + "._domainkey." + d); }))]).then(function (r) {
-        var spf = (r[0] || []).filter(function (t) { return /^v=spf1/i.test(t); })[0], dm = (r[1] || []).filter(function (t) { return /^v=DMARC1/i.test(t); })[0], mx = r[5] || [], dk = sel.filter(function (s, i) { return r[6][i] && r[6][i].length; });
+        var spf = (r[0] || []).filter(function (t) { return /^v=spf1/i.test(t); })[0], dm = (r[1] || []).filter(function (t) { return /^v=DMARC1/i.test(t); })[0], mx = r[5] || [], dk = sel.filter(function (s, i) { return (r[6][i] || []).some(function (t) { return /p=[A-Za-z0-9+\/=]{20,}/.test(t); }); });
         var tag = function (k) { var m = dm && new RegExp("(?:^|;)\\s*" + k + "=([^;]+)", "i").exec(dm); return m ? m[1].trim() : ""; };
         var inc = spf ? (spf.match(/\b(include|a|mx|ptr|exists|redirect)[:=]?/gi) || []).length : 0;
         var rows = [

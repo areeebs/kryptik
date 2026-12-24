@@ -20,8 +20,16 @@
   var HIBP = null;
   function breaches() { return HIBP || (HIBP = timed("https://haveibeenpwned.com/api/v3/breaches", 20000).then(function (r) { return r.json(); }).catch(function () { return null; })); }
   function breachesFor(list, d) { return (list || []).filter(function (b) { var bd = (b.Domain || "").toLowerCase(); return bd && (bd === d || d.endsWith("." + bd) || bd.endsWith("." + d)); }); }
+  /* certificate rows: crt.sh first, Certspotter as the backup. Both are free and need no key. */
+  function certrows(d) {
+    return timed("https://crt.sh/?q=%25." + encodeURIComponent(d) + "&output=json", 22000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () {
+      return timed("https://api.certspotter.com/v1/issuances?domain=" + encodeURIComponent(d) + "&include_subdomains=true&expand=dns_names&expand=issuer", 22000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        return j.map(function (c) { return { name_value: (c.dns_names || []).join("\n"), not_before: c.not_before, not_after: c.not_after, issuer_name: "O=" + ((c.issuer && (c.issuer.friendly_name || c.issuer.name)) || "").replace(/,/g, " "), serial_number: c.cert_sha256 || c.id }; });
+      });
+    });
+  }
   function subdomains(d) {
-    return timed("https://crt.sh/?q=%25." + encodeURIComponent(d) + "&output=json", 25000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+    return certrows(d).then(function (j) {
       var s = {}; j.forEach(function (c) { String(c.name_value).split("\n").forEach(function (n) { n = n.trim().toLowerCase(); if (n && n.indexOf("*") < 0 && (n === d || n.endsWith("." + d))) s[n] = 1; }); });
       return Object.keys(s).sort();
     }).catch(function () { return null; });
@@ -103,7 +111,7 @@
     el.innerHTML = '<div class="card"><p class="muted">Checking ' + esc(d) + '. DNS, mail protection, certificates, registration, open ports and breach history. This takes about 20 seconds.</p></div>';
     var sel = ["google", "selector1", "selector2", "default", "k1", "s1", "mail", "dkim"];
     return Promise.all([dns(d, "A"), dns(d, "AAAA"), dns(d, "MX"), dns(d, "NS"), dns(d, "TXT"), dns(d, "CAA"), dns("_dmarc." + d, "TXT"), Promise.all(sel.map(function (s) { return dns(s + "._domainkey." + d, "TXT"); })), subdomains(d), rdap(d), breaches()]).then(function (r) {
-      var A = r[0] || [], MX = r[2] || [], NS = r[3] || [], TXT = r[4] || [], CAA = r[5] || [], DM = (r[6] || []).filter(function (t) { return /^v=DMARC1/i.test(t); })[0], DK = sel.filter(function (s, i) { return r[7][i] && r[7][i].length; }), SUBS = r[8], RD = r[9], BR = breachesFor(r[10], d);
+      var A = r[0] || [], MX = r[2] || [], NS = r[3] || [], TXT = r[4] || [], CAA = r[5] || [], DM = (r[6] || []).filter(function (t) { return /^v=DMARC1/i.test(t); })[0], DK = sel.filter(function (s, i) { return (r[7][i] || []).some(function (t) { return /p=[A-Za-z0-9+\/=]{20,}/.test(t); }); }), SUBS = r[8], RD = r[9], BR = breachesFor(r[10], d);
       var SPF = TXT.filter(function (t) { return /^v=spf1/i.test(t); })[0];
       if (!A.length && !MX.length) find("high", "The domain does not resolve", "Check the name is spelled right and still registered.", 0);
       if (MX.length) {
@@ -124,6 +132,7 @@
         if (age != null && age < 90) find("info", "Domain is only " + Math.round(age) + " days old", "New domains deserve extra caution from visitors.", 0);
       }
       if (BR.length) find("high", BR.length + " known breach" + (BR.length > 1 ? "es" : "") + " involving this domain", "Make sure affected users reset passwords and have multi-factor on. Details are below.", Math.min(15, BR.length * 5));
+      if (!A.length && !MX.length && !NS.length) { el.innerHTML = '<div class="card"><p><span class="sev high">does not exist</span> ' + esc(d) + " has no DNS records. Check the spelling, or it may not be registered.</p></div>"; return null; }
       var res = { d: d, A: A, MX: MX, NS: NS, SPF: SPF, DM: DM, SUBS: SUBS, RD: RD, BR: BR, F: F, ips: A.slice(0, 3) };
       return Promise.all(res.ips.map(ports)).then(function (pp) {
         res.pp = pp;
@@ -131,7 +140,7 @@
           if ((p.vulns || []).length) find("high", p.vulns.length + " known vulnerabilit" + (p.vulns.length > 1 ? "ies" : "y") + " listed for " + res.ips[i], "Patch or update the software behind that address. See " + p.vulns.slice(0, 3).join(", ") + ".", 10); });
         res.score = Math.max(0, Math.min(100, score)); res.grade = grade(res.score); return res;
       });
-    }).then(function (res) { draw(res, el); if (onDone) onDone(res); return res; });
+    }).then(function (res) { if (!res) return null; draw(res, el); if (onDone) onDone(res); return res; });
   }
   var SEVC = { high: "critical", medium: "medium", low: "low", info: "low" };
   function draw(r, el) {
@@ -219,7 +228,7 @@
       e.preventDefault(); var d = cleanDomain(document.getElementById("osd").value);
       if (!d) { out.innerHTML = '<div class="card"><div class="empty">Enter a domain like example.com.</div></div>'; return; }
       location.hash = "#/osint/" + tab + "/" + d; };
-    if (pre && (tab === "report" || tab === "brand")) { var d0 = cleanDomain(pre); if (d0) (tab === "report" ? report(d0, out, function (r) { last = r; }) : brand(d0, out)); }
+    if (pre && (tab === "report" || tab === "brand")) { var d0 = cleanDomain(pre); if (d0) (tab === "report" ? report(d0, out, function (r) { last = r; }) : brand(d0, out)); else out.innerHTML = '<div class="card"><div class="empty">Enter a domain like example.com.</div></div>'; }
     if (tab === "watch") { var wf = document.getElementById("wf"); wf.onsubmit = function (e) { e.preventDefault(); var d = cleanDomain(document.getElementById("wd").value), w = wload(); if (!d) return; if (!w.d.some(function (i) { return i.d === d; })) w.d.push({ d: d, b: [], s: null, l: [], base: false }); wsave(w); tick(true).then(function () { body.innerHTML = watchCard(); body.querySelector("#wf").onsubmit = wf.onsubmit; }); body.innerHTML = '<div class="card"><p class="muted">Checking ' + esc(d) + "…</p></div>"; }; }
     ctx.view.onclick = function (e) {
       var b = e.target.closest("[data-os]"); if (!b) return; var a = b.getAttribute("data-os"), d = b.getAttribute("data-d");
@@ -236,6 +245,6 @@
     };
     if (tab === "watch") { var w4 = wload(); w4.seen = w4.ev.length; wsave(w4); setTimeout(badge, 0); }
   }
-  G.Osint = { groupOf: groupOf, h: { dns: dns, timed: timed, subdomains: subdomains, rdap: rdap, breaches: breaches, pool: pool, cleanDomain: cleanDomain, ports: ports }, render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
+  G.Osint = { groupOf: groupOf, h: { dns: dns, timed: timed, certrows: certrows, subdomains: subdomains, rdap: rdap, breaches: breaches, pool: pool, cleanDomain: cleanDomain, ports: ports }, render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
   if (typeof module !== "undefined") module.exports = G.Osint;
 })();

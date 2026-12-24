@@ -206,10 +206,10 @@
         var m = o[list[0]] || 1;
         return list.map(function (x) {
           var on = st[key] === x;
-          return '<button type="button" class="rule" data-pick="' + key + '" data-v="' + esc(x) + '" style="width:100%;text-align:left;cursor:pointer;background:' + (on ? "rgba(255,46,63,.12)" : "transparent") + ";" + (on ? "outline:1px solid var(--y);" : "") + '"><b style="min-width:160px">' + esc(x) + '</b><span style="flex:1;height:10px;background:rgba(255,255,255,.07)"><span style="display:block;height:100%;width:' + (o[x] / m * 100) + '%;background:#ff2e3f"></span></span><span class="muted" style="width:34px;text-align:right">' + o[x] + "</span></button>";
+          return '<button type="button" class="pk' + (on ? " on" : "") + '" data-pick="' + key + '" data-v="' + esc(x) + '"><span>' + esc(x) + '</span><i><b style="width:' + (o[x] / m * 100) + '%"></b></i><em>' + o[x] + "</em></button>";
         }).join("");
       }
-      return '<div class="card mt"><header><h2>Where it is hitting</h2><span class="muted">stories in the last two weeks</span></header><div class="grid g2"><div><h4 style="margin-bottom:6px">Countries</h4>' + bars(NEWS_CO, top(NEWS_CO, 10), "co") + '</div><div><h4 style="margin-bottom:6px">Industries</h4>' + bars(NEWS_IN, top(NEWS_IN, 10), "in") + '</div></div><p class="muted" style="margin-top:8px">Each bar counts the stories that mention that country or industry. Click one, or one of each such as Australia and Healthcare, and the risk for it appears underneath. Click again to clear.</p></div>';
+      return '<div class="card mt"><header><h2>Where it is hitting</h2><span class="muted">stories in the last two weeks</span></header><div class="grid g2"><div class="pkbox"><h4 style="margin-bottom:6px">Countries</h4>' + bars(NEWS_CO, top(NEWS_CO, 10), "co") + '</div><div class="pkbox"><h4 style="margin-bottom:6px">Industries</h4>' + bars(NEWS_IN, top(NEWS_IN, 10), "in") + '</div></div><p class="muted" style="margin-top:8px">Each bar counts the stories that mention that country or industry. Click one, or one of each such as Australia and Healthcare, and the risk for it appears underneath. Click again to clear.</p></div>';
     }
     function focusCard() {
       var co = st.co, ind = st["in"];
