@@ -2,7 +2,7 @@ name: Refresh feeds and deploy
 
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -65,6 +65,9 @@ jobs:
           git add history.json state.json
           git commit -q -m "Indicator history $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
+
+      - name: Package the browser extension for download
+        run: (cd extension && zip -qr ../docs/kryptik-quick-check.zip . -x "tests/*" "*.DS_Store")
 
       - name: Stamp asset versions so browsers never mix old and new files
         run: sed -i "s/__V__/${GITHUB_RUN_ID}/g" docs/index.html

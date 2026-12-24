@@ -38,6 +38,16 @@ Indicator sources are weighted and combined as independent evidence. Indicators 
 * Patch steps combine the CISA required action with generic hardening. The vendor advisory always wins.
 * KRYPTIK does not label zero days because no public feed states it reliably.
 
+## Use it
+
+- **Website:** open <https://areeebs.github.io/kryptik/>. Nothing to install. News is checked about every minute, new exploited vulnerabilities and Patch Tuesday about every five minutes, and the full data is rebuilt every hour. GitHub's free timers can run late.
+- **Install as an app:** in Chrome, Edge or Brave use the install icon in the address bar, or the profile menu in KRYPTIK.
+- **Browser extension (Quick Check):** download it from <https://areeebs.github.io/kryptik/extension.html> and follow the steps there. It works in Chrome, Edge, Brave, Opera, Vivaldi and Firefox, with no terminal.
+
+## License
+
+MIT, so you can use, change and share it. The KRYPTIK name and logo are not part of that license: please do not present a copy as the original.
+
 ## Run it yourself
 
 ```bash

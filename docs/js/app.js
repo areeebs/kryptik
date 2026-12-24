@@ -13,6 +13,10 @@
 
   /* ---------- helpers ---------- */
   window.safeUrl = safeUrl;
+  /* "Install as app": the browser offers it once the manifest and worker are in place. */
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__installPrompt = e; });
+  window.addEventListener("appinstalled", function () { window.__installPrompt = null; });
+  if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () { }); });
   function safeUrl(u) { try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch (e) { return "#"; } }
   function ext(u, text, cls) { return '<a class="' + (cls || "") + '" href="' + esc(safeUrl(u)) + '" target="_blank" rel="noopener noreferrer">' + text + "</a>"; }
   function ago(iso) { var s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago"; if (s < 86400) return Math.round(s / 3600) + " h ago"; var d = Math.round(s / 86400); return d + (d === 1 ? " day ago" : " days ago"); }
@@ -555,6 +559,26 @@
         extra = fresh.concat(extra).slice(0, 40); D.news.items = fresh.concat(D.news.items); apply(fresh);
       });
     }
+    var ALERTS_URL = "https://raw.githubusercontent.com/areeebs/kryptik/live/alerts.json";
+    function seenGet() { try { return JSON.parse(localStorage.getItem("kryptik_seen") || "null"); } catch (e) { return null; } }
+    function pollAlerts() {
+      if (document.hidden || !USER) return;
+      fetch(ALERTS_URL + "?m=" + Math.floor(Date.now() / 30000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || !Array.isArray(j.kev)) return; LIVE.checked = Date.now();
+        var seen = seenGet(), first = !seen; seen = seen || { kev: [], patch: "" };
+        var known = {}; (D.kev || []).forEach(function (k) { known[k.id] = 1; }); seen.kev.forEach(function (k) { known[k] = 1; });
+        var fresh = j.kev.filter(function (k) { return !known[k.id]; });
+        if (!first) {
+          fresh.slice(0, 3).forEach(function (k) { liveToast("New exploited vulnerability: " + k.id + ", " + (k.vendor + " " + k.product).trim() + (k.ransom ? ". Used in ransomware." : "")); });
+          if (fresh.length > 3) liveToast(fresh.length - 3 + " more exploited vulnerabilities added by CISA.");
+          if (j.patch && j.patch.id && j.patch.id !== seen.patch && seen.patch) liveToast("Microsoft Patch Tuesday is out: " + j.patch.title);
+        }
+        j.kev.forEach(function (k) { if (seen.kev.indexOf(k.id) < 0) seen.kev.push(k.id); }); seen.kev = seen.kev.slice(-200);
+        if (j.patch && j.patch.id) seen.patch = j.patch.id;
+        try { localStorage.setItem("kryptik_seen", JSON.stringify(seen)); } catch (e) { }
+      }).catch(function () { });
+    }
+    setInterval(pollAlerts, 30000); setTimeout(pollAlerts, 4000);
     setInterval(pollBranch, 30000); setInterval(pollDirect, 60000);
     setInterval(tickerTick, 1000);
     setInterval(function () { [].forEach.call(document.querySelectorAll("[data-ago]"), function (e) { e.textContent = ago(e.getAttribute("data-ago")); }); }, 15000);

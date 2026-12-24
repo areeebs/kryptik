@@ -29,6 +29,7 @@
     m_logout: ["Log out", "退出登录", "Cerrar sesión", "लॉग आउट", "Se déconnecter", "تسجيل الخروج", "Sair", "Выйти", "Abmelden", "ログアウト", "Çıkış yap"],
     m_signin: ["Sign in", "登录", "Iniciar sesión", "साइन इन", "Se connecter", "تسجيل الدخول", "Entrar", "Войти", "Anmelden", "ログイン", "Giriş yap"],
     m_guest: ["Browsing as a guest", "正以访客身份浏览", "Navegando como invitado", "अतिथि के रूप में ब्राउज़ कर रहे हैं", "Navigation en invité", "تتصفح كزائر", "Navegando como convidado", "Вы вошли как гость", "Als Gast unterwegs", "ゲストとして閲覧中", "Misafir olarak geziniyor"],
+    m_install: ["Install as app", "安装为应用", "Instalar como app", "ऐप के रूप में इंस्टॉल करें", "Installer comme app", "تثبيت كتطبيق", "Instalar como app", "Установить как приложение", "Als App installieren", "アプリとしてインストール", "Uygulama olarak yükle"],
     m_support: ["Buy me a coffee", "请我喝杯咖啡", "Invítame a un café", "मुझे एक कॉफ़ी पिलाएँ", "Offrez-moi un café", "ادعمني بقهوة", "Me pague um café", "Угостить кофе", "Spendiere mir einen Kaffee", "コーヒーをおごる", "Bana bir kahve ısmarla"],
     s_appearance: ["Appearance", "外观", "Apariencia", "दिखावट", "Apparence", "المظهر", "Aparência", "Оформление", "Darstellung", "外観", "Görünüm"],
     s_notif: ["Notifications", "通知", "Notificaciones", "सूचनाएँ", "Notifications", "الإشعارات", "Notificações", "Уведомления", "Benachrichtigungen", "通知", "Bildirimler"],
@@ -99,7 +100,7 @@
   function closeMenu() { if (menu) { menu.remove(); menu = null; } }
   function initials(u) { return (u.name || "G").trim().charAt(0).toUpperCase(); }
   function avatar(u) { return u.picture && /^https:\/\//.test(u.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : esc(initials(u)); }
-  var IC = { settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>', language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>', feedback: '<path d="M4 5h16v11H9l-5 4z"/>', support: '<path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM17 9h2a2 2 0 0 1 0 4h-2M7 3v2M11 3v2"/>', logout: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>' };
+  var IC = { install: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>', language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>', feedback: '<path d="M4 5h16v11H9l-5 4z"/>', support: '<path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM17 9h2a2 2 0 0 1 0 4h-2M7 3v2M11 3v2"/>', logout: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>' };
   function ico(k) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + "</svg>"; }
   function mount(host, user, h) {
     var u = user || {}, google = u.provider === "google", named = google || u.provider === "local", first = (u.name || "Guest").trim().split(/\s+/)[0];
@@ -110,13 +111,14 @@
       menu = document.createElement("div"); menu.className = "pmenu"; menu.setAttribute("role", "menu");
       var items = [["settings", t("m_settings")], ["language", t("m_language")], ["help", t("m_help")], ["feedback", t("m_feedback")]];
       if (CFG.supportUrl) items.push(["support", t("m_support")]);
+      if (G.__installPrompt) items.push(["install", t("m_install")]);
       menu.innerHTML = '<div class="pm-head">' + (u.email ? esc(u.email) : esc(u.name || "Guest")) + (u.email ? "" : (u.provider === "guest" ? '<div class="pm-sub">' + esc(t("m_guest")) + "</div>" : "")) + "</div>" +
         items.map(function (it) { return '<button role="menuitem" data-pm="' + it[0] + '" type="button">' + ico(it[0]) + esc(it[1]) + "</button>"; }).join("") + '<div class="pm-sep"></div><button role="menuitem" data-pm="logout" type="button">' + ico("logout") + esc(named || u.provider === "guest" ? t("m_logout") : t("m_signin")) + "</button>";
       host.appendChild(menu); btn.setAttribute("aria-expanded", "true");
       menu.onclick = function (ev) {
         var b = ev.target.closest("[data-pm]"); if (!b) return; var a = b.getAttribute("data-pm"); closeMenu(); btn.setAttribute("aria-expanded", "false");
         if (a === "settings") open("appearance", user, h); else if (a === "language") open("language", user, h); else if (a === "help") help();
-        else if (a === "feedback") feedback(); else if (a === "support") window.open(CFG.supportUrl, "_blank", "noopener"); else if (a === "logout") h.signOut();
+        else if (a === "feedback") feedback(); else if (a === "install") { var ip = G.__installPrompt; if (ip) { G.__installPrompt = null; ip.prompt(); } } else if (a === "support") window.open(CFG.supportUrl, "_blank", "noopener"); else if (a === "logout") h.signOut();
       };
     };
     if (!mount.bound) { mount.bound = true; document.addEventListener("click", function (e) { if (menu && !e.target.closest(".pmenu")) { closeMenu(); var b = document.getElementById("pbtn"); if (b) b.setAttribute("aria-expanded", "false"); } }); document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeMenu(); closeModal(); } }); }
