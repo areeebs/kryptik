@@ -106,6 +106,7 @@
   function netintel(get, url) {
     return get(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; });
   }
+  function target6(p, ips) { return p.v === 6 ? p.ip : ""; }
   function registrable(host) { // rough: last two labels, three for common second level endings
     var p = host.split("."); if (p.length <= 2) return host;
     return /^(co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2]) && p[p.length - 1].length === 2 ? p.slice(-3).join(".") : p.slice(-2).join(".");
@@ -156,6 +157,7 @@
         if (N.tor && !N.tor.length) notes.push("The Tor exit list is empty in the current KRYPTIK data, so Tor was not checked.");
       } else if (!N) failed.push("network ranges (KRYPTIK data)");
       out.ranges = ranges;
+      if (isIPv6(target6(p, ips))) notes.push("IPv6 address: blocklists and Tor or cloud range checks are IPv4 only, so only ports and network owner were checked.");
       var cdn = ranges.some(function (x) { return /^Cloudflare/.test(x); });
 
       var target = p.ip || first;
