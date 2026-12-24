@@ -391,3 +391,6 @@ body.mini .navsec{font-size:0;padding-top:8px;margin:10px 8px 4px}
 @media(max-height:860px){.side nav a{padding-top:6px;padding-bottom:6px}.navsec{margin-top:10px;padding-top:8px}}
 
 #fc-tip{position:absolute;top:8px;background:#14080d;border:1px solid var(--line2);padding:8px 10px;font-size:13px;line-height:1.5;pointer-events:none;z-index:5;min-width:120px}#fc-tip[hidden]{display:none}
+
+#login.step2 .lg-tag,#login.step2 .lg-live{display:none}
+#login .lg-card{margin-top:0}
