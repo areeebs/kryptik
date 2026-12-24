@@ -394,3 +394,12 @@ body.mini .navsec{font-size:0;padding-top:8px;margin:10px 8px 4px}
 
 #login.step2 .lg-tag,#login.step2 .lg-live{display:none}
 #login .lg-card{margin-top:0}
+
+.pkbox{max-width:560px}
+.pk{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr) 30px;gap:14px;align-items:center;width:100%;padding:10px 8px;background:transparent;border:0;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;color:var(--ink);border-radius:0;font-size:14px}
+.pk:hover{background:rgba(255,46,63,.07)}
+.pk.on{background:rgba(255,46,63,.14);box-shadow:inset 3px 0 0 var(--y)}
+.pk.on span{color:#fff;font-weight:700}
+.pk i{display:block;height:8px;background:rgba(255,255,255,.07)}
+.pk i b{display:block;height:100%;background:linear-gradient(90deg,#ff5a66,#ff2e3f)}
+.pk em{font-style:normal;color:var(--dim)}

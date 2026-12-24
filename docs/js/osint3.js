@@ -117,8 +117,8 @@
     u.run(body, pre, function (v) {
       var d = H().cleanDomain(v); if (!d) return out.innerHTML = u.card("History", '<div class="empty">Enter a domain like example.com.</div>');
       out.innerHTML = u.card("History", '<p class="muted">Asking the Internet Archive…</p>');
-      var cy = new Date().getFullYear(), yrs = [2005, 2008, 2010, 2012, 2014, 2016, 2018, 2020, 2022, 2024, cy].filter(function (y, i, a) { return y <= cy && a.indexOf(y) === i; });
-      H().pool(yrs, 6, function (y) { return getJson("https://archive.org/wayback/available?url=" + encodeURIComponent(d) + "&timestamp=" + y + "0101", 12000).then(function (j) { var c = j.archived_snapshots && j.archived_snapshots.closest; return c && c.available ? { y: y, ts: c.timestamp, url: c.url.replace(/^http:/, "https:") } : null; }); }).then(function (r) {
+      var cy = new Date().getFullYear(), yrs = [2000, 2008, 2014, 2019, 2023, cy].filter(function (y, i, a) { return y <= cy && a.indexOf(y) === i; });
+      H().pool(yrs, 6, function (y) { return getJson("https://archive.org/wayback/available?url=" + encodeURIComponent(d) + "&timestamp=" + y + "0101", 9000).then(function (j) { var c = j.archived_snapshots && j.archived_snapshots.closest; return c && c.available ? { y: y, ts: c.timestamp, url: c.url.replace(/^http:/, "https:") } : null; }); }).then(function (r) {
         var seen = {}, snaps = r.filter(Boolean).filter(function (s) { if (seen[s.ts]) return false; seen[s.ts] = 1; return true; });
         out.innerHTML = u.card(snaps.length ? "First saved " + snaps[0].ts.slice(0, 4) + ", " + snaps.length + " snapshots across the years" : "No saved copies found", (snaps.length ? snaps.map(function (s) { return '<div class="rule"><b>' + s.ts.slice(0, 4) + '</b><span class="muted">' + s.ts.slice(0, 4) + "-" + s.ts.slice(4, 6) + "-" + s.ts.slice(6, 8) + '</span><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(s.url) + '">View</a></div>'; }).join("") : '<p class="muted">The archive has no copy of this domain.</p>') + '<p style="margin-top:10px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://web.archive.org/web/*/' + encodeURIComponent(d) + '">Open the full calendar</a></p>');
       });
@@ -134,6 +134,7 @@
       out.innerHTML = u.card("DNS health", '<p class="muted">Checking…</p>');
       var rnd = "kryptik-" + Math.random().toString(36).slice(2, 9);
       Promise.all([u.dnsRaw(d, "DS"), u.dnsRaw(d, "A"), u.dnsRaw(d, "NS"), u.dnsRaw(d, "CAA"), u.dnsRaw(d, "SOA"), u.dnsRaw(rnd + "." + d, "A")]).then(function (r) {
+        if (r[1] && r[1].Status === 3) return out.innerHTML = u.card("DNS health for " + esc(d), '<p><span class="sev high">does not exist</span> This domain is not registered or has no DNS records.</p>');
         var has = function (j, t) { return ((j && j.Answer) || []).filter(function (a) { return a.type === t; }); }, ds = has(r[0], 43), ns = has(r[2], 2), caa = has(r[3], 257), soa = has(r[4], 6)[0], wild = has(r[5], 1).length > 0;
         var rows = [
           ["DNSSEC", ds.length ? (r[1] && r[1].AD ? "good" : "partial") : "missing", ds.length ? (r[1] && r[1].AD ? "Signed and validated." : "A DS record exists but validation did not pass. Check the keys.") : "The zone is not signed, so forged answers are possible."],
