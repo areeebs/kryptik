@@ -384,3 +384,10 @@ body.mini .bdg{display:none}
 @media print{#app .side,.top,#prog,#bg,.vig,.btn,.filters,.tags{display:none!important}body{background:#fff!important;color:#000!important}.card{border:1px solid #bbb!important;background:#fff!important;color:#000!important;break-inside:avoid}.card *{color:#000!important}}
 
 .ticker{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:11px 14px;border:1px solid var(--line2);background:rgba(255,46,63,.06);font-size:14px;max-width:680px}.ticker:empty{display:none}.ticker a{color:var(--ink);font-weight:600;text-decoration:none}.ticker a:hover{text-decoration:underline}.ticker .tk{color:var(--mute);white-space:nowrap}
+
+.navsec{margin:18px 10px 6px;font:700 11px Arial,sans-serif;letter-spacing:.16em;color:var(--mute);border-top:1px solid var(--line2);padding-top:14px}
+#nav2{display:grid;gap:2px}
+body.mini .navsec{font-size:0;padding-top:8px;margin:10px 8px 4px}
+@media(max-height:860px){.side nav a{padding-top:6px;padding-bottom:6px}.navsec{margin-top:10px;padding-top:8px}}
+
+#fc-tip{position:absolute;top:8px;background:#14080d;border:1px solid var(--line2);padding:8px 10px;font-size:13px;line-height:1.5;pointer-events:none;z-index:5;min-width:120px}#fc-tip[hidden]{display:none}

@@ -21,7 +21,7 @@
   function breaches() { return HIBP || (HIBP = timed("https://haveibeenpwned.com/api/v3/breaches", 20000).then(function (r) { return r.json(); }).catch(function () { return null; })); }
   function breachesFor(list, d) { return (list || []).filter(function (b) { var bd = (b.Domain || "").toLowerCase(); return bd && (bd === d || d.endsWith("." + bd) || bd.endsWith("." + d)); }); }
   function subdomains(d) {
-    return timed("https://crt.sh/?q=%25." + encodeURIComponent(d) + "&output=json", 25000).then(function (r) { return r.json(); }).then(function (j) {
+    return timed("https://crt.sh/?q=%25." + encodeURIComponent(d) + "&output=json", 25000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       var s = {}; j.forEach(function (c) { String(c.name_value).split("\n").forEach(function (n) { n = n.trim().toLowerCase(); if (n && n.indexOf("*") < 0 && (n === d || n.endsWith("." + d))) s[n] = 1; }); });
       return Object.keys(s).sort();
     }).catch(function () { return null; });
@@ -188,15 +188,26 @@
   }
 
   /* ---------- page ---------- */
+  var TOOLS = [
+    ["report", "Exposure report", "domains"], ["subs", "Subdomains", "domains"], ["dnsq", "DNS lookup", "domains"], ["certs", "Certificates", "domains"], ["rdap", "Registration", "domains"], ["mailsec", "Email security", "domains"],
+    ["brand", "Brand watch", "brand"], ["watch", "Daily watch", "brand"],
+    ["email", "Email checker", "people"], ["headers", "Email headers", "people"], ["phone", "Phone number", "people"],
+    ["breaches", "Breach explorer", "breach"], ["pwd", "Password check", "breach"],
+    ["secrets", "Secret finder", "files"], ["extract", "IOC extractor", "files"], ["defang", "Defang and refang", "files"], ["hash", "File and text hash", "files"], ["decode", "Decoder", "files"], ["urlx", "URL analyzer", "files"],
+    ["dorks", "Search dork builder", "search"]
+  ];
+  var OLD = ["report", "brand", "secrets", "watch"];
+  function groupOf(t) { var m = TOOLS.filter(function (x) { return x[0] === t; })[0]; return m ? m[2] : "domains"; }
   function render(arg, ctx) {
-    var parts = String(arg || "").split("/"), tab = ["report", "brand", "secrets", "watch"].indexOf(parts[0]) >= 0 ? parts[0] : "report", pre = decodeURIComponent(parts[1] || "");
-    var TABS = [["report", "Domain exposure report"], ["brand", "Brand watch"], ["secrets", "Secret finder"], ["watch", "Daily watch"]];
+    var parts = String(arg || "").split("/"), tab = TOOLS.some(function (x) { return x[0] === parts[0]; }) ? parts[0] : "report", pre = parts.slice(1).join("/");
+    var TABS = TOOLS.filter(function (x) { return x[2] === groupOf(tab); });
     ctx.view.innerHTML = '<div class="ph"><h1>OSINT</h1><p>Find what is exposed about a domain or brand from free public sources, and check text for leaked secrets. Everything runs in your browser.</p></div>' +
       '<div class="tags" style="margin-bottom:14px">' + TABS.map(function (t) { return '<a class="pill' + (t[0] === tab ? " on" : "") + '" href="#/osint/' + t[0] + '">' + t[1] + "</a>"; }).join("") + '</div><div id="os-body"></div><div id="os-out" class="mt"></div>';
     var body = document.getElementById("os-body"), out = document.getElementById("os-out");
     function form(label, btn, note) { body.innerHTML = '<div class="card"><form id="osf" class="sub"><label class="sr" for="osd">' + label + '</label><input id="osd" placeholder="' + label + '" value="' + esc(pre) + '" required><button class="btn pri" type="submit">' + btn + '</button></form><p class="muted">' + note + "</p></div>"; }
-    var last = null;
-    if (tab === "report") { form("yourcompany.com", "Run report", "Only look at domains you own or have permission to assess. It uses public DNS, certificate logs, registration data, Shodan InternetDB and the Have I Been Pwned breach catalogue. The domain name is sent to those services."); }
+    var last = null, isNew = OLD.indexOf(tab) < 0;
+    if (isNew) { if (G.Osint2) G.Osint2.run(tab, pre, body, out); }
+    else if (tab === "report") { form("yourcompany.com", "Run report", "Only look at domains you own or have permission to assess. It uses public DNS, certificate logs, registration data, Shodan InternetDB and the Have I Been Pwned breach catalogue. The domain name is sent to those services."); }
     else if (tab === "brand") { form("yourcompany.com", "Find look-alikes", "Enter your own brand domain. The generated names are sent to Google's public DNS to see which are registered."); }
     else if (tab === "secrets") {
       body.innerHTML = '<div class="card"><label class="sr" for="oss">Text to scan</label><textarea id="oss" rows="9" style="width:100%" placeholder="Paste code, a config file, a log or a message"></textarea><div style="display:flex;gap:10px;margin-top:10px"><button class="btn pri" data-os="scan" type="button">Scan for secrets</button><button class="btn" data-os="redact" type="button">Copy redacted version</button></div><p class="muted" style="margin-top:8px">Nothing you paste leaves your browser. It looks for cloud keys, tokens, private keys, webhooks and passwords in text. It cannot prove a key is live or catch every format.</p></div>';
@@ -223,6 +234,6 @@
     };
     if (tab === "watch") { var w4 = wload(); w4.seen = w4.ev.length; wsave(w4); setTimeout(badge, 0); }
   }
-  G.Osint = { render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
+  G.Osint = { groupOf: groupOf, h: { dns: dns, timed: timed, subdomains: subdomains, rdap: rdap, breaches: breaches, pool: pool, cleanDomain: cleanDomain, ports: ports }, render: render, watchTick: function () { badge(); return tick(false); }, lookalikes: lookalikes, scan: scan, redact: redact, cleanDomain: cleanDomain, grade: grade };
   if (typeof module !== "undefined") module.exports = G.Osint;
 })();
