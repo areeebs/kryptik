@@ -1,0 +1,73 @@
+<!doctype html><meta charset="utf-8"><title>KRYPTIK extension</title>
+<style>
+@font-face{font-family:BC;font-weight:800;src:url(../docs/fonts/BarlowCondensed-800.woff2)}
+@font-face{font-family:BC;font-weight:700;src:url(../docs/fonts/BarlowCondensed-700.woff2)}
+@font-face{font-family:B;font-weight:400;src:url(../docs/fonts/Barlow-400.woff2)}
+@font-face{font-family:B;font-weight:500;src:url(../docs/fonts/Barlow-500.woff2)}
+@font-face{font-family:B;font-weight:600;src:url(../docs/fonts/Barlow-600.woff2)}
+:root{--bg:#060306;--card:#12080c;--line:#3a1820;--ink:#f3e9ec;--dim:#a8939a;--red:#ff2e3f;--blue:#4a93ff;--green:#3ddc97}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1700px;height:1010px;background:var(--bg);color:var(--ink);font-family:B,sans-serif;overflow:hidden}
+body{position:relative;padding:34px 48px;background:radial-gradient(ellipse at 50% 0,rgba(255,46,63,.12),transparent 55%),var(--bg)}
+h1{font:800 46px/1 BC;letter-spacing:.05em}h1 span{color:var(--red)}
+.sub{margin-top:8px;font:500 19px B;color:var(--dim)}
+.heads,.lane{display:grid;grid-template-columns:1fr 78px 1.12fr 78px 1fr 78px 1.12fr}
+.heads{margin-top:22px;padding:0 22px}
+.heads div{font:800 23px/1 BC;letter-spacing:.06em;color:#d9c7cc}
+.heads i{font-style:normal;color:var(--red);margin-right:9px}
+.heads small{display:block;margin-top:4px;font:400 14px B;color:var(--dim);letter-spacing:0}
+.lane{position:relative;margin-top:14px;padding:44px 22px 20px;border-radius:16px;border:1.5px solid var(--lc);background:linear-gradient(180deg,color-mix(in srgb,var(--lc) 9%,transparent),transparent 70%)}
+.lane>.lt{position:absolute;left:22px;top:12px;font:800 21px/1 BC;letter-spacing:.07em;color:var(--lc)}
+.lane>.lt span{margin-left:12px;font:500 15.5px B;letter-spacing:0;color:var(--dim)}
+.card{border:1px solid var(--line);border-left:4px solid var(--lc);border-radius:11px;background:var(--card);padding:13px 15px}
+.card b{display:block;font:700 22px/1.05 BC;letter-spacing:.04em}
+.card p{margin-top:6px;font:400 15px/1.38 B;color:#cdbcc1}
+.card em{font-style:normal;color:var(--lc);font-weight:600}
+.chips{margin-top:8px}.chips span{display:inline-block;margin:0 6px 6px 0;padding:2px 10px;border-radius:99px;border:1px solid var(--line);font:500 13.5px B;color:#dccbd0;background:rgba(255,255,255,.035)}
+.arr{align-self:center;position:relative;height:3px;margin:0 8px;background:var(--lc)}
+.arr::after{content:"";position:absolute;right:-2px;top:-7px;border-left:13px solid var(--lc);border-top:8.5px solid transparent;border-bottom:8.5px solid transparent}
+.arr.d{background:none;border-top:3px dashed var(--lc)}
+.arr.l::after{right:auto;left:-2px;border-left:0;border-right:13px solid var(--lc)}
+.arr small{position:absolute;left:-14px;right:-14px;top:-30px;text-align:center;font:600 13px/1.1 B;color:var(--lc)}
+.arr.wide{grid-column:2 / 7;margin:0 8px}.arr.wide small{top:-34px;font-size:15px}
+.foot{margin-top:14px;display:flex;justify-content:space-between;font:400 15px B;color:var(--dim)}
+.foot b{color:#cfe1ff;font-weight:600}
+.flow{display:grid;grid-template-columns:1fr 70px 1fr 70px 1fr 70px 1.1fr;align-items:stretch;margin-top:22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:18px}
+.panel{border:1.5px solid var(--lc);border-radius:16px;padding:46px 22px 20px;position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--lc) 9%,transparent),transparent 75%)}
+.panel>.lt{position:absolute;left:22px;top:13px;font:800 21px/1 BC;letter-spacing:.07em;color:var(--lc)}
+.panel>.lt span{margin-left:12px;font:500 15.5px B;letter-spacing:0;color:var(--dim)}
+.panel ul{list-style:none;display:grid;gap:7px}.panel li{font:400 15.5px/1.35 B;color:#d6c6cb}.panel li b{color:var(--ink);font-weight:600}
+.perm{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:13px 18px;font:400 15.5px/1.5 B;color:#d6c6cb;background:rgba(255,255,255,.02)}.perm b{color:var(--ink)}
+</style>
+<h1>HOW THE QUICK CHECK EXTENSION WORKS</h1>
+<div class="sub">A free Manifest V3 extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox. No server, no keys, no tracking.</div>
+
+<div class="flow" style="--lc:#ff2e3f">
+ <div class="card"><b>1 · YOU</b><p>Right click a link or selected text and choose <em>Check with KRYPTIK</em>. Or open the popup and paste an IP, domain, URL, email, CVE or file hash.</p></div>
+ <div class="arr"><small>value</small></div>
+ <div class="card"><b>2 · BACKGROUND WORKER</b><p>Adds the menu item, keeps the value for a moment and opens the popup. It makes no network requests and never reads or opens the page.</p></div>
+ <div class="arr"><small>opens</small></div>
+ <div class="card"><b>3 · POPUP</b><p>Works out what you gave it, handles defanged forms like <em>hxxp://a[.]com</em>, and runs the checks below. Tabs: Check, Bulk, Decode, Email, Payload.</p></div>
+ <div class="arr"><small>signals</small></div>
+ <div class="card"><b>4 · VERDICT</b><p>Each signal scores 1 to 5 points. Risk is points times 12, capped at 100: Low below 25, Medium to 59, High from 60. Never says "safe". Copies a hunt query for your SIEM.</p></div>
+</div>
+
+<div class="two">
+ <div class="panel" style="--lc:#3ddc97"><div class="lt">STAYS ON YOUR DEVICE<span>nothing is sent</span></div>
+  <ul><li><b>URL checks:</b> punycode, raw IP, @ tricks, shorteners, cheap endings, long links, phishing words</li>
+  <li><b>Decoder:</b> peels up to 8 layers of Base64, hex, URL and HTML encoding, gzip and more</li>
+  <li><b>Payload checker:</b> 38 attack patterns mapped to ATT&amp;CK. It never runs anything</li>
+  <li><b>Email headers:</b> SPF, DKIM, DMARC, the route and Reply-To tricks</li>
+  <li><b>Bulk:</b> finds every IP, domain, URL, hash and CVE in pasted text</li></ul></div>
+ <div class="panel" style="--lc:#4a93ff"><div class="lt">ASKS FREE PUBLIC SERVICES<span>only the value being checked</span></div>
+  <ul><li><b>dns.google:</b> DNS records and five blocklists</li>
+  <li><b>Shodan InternetDB:</b> open ports, CVEs and tags from scan data</li>
+  <li><b>ipwho.is, RDAP, Certspotter:</b> owner, domain age, certificates</li>
+  <li><b>NVD and FIRST EPSS:</b> CVE severity and exploit probability</li>
+  <li><b>KRYPTIK data files:</b> OpenPhish, Feodo, Spamhaus, Tor, cloud ranges and the CISA list, cached 6 hours</li>
+  <li><b>XposedOrNot:</b> only if you press the button</li></ul></div>
+</div>
+
+<div class="perm"><b>Permissions:</b> contextMenus (the right click item), storage (hands the value to the popup, then deletes it), clipboardRead (only when you press Paste) and nine named websites. <b>No</b> tabs, no all sites access, no content scripts, no remote code. <b>Not included:</b> a remote sandbox that opens the link for you. That needs servers, so the popup links to free ones instead.</div>
+<div class="foot"><div></div><div>KRYPTIK · github.com/areeebs/kryptik</div></div>

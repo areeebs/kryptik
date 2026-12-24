@@ -23,11 +23,13 @@
 [Dashboard tour](#-dashboard-tour) •
 [Architecture](#-system-architecture) •
 [Data pipeline](#-data-pipeline) •
+[Data sources](#-data-sources) •
 [How often it updates](#-how-often-everything-updates) •
 [Scoring and prediction rules](#-scoring-and-prediction-rules) •
 [Detection rule library](#-detection-rule-library) •
 [Breaches](#-breached-companies) •
 [OSINT toolkit](#-osint-toolkit) •
+[Extension](#-browser-extension-quick-check) •
 [Security](#-security) •
 [Quality](#-quality-and-testing) •
 [How to use it](#-how-to-use-it)
@@ -42,7 +44,7 @@ Most threat intelligence sites are walled gardens, or a pile of feeds with no ex
 
 It is a **static website**. There is no server, no database, no account to pay for and nothing to install. A scheduled pipeline on GitHub collects public data, scores it and publishes it as plain files. Your browser does the rest.
 
-- 📰 **news** from 35 vendor, researcher and government sources, checked every few minutes
+- 📰 **news** from 57 vendor, researcher and government sources, checked every few minutes
 - 🎯 **threat actors**: 176 MITRE ATT&CK groups with reports, tools, techniques, CVEs and news mentions
 - 🕳️ **exploited vulnerabilities**: every CISA Known Exploited Vulnerability with an exploit probability, a priority score and a fix plan
 - 🧪 **indicators**: about 6,000 scored and aged IPs, networks, URLs, domains and file hashes from 11 public feeds
@@ -55,7 +57,7 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 | 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **35** |
+| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** |
 
 <sub>Figures from 24 December 2026. They change with every update.</sub>
 
@@ -111,7 +113,7 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 <br/>
 
-**Threat feed:** one stream from 35 sources
+**Threat feed:** one stream from 57 sources
 <img src="docs/assets/screenshots/threat-feed.jpg" alt="Threat feed"/>
 
 **Threat actors**
@@ -161,11 +163,18 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 KRYPTIK has three parts: a **pipeline** that runs on GitHub, **static files** that GitHub Pages serves, and a **browser app** that reads those files and keeps a few live connections of its own. Nothing in the middle needs a server.
 
+<div align="center">
+<img src="docs/assets/diagrams/architecture.png" alt="How KRYPTIK works: sources, pipeline, published files, your browser" width="100%"/>
+</div>
+
+<details>
+<summary><b>Text version of the same diagram</b></summary>
+
 ```mermaid
 flowchart LR
     subgraph SRC["🌐 Public sources"]
         direction TB
-        S1["News and advisories<br/>35 feeds"]
+        S1["News and advisories<br/>57 feeds"]
         S2["CISA KEV and FIRST EPSS"]
         S3["MITRE ATT and CK"]
         S4["Indicator feeds<br/>11 lists"]
@@ -208,6 +217,8 @@ flowchart LR
     APP <--> LS
     APP --- TOOLS
 ```
+
+</details>
 
 <details>
 <summary><b>🧭 Inside the browser app</b></summary>
@@ -261,7 +272,7 @@ flowchart LR
 | Module | Job |
 |---|---|
 | `build.py` | Indicator feeds, scoring, CISA KEV and EPSS, MITRE ATT&CK, exports, STIX, summary |
-| `news.py` and `live_news.py` | 35 news sources, actor, country and industry tagging, the fast five minute refresh |
+| `news.py` and `live_news.py` | 57 news sources, actor, country and industry tagging, the fast five minute refresh |
 | `live_alerts.py` | New CISA KEV entries and Microsoft Patch Tuesday, every five minutes |
 | `rulelib.py`, `community.py`, `sigma.py` | The detection rule library and the technique index |
 | `breaches.py` | Breach analysis: group, method, confirmation, response, country, industry |
@@ -270,6 +281,67 @@ flowchart LR
 | `digest.py`, `patchtuesday.py` | Optional email digests and RSS |
 
 **Where the data lives:** generated files are never committed to `main`. They are built in CI and published straight to Pages. Only a small indicator history file is kept, on a separate `data` branch, so indicators can age properly between builds.
+
+---
+
+## 📚 Data sources
+
+Everything KRYPTIK shows comes from public sources. Each one keeps its own licence and terms, and each page says where its data came from.
+
+### Indicator feeds (11)
+
+| Id | Feed | What it lists | Trust weight | Licence |
+|---|---|---|:---:|---|
+| `feodo` | abuse.ch Feodo Tracker | Botnet C2 IPs | 0.95 | CC0 |
+| `spamhaus_drop` | Spamhaus DROP | Hijacked and criminal netblocks | 0.9 | Free for use, see Spamhaus terms |
+| `openphish` | OpenPhish community feed | Phishing URLs | 0.8 | Community feed, see OpenPhish terms |
+| `ipsum` | IPsum (stamparm) | Aggregated malicious IPs, level = number of blocklists | 0.7 | Unlicense |
+| `et_compromised` | Emerging Threats compromised IPs | Compromised hosts | 0.55 | See Proofpoint ET terms |
+| `cins` | CINS Army list | Poorly rated attack sources | 0.45 | Free for use, see CINS terms |
+| `binarydefense` | Binary Defense banlist | Attackers seen by Artillery honeypots | 0.45 | Free for use, see Binary Defense terms |
+| `greensnow` | GreenSnow blocklist | Brute force and scanning sources | 0.4 | Free for use, see GreenSnow terms |
+| `botvrij_domain` | Botvrij.eu domains | Malicious domains from analysed incidents | 0.6 | Free for use, see botvrij.eu |
+| `botvrij_sha256` | Botvrij.eu file hashes | SHA-256 hashes of malware samples | 0.6 | Free for use, see botvrij.eu |
+| `blocklist_de` | blocklist.de | Reported attack sources (corroboration only) | 0.35 | Free for use, see blocklist.de terms |
+
+### News and advisories (57)
+
+| Group | Sources |
+|---|---|
+| **News** (18) | The Hacker News, BleepingComputer, Krebs on Security, Dark Reading, SecurityWeek, Hacker News, The Record, Help Net Security, Cybersecurity Dive, Infosecurity Magazine, CSO Online, Security Affairs, GBHackers, HackRead, Schneier on Security, Graham Cluley, The Register Security, WIRED Security |
+| **Threat intel** (31) | Google Threat Intelligence, Microsoft Threat Intelligence, Microsoft Defender, Microsoft Sentinel, Unit 42, Cisco Talos, SentinelOne Labs, Securelist, Check Point Research, WeLiveSecurity, The DFIR Report, Red Canary, SANS ISC, CrowdStrike, Rapid7, Huntress, Proofpoint, Malwarebytes Labs, Google Project Zero, Wiz Research, Qualys, Arctic Wolf, Fortinet Threat Research, ReversingLabs, GitHub Security, JFrog Security Research, Socket, Snyk, Cloudflare Security, Tenable, Palo Alto Networks Blog |
+| **Advisories** (8) | CISA advisories, Zero Day Initiative advisories, UK NCSC, CERT-EU advisories, CISA ICS advisories, CERT/CC vulnerability notes, Canadian Cyber Centre, JPCERT/CC |
+
+Headlines and short excerpts only. Every story opens at its publisher.
+
+### Vulnerabilities, actors and breaches
+
+| Data | Source |
+|---|---|
+| Exploited vulnerabilities | CISA Known Exploited Vulnerabilities catalogue |
+| Exploit probability | FIRST EPSS |
+| Threat actors, techniques, tools | MITRE ATT&CK |
+| Patch Tuesday | Microsoft Security Response Center |
+| Breaches | Have I Been Pwned (CC BY 4.0) |
+| Detection rules | SigmaHQ, Azure Sentinel, Splunk security content, Emerging Threats Open |
+
+### Network lists
+
+Tor exit and guard relays (Tor Project), and the published address ranges of AWS, Google Cloud, Cloudflare, Oracle, DigitalOcean, Fastly and Apple iCloud Private Relay. VPN server lists for NordVPN, Mullvad, Proton, Surfshark and Private Internet Access, collected from the providers' own directories by the MIT licensed `mthcht/awesome-lists` project.
+
+### Services the OSINT tools call (only when you press a button)
+
+dns.google (DNS over HTTPS), RIPEstat, crt.sh and Certspotter (certificates), RDAP, Shodan InternetDB, NVD, FIRST EPSS, XposedOrNot, Have I Been Pwned (including the password range check), the Internet Archive and GitHub raw files.
+
+### What "half life" and "expires after" mean
+
+Bad IP addresses, links and domains do not stay bad. Servers get cleaned, rented out again or taken down. So KRYPTIK lets the **evidence fade** instead of keeping an old listing at full strength.
+
+- **Half life** is how fast the score fades once no feed lists an indicator any more. An IP address has a half life of 14 days. If it was last listed at a score of 80, it is worth about 40 after 14 days, 20 after 28 days and 10 after 42 days. A link has a half life of 7 days, because phishing pages are taken down within days.
+- **Expires after** is the day it is deleted from KRYPTIK. An IP address is removed 45 days after it was last listed, and a link after 14.
+- **The clock restarts** whenever a feed lists the indicator again. An address that is still being reported never fades.
+
+So for a phishing link: the score halves every 7 days after the last listing and the link is gone after 14. For an IP address: the score halves every 14 days and the address is gone after 45.
 
 ---
 
@@ -284,7 +356,7 @@ sequenceDiagram
     participant B as Your browser
 
     T->>GH: every 5 minutes: run "Live news"
-    GH->>GH: pull 35 news feeds, CISA KEV, Patch Tuesday
+    GH->>GH: pull 57 news feeds, CISA KEV, Patch Tuesday
     GH->>PG: publish live/news.json and alerts.json
     T->>GH: every hour: run "Refresh feeds and deploy"
     GH->>GH: full build (indicators, actors, rules, breaches)
@@ -296,7 +368,7 @@ sequenceDiagram
 
 | Data | Refresh | Notes |
 |---|---|---|
-| News stories | every 5 minutes, checked in the page every 30 seconds | 35 sources |
+| News stories | every 5 minutes, checked in the page every 30 seconds | 57 sources |
 | New CISA KEV entries, Patch Tuesday | every 5 minutes | appears as a toast |
 | Indicators, exploited vulnerabilities, actors, headline numbers | every hour | many source lists only change daily |
 | Detection rules (16,811) | every hour | taken from the newest version of each repository |
@@ -472,6 +544,29 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 | **Search helpers** | search dork builder |
 
 The **payload checker** peels Base64, PowerShell `-enc`, URL, hex and character code layers, then checks the result against 38 rules mapped to ATT&CK. It never runs anything, and a clean result never says "safe".
+
+---
+
+## 🧩 Browser extension: Quick Check
+
+A free **Manifest V3** extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox. Right click a link or some selected text and choose **Check with KRYPTIK**, or open the popup and paste an IP address, domain, URL, email, CVE or file hash. It answers in a few seconds from free public sources.
+
+<div align="center">
+<img src="docs/assets/diagrams/extension.png" alt="How the Quick Check extension works" width="100%"/>
+</div>
+
+**How a check works, step by step**
+
+1. **Parse.** It works out what you gave it and understands defanged forms such as `hxxp://a[.]com`.
+2. **Look at the link itself.** Punycode, raw IP addresses, `@` tricks, shorteners, cheap endings, long links and phishing words.
+3. **Ask free public services** about the value only: DNS and blocklists (dns.google), open ports and known CVEs (Shodan InternetDB), owner and place (ipwho.is), domain age (RDAP), certificates (Certspotter), CVE severity (NVD) and exploit probability (FIRST EPSS).
+4. **Compare with KRYPTIK's own data** (cached for 6 hours): OpenPhish, Feodo, Spamhaus, Tor and cloud ranges, and the CISA list.
+5. **Score the signals.** Critical is worth 5 points, high 3, medium 2 and low 1. Risk is the points times 12, capped at 100: Low below 25, Medium up to 59, High from 60. It never says "safe".
+6. **Hand you the next step:** a ready hunt query for Defender, Sentinel, Google SecOps, Splunk, CrowdStrike, QRadar, Cortex, Elastic or FortiSIEM.
+
+**What it will not do.** It never opens or visits the link, because a real sandbox needs servers. It has no content scripts and cannot read the pages you browse. Its only permissions are the right click menu, short term storage and reading the clipboard when you press Paste, plus nine named websites. The popup links to free online sandboxes for anyone who wants a detonation.
+
+Install it from [the extension page](https://areeebs.github.io/kryptik/extension.html), or load the `extension/` folder unpacked.
 
 ---
 

@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><title>KRYPTIK architecture</title>
+<style>
+@font-face{font-family:BC;font-weight:800;src:url(../docs/fonts/BarlowCondensed-800.woff2)}
+@font-face{font-family:BC;font-weight:700;src:url(../docs/fonts/BarlowCondensed-700.woff2)}
+@font-face{font-family:B;font-weight:400;src:url(../docs/fonts/Barlow-400.woff2)}
+@font-face{font-family:B;font-weight:500;src:url(../docs/fonts/Barlow-500.woff2)}
+@font-face{font-family:B;font-weight:600;src:url(../docs/fonts/Barlow-600.woff2)}
+:root{--bg:#060306;--card:#12080c;--line:#3a1820;--ink:#f3e9ec;--dim:#a8939a;--red:#ff2e3f;--blue:#4a93ff;--green:#3ddc97}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1700px;height:960px;background:var(--bg);color:var(--ink);font-family:B,sans-serif;overflow:hidden}
+body{position:relative;padding:34px 48px;background:radial-gradient(ellipse at 50% 0,rgba(255,46,63,.12),transparent 55%),var(--bg)}
+h1{font:800 46px/1 BC;letter-spacing:.05em}h1 span{color:var(--red)}
+.sub{margin-top:8px;font:500 19px B;color:var(--dim)}
+.heads,.lane{display:grid;grid-template-columns:1fr 78px 1.12fr 78px 1fr 78px 1.12fr}
+.heads{margin-top:22px;padding:0 22px}
+.heads div{font:800 23px/1 BC;letter-spacing:.06em;color:#d9c7cc}
+.heads i{font-style:normal;color:var(--red);margin-right:9px}
+.heads small{display:block;margin-top:4px;font:400 14px B;color:var(--dim);letter-spacing:0}
+.lane{position:relative;margin-top:14px;padding:44px 22px 20px;border-radius:16px;border:1.5px solid var(--lc);background:linear-gradient(180deg,color-mix(in srgb,var(--lc) 9%,transparent),transparent 70%)}
+.lane>.lt{position:absolute;left:22px;top:12px;font:800 21px/1 BC;letter-spacing:.07em;color:var(--lc)}
+.lane>.lt span{margin-left:12px;font:500 15.5px B;letter-spacing:0;color:var(--dim)}
+.card{border:1px solid var(--line);border-left:4px solid var(--lc);border-radius:11px;background:var(--card);padding:13px 15px}
+.card b{display:block;font:700 22px/1.05 BC;letter-spacing:.04em}
+.card p{margin-top:6px;font:400 15px/1.38 B;color:#cdbcc1}
+.card em{font-style:normal;color:var(--lc);font-weight:600}
+.chips{margin-top:8px}.chips span{display:inline-block;margin:0 6px 6px 0;padding:2px 10px;border-radius:99px;border:1px solid var(--line);font:500 13.5px B;color:#dccbd0;background:rgba(255,255,255,.035)}
+.arr{align-self:center;position:relative;height:3px;margin:0 8px;background:var(--lc)}
+.arr::after{content:"";position:absolute;right:-2px;top:-7px;border-left:13px solid var(--lc);border-top:8.5px solid transparent;border-bottom:8.5px solid transparent}
+.arr.d{background:none;border-top:3px dashed var(--lc)}
+.arr.l::after{right:auto;left:-2px;border-left:0;border-right:13px solid var(--lc)}
+.arr small{position:absolute;left:-14px;right:-14px;top:-30px;text-align:center;font:600 13px/1.1 B;color:var(--lc)}
+.arr.wide{grid-column:2 / 7;margin:0 8px}.arr.wide small{top:-34px;font-size:15px}
+.foot{margin-top:16px;display:flex;justify-content:space-between;font:400 15px B;color:var(--dim)}
+.foot b{color:#cfe1ff;font-weight:600}
+</style>
+<h1>HOW KRYP<span>T</span>IK WORKS</h1>
+<div class="sub">No server and no database. Public data goes in, plain files come out, and your browser does the rest.</div>
+
+<div class="heads"><div><i>1</i>SOURCES<small>Free public feeds and open repositories</small></div><div></div><div><i>2</i>PIPELINE<small>GitHub Actions, Python standard library</small></div><div></div><div><i>3</i>PUBLISHED<small>Plain files on GitHub</small></div><div></div><div><i>4</i>YOUR BROWSER<small>Plain JavaScript, no tracking</small></div></div>
+
+<div class="lane" style="--lc:#4a93ff">
+ <div class="lt">EVERY 5 MINUTES<span>news and alerts, started by the outside timer</span></div>
+ <div class="card"><b>NEWS AND ALERTS</b><p>57 vendor, researcher and government news feeds. The CISA exploited list. Microsoft Patch Tuesday.</p></div>
+ <div class="arr"><small>read</small></div>
+ <div class="card"><b>LIVE NEWS JOB</b><p>Reads the 57 feeds, tags the actors, countries and industries in each story, and spots new exploited vulnerabilities.</p></div>
+ <div class="arr"><small>publish</small></div>
+ <div class="card"><b>LIVE BRANCH</b><p><em>news.json</em> and <em>alerts.json</em>, replaced each run.</p></div>
+ <div class="arr"><small>every 30 s</small></div>
+ <div class="card"><b>LIVE ENGINE</b><p>Checks for changes every 30 seconds and shows a toast when a new story or alert lands.</p></div>
+</div>
+
+<div class="lane" style="--lc:#ff2e3f">
+ <div class="lt">EVERY HOUR<span>everything else, started by the outside timer</span></div>
+ <div class="card"><b>DATA SOURCES</b><div class="chips"><span>MITRE ATT&amp;CK</span><span>FIRST EPSS</span><span>11 indicator feeds</span><span>Sigma</span><span>Microsoft Sentinel</span><span>Splunk</span><span>Suricata</span><span>Have I Been Pwned</span><span>Tor, VPN and cloud lists</span></div></div>
+ <div class="arr"><small>fetch</small></div>
+ <div class="card"><b>FULL BUILD JOB</b><div class="chips"><span>parse</span><span>merge</span><span>score</span><span>enrich</span><span>export</span><span>deploy</span></div><p>Scores indicators, ranks vulnerabilities, builds the 16,811 rule library and the 1,044 breach reports. History lives on the <em>data</em> branch.</p></div>
+ <div class="arr"><small>deploy</small></div>
+ <div class="card"><b>GITHUB PAGES</b><p>The website, <em>summary</em>, <em>kev</em>, <em>actors</em>, <em>iocs</em> and <em>news</em> JSON, <em>rules.json</em>, <em>breaches.json</em>, plus CSV, STIX, Sentinel, SecOps and RSS exports.</p></div>
+ <div class="arr"><small>load</small></div>
+ <div class="card"><b>KRYPTIK APP</b><p>Draws every page. Computes the forecast, risk scores and threat pressure on your device. Escapes every value and checks every link.</p></div>
+</div>
+
+<div class="lane" style="--lc:#3ddc97">
+ <div class="lt">ON DEMAND<span>straight from your browser, only when you act</span></div>
+ <div class="card"><b>PUBLIC SERVICES</b><div class="chips"><span>Have I Been Pwned</span><span>DNS over HTTPS</span><span>RIPEstat</span><span>crt.sh</span><span>RDAP</span><span>GitHub raw files</span></div></div>
+ <div class="arr d l wide"><small>asked live, only when you open Breaches, click a rule or press a tool button</small></div>
+ <div class="card"><b>BROWSER TOOLS</b><p>New breaches when you open Breaches. The text of a rule when you click it. The 32 OSINT tools. Your settings stay in <em>localStorage</em> and are never sent anywhere.</p></div>
+</div>
+
+<div class="foot"><div><b>Outside timer:</b> cron-job.org starts both jobs on time (every 5 minutes and every hour). GitHub's own free schedule stays on as a slower backup.</div><div>KRYPTIK · github.com/areeebs/kryptik</div></div>
