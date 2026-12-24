@@ -51,7 +51,7 @@
 
   /* ---------- area / columns ---------- */
   function area(pts, o) {
-    o = o || {}; var W = 640, H = o.height || 170, pl = 30, pr = 8, pt = 12, pb = 24, col = o.color || PAL[0];
+    o = o || {}; var W = o.width || 640, H = o.height || 170, pl = 30, pr = 8, pt = 12, pb = 24, col = o.color || PAL[0];
     var max = Math.max.apply(null, pts.map(function (p) { return p[1]; }).concat([1]));
     var step = (W - pl - pr) / Math.max(1, pts.length - 1);
     var xy = pts.map(function (p, i) { return [pl + i * step, pt + (H - pt - pb) * (1 - p[1] / max)]; });
@@ -65,7 +65,7 @@
       grid + '<path d="' + fill + '" fill="url(#' + id + ')" class="af"/><path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round" class="al"/>' + dots + labels + "</svg>";
   }
   function columns(pts, o) {
-    o = o || {}; var W = 640, H = o.height || 170, pl = 30, pr = 8, pt = 12, pb = 24, col = o.color || PAL[0];
+    o = o || {}; var W = o.width || 640, H = o.height || 170, pl = 30, pr = 8, pt = 12, pb = 24, col = o.color || PAL[0];
     var max = Math.max.apply(null, pts.map(function (p) { return p[1]; }).concat([1])), bw = (W - pl - pr) / pts.length, grid = "";
     for (var k = 0; k <= 3; k++) { var gy = pt + (H - pt - pb) * k / 3; grid += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '" class="gl"/><text x="' + (pl - 6) + '" y="' + (gy + 3) + '" text-anchor="end" class="ax">' + Math.round(max * (1 - k / 3)) + "</text>"; }
     var bs = pts.map(function (p, i) {

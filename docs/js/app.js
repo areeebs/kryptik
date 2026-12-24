@@ -8,8 +8,8 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var CFG = window.KRYPTIK || {};
   var D = {}, IDX = {}, view = $("#view");
-  var SRC = { thn: "THN", bleeping: "BC", krebs: "KoS", darkreading: "DR", securityweek: "SW", hn: "HN", gti: "GTI", mstic: "MSTIC", msdef: "MDE", mssent: "SEN", unit42: "U42", talos: "TAL", s1: "S1", securelist: "KL", checkpoint: "CPR", eset: "ESET", dfir: "DFIR", redcanary: "RC", sans: "SANS", cisa: "CISA" };
-  var GCOL = { "News": "#ff9a8a", "Threat intel": "#3f8cff", "Advisories": "#ff2e3f" };
+  var SRC = { thn: "THN", bleeping: "BC", krebs: "KoS", darkreading: "DR", securityweek: "SW", hn: "HN", gti: "GTI", mstic: "MSTIC", msdef: "MDE", mssent: "SEN", unit42: "U42", talos: "TAL", s1: "S1", securelist: "KL", checkpoint: "CPR", eset: "ESET", dfir: "DFIR", redcanary: "RC", sans: "SANS", cisa: "CISA", crowdstrike: "CS", rapid7: "R7", huntress: "HNT", proofpoint: "PP", malwarebytes: "MWB", p0: "P0", wiz: "WIZ", qualys: "QLY", arcticwolf: "AW", therecord: "REC", helpnet: "HNS", cybdive: "CD", zdi: "ZDI", ncsc: "NCSC", certeu: "CERT" };
+  var GCOL = { "News": "#ff9a8a", "Threat intel": "#3f8cff", "Advisories": "#ff2e3f", "Custom": "#9ad0ff" };
 
   /* ---------- helpers ---------- */
   window.safeUrl = safeUrl;
@@ -26,7 +26,8 @@
   function download(name, text, type) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }
   function code(text, lang) { return '<div class="code"><button class="cp" data-copy>Copy</button><pre aria-label="' + esc(lang || "code") + '">' + esc(text) + "</pre></div>"; }
   function pill(t, cls, href) { return href ? '<a class="pill ' + (cls || "") + '" href="' + esc(href) + '">' + esc(t) + "</a>" : '<span class="pill ' + (cls || "") + '">' + esc(t) + "</span>"; }
-  function srcBadge(s) { var m = IDX.src[s] || {}; return '<span class="st-src' + ((SRC[s] || s).length > 3 ? ' long' : '') + '" style="color:' + (GCOL[m.group] || "#dbe9f7") + '" data-tip="' + esc(m.name || s) + '">' + esc(SRC[s] || s) + "</span>"; }
+  function srcLabel(s) { var m = IDX.src[s] || {}; return (m.name ? String(m.name).replace(/[^A-Za-z0-9]/g, "").slice(0, 4) : String(s).slice(0, 4)).toUpperCase(); }
+  function srcBadge(s) { var m = IDX.src[s] || {}; return '<span class="st-src' + ((SRC[s] || srcLabel(s)).length > 3 ? ' long' : '') + '" style="color:' + (GCOL[m.group] || "#dbe9f7") + '" data-tip="' + esc(m.name || s) + '">' + esc(SRC[s] || srcLabel(s)) + "</span>"; }
   function load(u, d) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }).catch(function () { return d; }); }
 
   function story(n, o) {
@@ -40,6 +41,7 @@
 
   /* ---------- data and indexes ---------- */
   function index() {
+    if (window.KSources) KSources.apply(D);
     IDX.actor = {}; D.actors.forEach(function (a) { IDX.actor[a.id] = a; });
     IDX.tech = {}; D.techniques.forEach(function (t) { IDX.tech[t.id] = t; });
     IDX.kev = {}; D.kev.forEach(function (k) { IDX.kev[k.id] = k; });
@@ -307,7 +309,7 @@
     var topV = Object.keys(vendors).sort(function (a, b) { return vendors[b] - vendors[a]; }).slice(0, 30).sort();
     var s = D.summary;
     view.innerHTML = '<div class="ph"><h1>Vulnerabilities</h1><p>Every vulnerability CISA confirms is being exploited, ranked by a priority score: exploit probability (FIRST EPSS), ransomware use and how recently it was added. Open one for a patch plan and the hunts that find exploitation.</p></div>' +
-      '<div class="grid g3"><div class="card"><header><h2>Added per month</h2></header>' + C.columns(s.kev_by_month || [], { color: "#ff2e3f", unit: "added", fmtX: function (d) { return d.slice(2); } }) + '</div><div class="card"><header><h2>By type</h2></header>' + C.donut((s.kev_types || []).map(function (t) { return { label: t[0], value: t[1] }; }), { size: 150, center: { big: fmt(all.length), small: "total" } }) + '</div><div class="card"><header><h2>Most affected vendors</h2></header>' + C.bars((s.kev_vendors || []).slice(0, 7).map(function (v, i) { return { label: v[0], value: v[1], color: PAL[i % 4] }; })) + "</div></div>" +
+      '<div class="grid g3"><div class="card"><header><h2>Added per month</h2></header>' + C.columns(s.kev_by_month || [], { color: "#ff2e3f", unit: "added", width: 440, height: 330, fmtX: function (d) { return d.slice(2); } }) + '</div><div class="card"><header><h2>By type</h2></header>' + C.donut((s.kev_types || []).map(function (t) { return { label: t[0], value: t[1] }; }), { size: 150, center: { big: fmt(all.length), small: "total" } }) + '</div><div class="card"><header><h2>Most affected vendors</h2></header>' + C.bars((s.kev_vendors || []).slice(0, 7).map(function (v, i) { return { label: v[0], value: v[1], color: PAL[i % 4] }; })) + "</div></div>" +
       '<div class="filters mt"><input type="search" id="v-q" placeholder="CVE, vendor or product"><select id="v-t"><option value="">Any type</option>' + types.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("") + '</select><select id="v-v"><option value="">Any vendor</option>' + topV.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("") + '</select><select id="v-f"><option value="">Any age</option><option value="7">Added in 7 days</option><option value="30">Added in 30 days</option><option value="90">Added in 90 days</option></select><label><input type="checkbox" id="v-r"> Ransomware only</label><span class="muted" id="v-c"></span></div>' +
       '<div class="tbl-wrap"><table><thead><tr><th class="s" data-k="prio">Priority</th><th class="s" data-k="id">CVE</th><th>Product</th><th>Type</th><th class="s" data-k="epss">Exploit chance</th><th class="s" data-k="added">Added</th><th class="s" data-k="due">Due</th></tr></thead><tbody id="v-b"></tbody></table></div><div class="pager"><button class="btn" id="v-prev">Previous</button><span id="v-pg"></span><button class="btn" id="v-next">Next</button></div>';
     function filtered() {
@@ -396,21 +398,27 @@
 
   /* ---------- HUNTS ---------- */
   function hunts(arg) {
-    var st = { q: "", tac: "", f: "", n: 80 };
+    var st = { q: "", tac: "", f: "", n: 80, s: "cover" };
     var rows = D.techniques.filter(function (t) { return t.hunt || ruleCount(t.id); });
+    // Techniques seen in newly exploited vulnerabilities on the CISA list. This changes with every rebuild.
+    var recent = {}; D.kev.forEach(function (k) { var t = k.tech; if (!t) return; var e = recent[t] || (recent[t] = { last: "", n30: 0 }); if ((k.added || "") > e.last) e.last = k.added || ""; if (k.days != null && k.days <= 30) e.n30++; });
+    function rec(id) { return recent[id] || recent[String(id).split(".")[0]] || { last: "", n30: 0 }; }
     view.innerHTML = '<div class="ph"><h1>Hunt library</h1><p>' + fmt(D.summary.counts.hunt_templates) + " starter hunts we wrote in Microsoft Sentinel KQL and Google SecOps YARA-L, plus " + fmt((D.community.totals || {}).sigma_rules) + " Sigma rules and " + fmt((D.community.totals || {}).sentinel_rules) + " Sentinel analytic rules from the community, all mapped to ATT&amp;CK. Sigma converts to Splunk SPL, Elastic and more. Starter hunts are untested against a live tenant.</p></div>" +
-      '<div class="filters"><input type="search" id="h-q" placeholder="Technique ID or name"><select id="h-t"><option value="">All tactics</option>' + D.tactics.map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + "</option>"; }).join("") + '</select><select id="h-f"><option value="">Any language</option><option value="kql">Has KQL</option><option value="yaral">Has YARA-L</option><option value="sigma">Has Sigma</option><option value="sentinel">Has Sentinel rules</option></select><span class="muted" id="h-c"></span></div><div class="tbl-wrap"><table><thead><tr><th>Technique</th><th>Tactic</th><th>KQL</th><th>YARA-L</th><th>Sigma</th><th>Sentinel</th><th>Actors</th></tr></thead><tbody id="h-b"></tbody></table></div><div class="pager"><button class="btn" id="h-more">Show more</button></div>';
+      '<div class="filters"><input type="search" id="h-q" placeholder="Technique ID or name"><select id="h-t"><option value="">All tactics</option>' + D.tactics.map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + "</option>"; }).join("") + '</select><select id="h-f"><option value="">Any language</option><option value="kql">Has KQL</option><option value="yaral">Has YARA-L</option><option value="sigma">Has Sigma</option><option value="sentinel">Has Sentinel rules</option></select><select id="h-s" aria-label="Sort"><option value="cover">Best covered first</option><option value="recent">Recently exploited</option><option value="actors">Most used by actors</option><option value="az">Technique ID</option></select><span class="muted" id="h-c"></span></div><div class="tbl-wrap"><table><thead><tr><th>Technique</th><th>Tactic</th><th>KQL</th><th>YARA-L</th><th>Sigma</th><th>Sentinel</th><th>Actors</th></tr></thead><tbody id="h-b"></tbody></table></div><div class="pager"><button class="btn" id="h-more">Show more</button></div>';
     function draw() {
       var q = st.q.toLowerCase();
       var l = rows.filter(function (t) { var h = huntFor(t.id), r = rulesFor(t.id); return (!q || (t.id + " " + t.name).toLowerCase().indexOf(q) >= 0) && (!st.tac || t.tactics.indexOf(st.tac) >= 0) && (!st.f || (st.f === "kql" && h && h.kql) || (st.f === "yaral" && h && h.yaral) || (st.f === "sigma" && r.sigma_n) || (st.f === "sentinel" && r.sentinel_n)); });
-      l.sort(function (a, b) { return (b.hunt ? 1 : 0) - (a.hunt ? 1 : 0) || ruleCount(b.id) - ruleCount(a.id) || b.actors - a.actors; });
+      if (st.s === "recent") l.sort(function (a, b) { var x = rec(a.id), y = rec(b.id); return (y.last > x.last ? 1 : y.last < x.last ? -1 : 0) || y.n30 - x.n30 || b.actors - a.actors; });
+      else if (st.s === "actors") l.sort(function (a, b) { return b.actors - a.actors || (b.hunt ? 1 : 0) - (a.hunt ? 1 : 0); });
+      else if (st.s === "az") l.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+      else l.sort(function (a, b) { return (b.hunt ? 1 : 0) - (a.hunt ? 1 : 0) || ruleCount(b.id) - ruleCount(a.id) || b.actors - a.actors; });
       $("#h-c").textContent = fmt(l.length) + " techniques";
-      $("#h-b").innerHTML = l.slice(0, st.n).map(function (t) { var h = huntFor(t.id), r = rulesFor(t.id); return '<tr data-tech="' + esc(t.id) + '" data-go><td><span class="mono" style="color:var(--y)">' + esc(t.id) + "</span> " + esc(t.name) + '</td><td class="muted">' + esc(t.tactics.map(function (x) { return IDX.names[x] || x; }).join(", ")) + "</td><td>" + (h && h.kql ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (h && h.yaral ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (r.sigma_n || "") + "</td><td>" + (r.sentinel_n || "") + "</td><td>" + t.actors + "</td></tr>"; }).join("");
+      $("#h-b").innerHTML = l.slice(0, st.n).map(function (t) { var h = huntFor(t.id), r = rulesFor(t.id); return '<tr data-tech="' + esc(t.id) + '" data-go><td><span class="mono" style="color:var(--y)">' + esc(t.id) + "</span> " + esc(t.name) + (rec(t.id).n30 ? ' <span class="pill red" data-tip="Seen in ' + rec(t.id).n30 + ' newly exploited vulnerabilities in the last 30 days">new ' + rec(t.id).n30 + "</span>" : "") + '</td><td class="muted">' + esc(t.tactics.map(function (x) { return IDX.names[x] || x; }).join(", ")) + "</td><td>" + (h && h.kql ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (h && h.yaral ? '<span style="color:var(--g)">✓</span>' : "") + "</td><td>" + (r.sigma_n || "") + "</td><td>" + (r.sentinel_n || "") + "</td><td>" + t.actors + "</td></tr>"; }).join("");
       $("#h-more").style.display = l.length > st.n ? "" : "none";
     }
     draw();
     function bind(id, k) { $(id).oninput = $(id).onchange = function () { st[k] = this.value; st.n = 80; draw(); }; }
-    bind("#h-q", "q"); bind("#h-t", "tac"); bind("#h-f", "f");
+    bind("#h-q", "q"); bind("#h-t", "tac"); bind("#h-f", "f"); bind("#h-s", "s");
     $("#h-more").onclick = function () { st.n += 80; draw(); };
     if (arg) techDrawer(arg);
   }
@@ -421,9 +429,9 @@
     var panes = {
       kql: h && h.kql ? (exact ? "" : '<p class="note">No exact starter for ' + esc(id) + ". Showing the parent technique " + esc(h.id) + ".</p>") + "<p><b>" + esc(h.name) + '</b></p><p class="muted">' + esc(h.note) + "</p>" + code(h.kql, "KQL") + '<p class="muted"><b>Expect false positives from:</b> ' + esc(h.false_positives) + "</p>" + '<p class="muted">Data: ' + esc((h.data_sources || []).join(", ")) + "</p>" : '<p class="muted">No starter KQL for this technique yet. Check the community rules.</p>',
       yaral: h && h.yaral ? code(h.yaral, "YARA-L") : '<p class="muted">No starter YARA-L for this technique yet.</p>',
-      sigma: r.sigma.length ? r.sigma.map(ruleRow).join("") + (r.sigma_n > r.sigma.length ? '<p class="muted mt">Showing the ' + r.sigma.length + " most severe of " + r.sigma_n + ".</p>" : "") + '<p class="muted">Rules from SigmaHQ, licensed under the Detection Rule License 1.1.</p>' : '<p class="muted">No Sigma rules are tagged with this technique.</p>',
-      sentinel: r.sentinel.length ? r.sentinel.map(ruleRow).join("") + '<p class="muted">Rules from the Azure Sentinel repository (MIT).</p>' : '<p class="muted">No Sentinel analytic rules reference this technique.</p>',
-      conv: "<p>Sigma rules are written once and converted for other platforms with the open source <b>sigma-cli</b>. Typical commands, check its docs for your log sources:</p>" + code("pip install sigma-cli\nsigma plugin install splunk elasticsearch\n\n# Splunk SPL\nsigma convert -t splunk -p splunk_windows rule.yml\n\n# Elastic (Lucene or ES|QL)\nsigma convert -t lucene -p ecs_windows rule.yml\nsigma convert -t esql -p ecs_windows rule.yml", "shell") + "<p class=\"muted\">Download any rule from the Sigma tab, then run the command on it.</p>"
+      sigma: r.sigma.length ? '<p class="muted">Format: YAML. Sigma is a generic rule format that you convert for your own platform.</p>' + r.sigma.map(ruleRow).join("") + (r.sigma_n > r.sigma.length ? '<p class="muted mt">Showing the ' + r.sigma.length + " most severe of " + r.sigma_n + ".</p>" : "") + '<p class="muted">Rules from SigmaHQ, licensed under the Detection Rule License 1.1.</p>' : '<p class="muted">No Sigma rules are tagged with this technique.</p>',
+      sentinel: r.sentinel.length ? '<p class="muted">Format: YAML analytic rule for Microsoft Sentinel. The detection itself is the KQL query inside the file.</p>' + r.sentinel.map(ruleRow).join("") + '<p class="muted">Rules from the Azure Sentinel repository (MIT).</p>' : '<p class="muted">No Sentinel analytic rules reference this technique.</p>',
+      conv: "<p class=\"muted\">Native formats differ: Sigma and Sentinel rules are YAML files, Splunk detections are YAML files with the query written in SPL, and Elastic detection rules are TOML files with the query in KQL, EQL or ES|QL. KRYPTIK links Sigma and Sentinel rules and shows how to convert Sigma for Splunk and Elastic.</p><p>Sigma rules are written once and converted for other platforms with the open source <b>sigma-cli</b>. Typical commands, check its docs for your log sources:</p>" + code("pip install sigma-cli\nsigma plugin install splunk elasticsearch\n\n# Splunk SPL\nsigma convert -t splunk -p splunk_windows rule.yml\n\n# Elastic (Lucene or ES|QL)\nsigma convert -t lucene -p ecs_windows rule.yml\nsigma convert -t esql -p ecs_windows rule.yml", "shell") + "<p class=\"muted\">Download any rule from the Sigma tab, then run the command on it.</p>"
     };
     openDrawer('<div class="tags">' + t.tactics.map(function (x) { return pill(IDX.names[x] || x, "yel"); }).join("") + pill(t.actors + " actors", "blu") + "</div><h2>" + esc(id) + " " + esc(t.name) + '</h2><p class="muted">' + esc(t.desc) + '</p><div class="row">' + ext(t.url, "MITRE page", "btn") + "</div>" +
       '<div class="tabs" data-tabs>' + tabs.map(function (x, i) { return '<button class="' + (i === 0 ? "on" : "") + '" data-t="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>" + tabs.map(function (x, i) { return '<div data-pane="' + x[0] + '"' + (i ? " hidden" : "") + ">" + panes[x[0]] + "</div>"; }).join("") +
@@ -434,9 +442,10 @@
   function about() {
     var s = D.summary;
     view.innerHTML = '<div class="ph"><h1>Sources and method</h1><p>KRYPTIK only republishes what public sources allow, links back to everything, and says how each number is made.</p></div>' +
-      '<div class="grid g2"><div class="card"><header><h2>Indicator feeds</h2></header>' + s.feeds.map(function (f) { return '<div class="rule"><span class="pill ' + (f.ok ? "grn" : "red") + '">' + (f.ok ? "ok" : "down") + "</span><b>" + ext(f.url, esc(f.name), "") + "</b><small>" + fmt(f.count) + " · " + esc(f.license || "") + "</small></div>"; }).join("") + '</div><div class="card"><header><h2>News and research feeds</h2></header>' + (s.news_sources || []).map(function (f) { return '<div class="rule"><span class="pill ' + (f.ok && f.count ? "grn" : f.ok ? "yel" : "red") + '">' + (f.ok ? (f.count ? "ok" : "quiet") : "down") + "</span><b>" + ext(f.url, esc(f.name), "") + "</b><small>" + esc(f.group) + " · " + f.count + "</small></div>"; }).join("") + "</div></div>" +
+      '<div class="grid g2"><div class="card"><header><h2>Indicator feeds</h2></header>' + s.feeds.map(function (f) { return '<div class="rule"><span class="pill ' + (f.ok ? "grn" : "red") + '">' + (f.ok ? "ok" : "down") + "</span><b>" + ext(f.url, esc(f.name), "") + "</b><small>" + fmt(f.count) + " · " + esc(f.license || "") + "</small></div>"; }).join("") + '</div><div class="card"><header><h2>News and research feeds</h2></header>' + (s.news_sources || []).map(function (f) { return '<div class="rule"><span class="pill ' + (f.ok && f.count ? "grn" : f.ok ? "yel" : "red") + '">' + (f.ok ? (f.count ? "ok" : "quiet") : "down") + "</span><b>" + ext(f.url, esc(f.name), "") + "</b><small>" + esc(f.group) + " · " + f.count + "</small></div>"; }).join("") + '<p class="muted" style="margin-top:10px">Quiet means no new posts in the last 14 days. It is not an error.</p></div></div><div id="ks-host"></div>' +
       '<div class="grid g2 mt"><div class="card"><header><h2>How scores work</h2></header><p class="muted">Each indicator source has a weight for how reliable its listings are. Sources are combined as independent evidence, so two agreeing sources beat one. When an indicator drops out of every feed its score decays (half life 14 days for IPs, 7 for URLs, 90 for netblocks) and then expires. A single weak source never publishes alone.</p><p class="muted mt">Vulnerability priority is 60% of the FIRST EPSS percentile, plus 25 if CISA reports ransomware use, plus 15 if added in the last 30 days, capped at 100.</p></div>' +
       '<div class="card"><header><h2>What to keep in mind</h2></header><p class="muted">Starter hunts are untested against a live tenant and field names differ per environment. Actor industries and origin are read from MITRE wording and are not ground truth. A listed indicator is a lead, not proof. Patch steps combine the CISA required action with generic hardening and never replace the vendor advisory. KRYPTIK does not flag zero days because no public feed states it reliably.</p><p class="muted mt">Signing in only personalises this page in your browser. The data is public and there is nothing private behind the login.</p></div></div>';
+    var kh = $("#ks-host"); if (kh && window.KSources) { var drawKs = function () { kh.innerHTML = KSources.panel(D); }; drawKs(); KSources.mount(kh, D, drawKs); }
   }
 
   var VIEWS = {
@@ -530,6 +539,7 @@
   function liveToast(m) { if (Settings.prefs().toasts) toast(m); Settings.notify("KRYPTIK", m); }
   function startLive() {
     var busy = false, extra = [];
+    if (window.KSources) KSources.start(function () { index(); tickerTick(); if ((cur === "feed" || cur === "overview") && window.scrollY < 120 && $("#drawer").hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) route(); });
     function key(u) { return String(u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase(); }
     function have() { var h = {}; ((D.news && D.news.items) || []).forEach(function (n) { h[key(n.u)] = 1; h[n.id] = 1; }); return h; }
     function apply(fresh) {
@@ -545,7 +555,7 @@
       fetch(LIVE_URL + "?m=" + Math.floor(Date.now() / 30000), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : (LIVE.errs = (LIVE.errs || 0) + 1, null); }).then(function (j) {
         LIVE.checked = Date.now();
         if (!j || !Array.isArray(j.items) || !j.generated || j.generated <= (D.news.generated || "")) return;
-        var h = have(), fresh = j.items.filter(function (n) { return !h[n.id] && !h[key(n.u)]; });
+        var h = have(), fresh = j.items.filter(function (n) { return !h[n.id] && !h[key(n.u)] && (!window.KSources || KSources.enabled(n.s)); });
         var inJ = {}; j.items.forEach(function (n) { inJ[key(n.u)] = 1; });
         extra = extra.filter(function (n) { return !inJ[key(n.u)]; });
         D.news = j; D.news.items = extra.concat(j.items);
@@ -567,7 +577,7 @@
       if (document.hidden || !USER) return;
       Promise.all(DIRECT.map(function (f) { return fetch(f[1], { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return t ? parseFeed(t, f[0]) : []; }).catch(function () { return []; }); })).then(function (lists) {
         LIVE.checked = Date.now();
-        var h = have(), fresh = []; lists.forEach(function (l) { l.forEach(function (n) { if (!h[n.id] && !h[key(n.u)]) { h[n.id] = h[key(n.u)] = 1; fresh.push(n); } }); });
+        var h = have(), fresh = []; lists.forEach(function (l) { l.forEach(function (n) { if (!h[n.id] && !h[key(n.u)] && (!window.KSources || KSources.enabled(n.s))) { h[n.id] = h[key(n.u)] = 1; fresh.push(n); } }); });
         if (!fresh.length) return; fresh.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
         extra = fresh.concat(extra).slice(0, 40); D.news.items = fresh.concat(D.news.items); apply(fresh);
       });

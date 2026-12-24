@@ -25,6 +25,8 @@ DARK_RULES = (".kbg{background:#0b0508!important}.kcard{background:#150a0f!impor
 def _css(mode: str) -> str:
     """Light by default. 'auto' follows the reader's dark mode where the mail app supports it, 'dark' forces it."""
     base = ".kbg{background:#f4f1f2}.kcard{background:#ffffff}"
+    if mode == "light":
+        return f"<style>{base}</style>"
     if mode == "dark":
         return f"<style>{base}{DARK_RULES}</style>"
     return f"<style>{base}@media (prefers-color-scheme: dark){{{DARK_RULES}}}</style>"
@@ -160,6 +162,7 @@ def write_all(out_root: Path, news_items, kev, news_sources, now):
     f7 = sum(1 for k in kev if k.get("days") is not None and k["days"] <= 7)
     counts = (n24, f7)
     (exports / "digest.html").write_text(build_html(names, stories, fresh, counts, now), encoding="utf-8")
+    (exports / "digest_light.html").write_text(build_html(names, stories, fresh, counts, now, "light"), encoding="utf-8")
     (exports / "digest_dark.html").write_text(build_html(names, stories, fresh, counts, now, "dark"), encoding="utf-8")
     (exports / "digest.txt").write_text(build_text(names, stories, fresh, counts, now), encoding="utf-8")
     items = [(n["t"], n["u"], n["id"], n["d"], f"<p>{h(n['x'][:300])}</p><p><small>{h(names.get(n['s'], n['s']))}</small></p>")

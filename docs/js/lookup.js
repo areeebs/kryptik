@@ -152,7 +152,8 @@
   var RANK = { critical: 4, high: 3, medium: 2, low: 1 }, NAMES = ["none", "low", "medium", "high", "critical"];
   function ipDetections(ip, v4, L, scored) {
     var m = (scored && scored.m) || {};
-    return Object.keys(L.kinds).map(function (f) {
+    var own = window.KSources ? KSources.ipHits(ip) : [];
+    return own.concat(Object.keys(L.kinds).map(function (f) {
       var k = L.kinds[f], r = { f: f, name: k.name, kind: k.kind, flag: false, sev: "", detail: "" }, set = L.sets[f];
       if (f === "feodo" && set && set[ip]) { r.flag = true; r.sev = "critical"; r.detail = "Botnet command and control server" + (m.malware ? ", " + m.malware : "") + (m.port ? ", port " + m.port : ""); }
       else if (f === "spamhaus_drop" && v4) { var d = L.cidr.filter(function (cd) { return inCidr(ip, cd); }); if (d.length) { r.flag = true; r.sev = "high"; r.detail = "Inside " + d[0] + ", a hijacked or criminal netblock"; } }
@@ -160,8 +161,9 @@
       else if (f === "ipsum" && set && set[ip]) { var lv = L.level[ip] || 3; r.flag = true; r.sev = lv >= 6 ? "high" : "medium"; r.detail = "Listed on " + lv + " public blocklists, usually scanning, brute force or malware"; }
       else if (f === "et_compromised" && set && set[ip]) { r.flag = true; r.sev = "high"; r.detail = "Listed as a compromised host"; }
       else if (f === "blocklist_de" && set && set[ip]) { r.flag = true; r.sev = "low"; r.detail = "Reported for attacks such as SSH, mail or web brute force"; }
+      else if (set && set[ip]) { r.flag = true; r.sev = "medium"; r.detail = "Listed on " + k.name + " (" + k.kind + ")"; }
       return r;
-    });
+    }));
   }
   function ipPage(c, ctx) {
     var D = ctx.D, ip = c.v, view = ctx.view, v4 = isIPv4(ip);

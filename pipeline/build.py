@@ -53,6 +53,9 @@ SOURCE_WEIGHT = {
     "ipsum": 0.70,
     "et_compromised": 0.55,
     "blocklist_de": 0.35,
+    "cins": 0.45,
+    "binarydefense": 0.45,
+    "greensnow": 0.40,
 }
 HALF_LIFE_DAYS = {"ip": 14, "cidr": 90, "url": 7}
 TTL_DAYS = {"ip": 45, "cidr": 180, "url": 14}
@@ -90,6 +93,24 @@ FEEDS = {
         "url": "https://rules.emergingthreats.net/blockrules/compromised-ips.txt",
         "kind": "Compromised hosts",
         "license": "See Proofpoint ET terms",
+    },
+    "cins": {
+        "name": "CINS Army list",
+        "url": "https://cinsscore.com/list/ci-badguys.txt",
+        "kind": "Poorly rated attack sources",
+        "license": "Free for use, see CINS terms",
+    },
+    "binarydefense": {
+        "name": "Binary Defense banlist",
+        "url": "https://www.binarydefense.com/banlist.txt",
+        "kind": "Attackers seen by Artillery honeypots",
+        "license": "Free for use, see Binary Defense terms",
+    },
+    "greensnow": {
+        "name": "GreenSnow blocklist",
+        "url": "https://blocklist.greensnow.co/greensnow.txt",
+        "kind": "Brute force and scanning sources",
+        "license": "Free for use, see GreenSnow terms",
     },
     "blocklist_de": {
         "name": "blocklist.de",
@@ -229,6 +250,7 @@ def parse_iplist(raw: bytes):
 PARSERS = {
     "feodo": parse_feodo, "spamhaus_drop": parse_drop, "openphish": parse_openphish,
     "ipsum": parse_ipsum, "et_compromised": parse_iplist, "blocklist_de": parse_iplist,
+    "cins": parse_iplist, "binarydefense": parse_iplist, "greensnow": parse_iplist,
 }
 
 

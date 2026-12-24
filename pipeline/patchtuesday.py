@@ -122,6 +122,7 @@ def write_outputs(root: Path, d, now):
     (root / "docs" / "exports").mkdir(parents=True, exist_ok=True)
     (root / "docs" / "feeds").mkdir(parents=True, exist_ok=True)
     (root / "docs" / "exports" / "patch_tuesday.html").write_text(email_html(d), encoding="utf-8")
+    (root / "docs" / "exports" / "patch_tuesday_light.html").write_text(email_html(d, "light"), encoding="utf-8")
     (root / "docs" / "exports" / "patch_tuesday_dark.html").write_text(email_html(d, "dark"), encoding="utf-8")
     items = [(f"{r['id']} {r['title']}", r["url"], r["id"], d["date"] + "T08:00:00+00:00",
               f"<p>{'Exploited' if r in d['exploited'] else 'Publicly disclosed'}. {h(r['severity'])}. {'Fix available.' if r['fix'] else 'No fix listed.'}</p>")

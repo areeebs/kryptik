@@ -182,22 +182,19 @@
         p.comps.map(function (c) { return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><b>' + c[0] + '</b><span class="muted">' + Math.round(c[1]) + '</span></div><div style="height:8px;background:rgba(255,255,255,.07)"><div style="height:100%;width:' + c[1] + '%;background:#ff2e3f"></div></div><div class="muted" style="font-size:13px;margin-top:3px">' + esc(c[2]) + "</div></div>"; }).join("") + '<p class="muted">Pressure is the average of three signals: how fast CISA is adding exploited bugs against the usual pace, how many of them are tied to ransomware, and how busy the news is. It describes the world today, not your own network. It is recalculated whenever new data arrives, a few minutes for news and every three hours for exploited vulnerabilities, so it moves through the day.</p></div></div></div>';
     }
 
-    /* Adversary constellation: every group as a star */
-    function constellation() {
-      var W = 880, H = 420, pl = 50, pb = 40, pt = 16, pr = 20, stars = scored.slice(0, 45);
-      function X(v) { return pl + v / 3.5 * (W - pl - pr); }
-      function Y(v) { return H - pb - v / 3.5 * (H - pb - pt); }
-      var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Threat groups plotted by capability and recent activity" style="width:100%;height:auto">';
-      for (var g = 0; g <= 3; g++) { s += '<line x1="' + X(g * 3.5 / 3) + '" x2="' + X(g * 3.5 / 3) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="rgba(255,90,100,.1)"/><line y1="' + Y(g * 3.5 / 3) + '" y2="' + Y(g * 3.5 / 3) + '" x1="' + pl + '" x2="' + (W - pr) + '" stroke="rgba(255,90,100,.1)"/>'; }
-      s += '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#8f8087" font-size="12">Capability: techniques and tools on record →</text><text transform="rotate(-90)" x="' + (-H / 2) + '" y="14" text-anchor="middle" fill="#8f8087" font-size="12">Recent activity →</text>';
-      stars.forEach(function (st2, i) {
-        var t = Math.min(1, st2.total / 8), col = "rgb(" + Math.round(63 + 192 * t) + "," + Math.round(140 - 94 * t) + "," + Math.round(255 - 192 * t) + ")", rad = 5 + st2.f[2] * 3.2, cx = X(st2.f[1]) + ((i * 37) % 9 - 4), cy = Y(st2.f[0]) + ((i * 53) % 9 - 4);
-        s += '<a href="#/actors/' + esc(st2.a.id) + '"><circle cx="' + cx + '" cy="' + cy + '" r="' + rad + '" fill="' + col + '" fill-opacity=".55" stroke="' + col + '"><title>' + esc(st2.a.name) + ": risk " + st2.total.toFixed(1) + "</title></circle>" + (i < 9 ? '<text x="' + (cx + rad + 4) + '" y="' + (cy + 4) + '" fill="#e8dfe2" font-size="12">' + esc(st2.a.name) + "</text>" : "") + "</a>";
-      });
-      return s + "</svg>";
-    }
+    /* Adversary map: groups sorted into four boxes by how active and how capable they are. Names stay readable. */
     function constellationCard() {
-      return '<div class="card mt"><header><h2>Adversary constellation</h2><span class="muted">size shows exploited vulnerabilities, colour shows overall risk</span></header>' + constellation() + '<p class="muted">Top right is the most dangerous corner: capable groups that are active right now. Click a star to open the group.</p></div>';
+      var all = scored.filter(function (q) { return q.total >= 1; }), HI = 1.75, AC = 1.0;
+      var boxes = [
+        ["Watch first", "In the news or recently updated, and highly capable", function (q) { return q.f[0] >= AC && q.f[1] >= HI; }, "#ff2e3f"],
+        ["Active now", "In the news or recently updated, smaller known toolkit", function (q) { return q.f[0] >= AC && q.f[1] < HI; }, "#ff8a5c"],
+        ["Capable, quiet", "Large toolkit, nothing new in the last 90 days", function (q) { return q.f[0] < AC && q.f[1] >= HI; }, "#3f8cff"],
+        ["Background", "Smaller toolkit and nothing new lately", function (q) { return q.f[0] < AC && q.f[1] < HI; }, "#8f8087"]
+      ];
+      return '<div class="card mt"><header><h2>Adversary map</h2><span class="muted">' + all.length + ' groups sorted by recent activity and capability</span></header><div class="advmap">' + boxes.map(function (b) {
+        var l = all.filter(b[2]), shown = l.slice(0, b[0] === "Background" ? 12 : 18);
+        return '<section class="advbox" style="--c:' + b[3] + '"><h3>' + b[0] + ' <em>' + l.length + '</em></h3><p class="muted">' + b[1] + '</p><div class="tags">' + (shown.length ? shown.map(function (q) { return '<a class="pill advp" href="#/actors/' + esc(q.a.id) + '" title="Risk ' + q.total.toFixed(1) + ' out of 10, activity ' + q.f[0].toFixed(1) + ', capability ' + q.f[1].toFixed(1) + '">' + esc(q.a.name) + ' <b>' + q.total.toFixed(1) + '</b></a>'; }).join("") : '<span class="muted">None right now.</span>') + (l.length > shown.length ? '<span class="muted">+' + (l.length - shown.length) + ' more in the list below</span>' : '') + '</div></section>';
+      }).join("") + '</div><p class="muted" style="margin-top:10px">The number on each group is its risk score out of 10. Activity counts stories in the last 14 days and whether MITRE updated the profile in the last 90 days. Capability counts techniques and tools on record. Hover a name for the detail.</p></div>';
     }
 
     /* Where it is hitting: country by industry heatmap, plus a focused view */

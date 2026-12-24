@@ -40,6 +40,21 @@ SOURCES = [
     {"id": "sans", "name": "SANS ISC", "group": "Threat intel", "url": "https://isc.sans.edu/rssfeed.xml"},
     {"id": "cisa", "name": "CISA advisories", "group": "Advisories",
      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml"},
+    {"id": "crowdstrike", "name": "CrowdStrike", "group": "Threat intel", "url": "https://www.crowdstrike.com/en-us/blog/feed"},
+    {"id": "rapid7", "name": "Rapid7", "group": "Threat intel", "url": "https://blog.rapid7.com/rss/"},
+    {"id": "huntress", "name": "Huntress", "group": "Threat intel", "url": "https://www.huntress.com/blog/rss.xml"},
+    {"id": "proofpoint", "name": "Proofpoint", "group": "Threat intel", "url": "https://www.proofpoint.com/us/rss.xml"},
+    {"id": "malwarebytes", "name": "Malwarebytes Labs", "group": "Threat intel", "url": "https://www.malwarebytes.com/blog/feed/index.xml"},
+    {"id": "p0", "name": "Google Project Zero", "group": "Threat intel", "url": "https://googleprojectzero.blogspot.com/feeds/posts/default"},
+    {"id": "wiz", "name": "Wiz Research", "group": "Threat intel", "url": "https://www.wiz.io/feed/rss.xml"},
+    {"id": "qualys", "name": "Qualys", "group": "Threat intel", "url": "https://blog.qualys.com/feed"},
+    {"id": "arcticwolf", "name": "Arctic Wolf", "group": "Threat intel", "url": "https://arcticwolf.com/resources/blog/feed/"},
+    {"id": "therecord", "name": "The Record", "group": "News", "url": "https://therecord.media/feed"},
+    {"id": "helpnet", "name": "Help Net Security", "group": "News", "url": "https://www.helpnetsecurity.com/feed/"},
+    {"id": "cybdive", "name": "Cybersecurity Dive", "group": "News", "url": "https://www.cybersecuritydive.com/feeds/news/"},
+    {"id": "zdi", "name": "Zero Day Initiative advisories", "group": "Advisories", "url": "https://www.zerodayinitiative.com/rss/published/"},
+    {"id": "ncsc", "name": "UK NCSC", "group": "Advisories", "url": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml"},
+    {"id": "certeu", "name": "CERT-EU advisories", "group": "Advisories", "url": "https://cert.europa.eu/publications/security-advisories-rss"},
 ]
 
 MAX_AGE_DAYS = 14
