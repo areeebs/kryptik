@@ -118,8 +118,8 @@
   function buildWord() {
     WP = []; WB = null;
     var w = innerWidth, h = innerHeight;
-    wc.width = w * DPR; wc.height = h * DPR; wc.style.width = w + "px"; wc.style.height = h + "px";
-    wg.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var WD = Math.min(DPR, 1.25); wc.width = w * WD; wc.height = h * WD; wc.style.width = w + "px"; wc.style.height = h + "px";
+    wg.setTransform(WD, 0, 0, WD, 0, 0);
     // KRYPTIK spread wide across the screen with even gaps, like the portfolio name
     var L = "KRYPTIK".split(""), total = w * (w < 700 ? .9 : .86);
     var o = document.createElement("canvas"), og = o.getContext("2d");
@@ -160,9 +160,8 @@
         p.vx += (p.hx - p.x) * k + Math.sin(t / 700 + p.ph) * .035; p.vy += (p.hy - p.y) * k + Math.cos(t / 800 + p.ph) * .035;
         p.vx *= .915; p.vy *= .915; p.x += p.vx; p.y += p.vy;
       } else { p.x = p.hx; p.y = p.hy; }
-      var c = p.c;
-      if (near) c = mix(COL.w, p.c, Math.min(1, Math.sqrt(d2) / 250));
-      wg.fillStyle = "rgb(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + ")";
+      if (near) { var c = mix(COL.w, p.c, Math.min(1, Math.sqrt(d2) / 250)); wg.fillStyle = "rgb(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + ")"; }
+      else { if (!p.cs) p.cs = "rgb(" + (p.c[0] | 0) + "," + (p.c[1] | 0) + "," + (p.c[2] | 0) + ")"; if (wg.fillStyle !== p.cs) wg.fillStyle = p.cs; }
       wg.fillRect(p.x, p.y, p.s, p.s);
     }
     if (blast > 0) blast--;

@@ -440,15 +440,17 @@ The label is Calm below 25, Low below 45, Elevated below 65, High below 80 and S
 ```mermaid
 flowchart TD
     H[("Monthly KEV counts<br/>from the catalogue history")] --> FIT["Holt Winters additive model<br/>level, trend and a 12 month season<br/>settings chosen by lowest error"]
-    FIT --> F["Forecast for the next months"]
+    H --> TH["Simpler trend model<br/>smoothing plus half the long run slope"]
+    FIT --> F["Forecast for the next months<br/>the average of both models if that<br/>did better in the backtest"]
+    TH --> F
     F --> RNG["Likely range<br/>about 80 percent, widening 12 percent<br/>for each month ahead"]
     H --> BT["Backtest<br/>hold out the last 6 months,<br/>needs 36 months of history"]
-    BT --> CMP["Compare the model's average error<br/>with a plain 12 month average"]
+    BT --> CMP["Compare the average error of each model,<br/>and of both together, with a plain<br/>12 month average"]
     RNG --> UI["Chart and a plain sentence:<br/>about N expected, likely range A to B"]
     CMP --> UI
 ```
 
-The page shows the backtest result next to the forecast, so you can see whether the model beat a plain average on months it had not seen.
+The page shows the backtest result next to the forecast, so you can see whether the model beat a plain average on months it had not seen. It lists the error of Holt Winters, the simpler model and the combined forecast side by side, and uses the combined one only when it did better. Six held out months is a small test, so treat the comparison as a guide and not a proof.
 
 ### 5. Adversary risk score (0 to 10)
 
@@ -625,6 +627,8 @@ node tests/payload.test.js
 - **Website:** open <https://areeebs.github.io/kryptik/> and press **Enter KRYPTIK**. Press `/` to search anything.
 - **Install as an app:** in Chrome, Edge or Brave use the install icon in the address bar, or the profile menu.
 - **Browser extension:** get **Quick Check** from [the extension page](https://areeebs.github.io/kryptik/extension.html). Right click an IP address or link to check it.
+- **Your watchlist:** on **Threat feed**, add the names you care about (an actor, a vendor, a product, a CVE). KRYPTIK shows the stories that mention them and tells you when a new story or exploited vulnerability does. The list stays in your browser.
+- **Data health:** the **Data health** link at the bottom of the menu shows when each feed and news source last worked.
 - **Your own boards:** open **My feed** to build pages from widgets, or choose the SOC wall and press TV mode for a big screen. It fits any screen size.
 - **Your own rules:** **My coverage** lets you import rules from Sentinel, Defender, Google SecOps or Sigma. They are read in your browser and never uploaded.
 - **Languages:** 11, including Arabic with right to left layout.

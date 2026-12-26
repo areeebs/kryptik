@@ -824,7 +824,7 @@ html[data-theme=light] #navtip{background:#fff;color:#1a0b10;box-shadow:0 8px 24
 /* ---- sign in: the wordmark, centred, one scan beam ---- */
 #login{flex-direction:column;align-items:center;justify-content:flex-start;padding:calc(var(--wb,300px) + 112px) 20px 0}
 #login::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 46% 38% at 20% 64%,rgba(255,46,63,.08),transparent 70%),radial-gradient(ellipse 42% 36% at 82% 58%,rgba(63,140,255,.07),transparent 70%)}
-#net{position:fixed;top:0;left:0;z-index:0;pointer-events:none}
+#net,#net2{position:fixed;top:0;left:0;z-index:0;pointer-events:none}
 #word{z-index:1}
 #login .lg-card{width:min(340px,100%);margin-top:0;position:relative;z-index:2}
 #login .btn-go,#login .btn-g{height:44px;font-size:15px}
@@ -852,3 +852,16 @@ body.mini .side nav a i{font-size:17px}
 body.mini .side nav .navh{display:block;font-size:0;height:1px;margin:6px 16px;padding:0;background:var(--line)}
 body.mini .godark{margin:8px 0 4px;padding:9px 0}
 @media(max-height:760px){body.mini .side nav a{padding:6px 0}body.mini .side nav .navh{margin:4px 16px}}
+
+/* moving colour behind the sign in page: plain CSS, moved by the graphics card, nothing is redrawn */
+.lg-aurora{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.lg-aurora i{position:absolute;width:75vmax;height:75vmax;border-radius:50%;will-change:transform;opacity:.9}
+.lg-aurora i:nth-child(1){left:-20vmax;top:-10vmax;background:radial-gradient(circle,rgba(255,46,63,.30),transparent 62%);animation:au1 34s ease-in-out infinite alternate}
+.lg-aurora i:nth-child(2){right:-25vmax;top:5vmax;background:radial-gradient(circle,rgba(120,70,255,.26),transparent 62%);animation:au2 41s ease-in-out infinite alternate}
+.lg-aurora i:nth-child(3){left:15vw;bottom:-35vmax;background:radial-gradient(circle,rgba(50,140,255,.24),transparent 62%);animation:au3 37s ease-in-out infinite alternate}
+.lg-aurora i:nth-child(4){right:10vw;bottom:-30vmax;background:radial-gradient(circle,rgba(255,90,140,.20),transparent 62%);animation:au4 46s ease-in-out infinite alternate}
+@keyframes au1{to{transform:translate(32vw,24vh) scale(1.15)}}
+@keyframes au2{to{transform:translate(-30vw,22vh) scale(.9)}}
+@keyframes au3{to{transform:translate(28vw,-30vh) scale(1.2)}}
+@keyframes au4{to{transform:translate(-34vw,-26vh) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.lg-aurora i{animation:none}}

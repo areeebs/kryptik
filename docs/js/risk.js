@@ -58,6 +58,18 @@
     }
     return out;
   }
+  /* A second, simpler model: simple smoothing plus half the long run slope (the "Theta" idea). It ignores seasons, so it balances Holt-Winters. */
+  function thetaFc(y, h) {
+    var n = y.length, best = null, i;
+    [.1, .2, .3, .5, .7].forEach(function (al) { var l = y[0], sse = 0; for (i = 1; i < n; i++) { var e = y[i] - l; sse += e * e; l += al * e; } if (!best || sse < best.sse) best = { al: al, l: l, sse: sse }; });
+    var mx = (n - 1) / 2, my = mean(y), nu = 0, de = 0; for (i = 0; i < n; i++) { nu += (i - mx) * (y[i] - my); de += (i - mx) * (i - mx); }
+    var slope = de ? nu / de : 0, out = []; for (var k = 1; k <= h; k++) out.push(Math.max(0, best.l + .5 * slope * (k + 1 / best.al - 1)));
+    return out;
+  }
+  function comboFc(y, h, fit) {
+    var hw = hwForecast(fit, h), th = thetaFc(y, h);
+    return hw.map(function (f, i) { var v = (f.v + th[i]) / 2, gap = Math.abs(f.v - th[i]) / 2; return { v: v, lo: Math.max(0, v - (f.v - f.lo) - gap), hi: v + (f.hi - f.v) + gap }; });
+  }
   function monthKey(d) { return d.slice(0, 7); }
   function series(kev, nowIso) {
     var cnt = {}, cur = monthKey(nowIso), min = "9999";
@@ -73,10 +85,10 @@
 
   function backtest(y) {
     var h = 6; if (y.length < 36) return null;
-    var tr = y.slice(0, y.length - h), te = y.slice(y.length - h), f = hwForecast(hwBest(tr, 12), h);
-    var base = mean(tr.slice(-12)), eh = 0, en = 0;
-    te.forEach(function (v, i) { eh += Math.abs(v - f[i].v); en += Math.abs(v - base); });
-    return { model: eh / h, naive: en / h };
+    var tr = y.slice(0, y.length - h), te = y.slice(y.length - h), fit = hwBest(tr, 12), hw = hwForecast(fit, h), cb = comboFc(tr, h, fit), th = thetaFc(tr, h);
+    var base = mean(tr.slice(-12)), e = { hw: 0, theta: 0, combo: 0, naive: 0 };
+    te.forEach(function (v, i) { e.hw += Math.abs(v - hw[i].v); e.theta += Math.abs(v - th[i]); e.combo += Math.abs(v - cb[i].v); e.naive += Math.abs(v - base); });
+    return { hw: e.hw / h, theta: e.theta / h, combo: e.combo / h, naive: e.naive / h, model: Math.min(e.hw, e.combo) / h, useCombo: e.combo < e.hw };
   }
 
   function chart(sr, fc, hist) {
@@ -122,12 +134,12 @@
     }
     function forecastCard() {
       if (!fit) return '<div class="card"><div class="empty">Not enough history to forecast yet.</div></div>';
-      var fc = hwForecast(fit, st.h), nk = nextKeys(sr.keys[sr.keys.length - 1], st.h), nm = fc[0];
+      var fc = (bt && bt.useCombo) ? comboFc(sr.y, st.h, fit) : hwForecast(fit, st.h), nk = nextKeys(sr.keys[sr.keys.length - 1], st.h), nm = fc[0];
       var sel = '<span class="tags">' + [3, 6, 12].map(function (h) { return '<button class="pill' + (st.h === h ? " on" : "") + '" data-h="' + h + '" type="button">' + h + " months</button>"; }).join("") + "</span>";
       return '<div class="card"><header><h2>Exploited vulnerabilities per month</h2>' + sel + "</header>" +
         '<div class="det" style="margin-bottom:10px"><div class="big">' + Math.round(nm.v) + '<small> expected in ' + esc(lbl(nk[0])) + '</small></div><div class="muted" style="flex:1;min-width:240px">Likely range ' + Math.round(nm.lo) + " to " + Math.round(nm.hi) + ". " + sr.thisMonth + " added so far this month" + (sr.thisMonth > nm.hi ? ", already above that range, so CISA is adding more than usual. " : ". ") + "The white line is what CISA added each month, the red dashed line is the forecast and the shaded area is the likely range (80 percent).</div></div>" +
         '<div id="fc-wrap" style="position:relative">' + chart(sr, fc, 36) + '<div id="fc-tip" hidden></div></div><div id="fc-detail">' + monthDetail() + "</div>" +
-        '<p class="muted" style="margin-top:8px">' + (bt ? "Checked against the last 6 months it had not seen, the forecast missed by " + bt.model.toFixed(1) + " a month on average, against " + bt.naive.toFixed(1) + " for simply repeating the last year's average. " + (bt.model < bt.naive ? "So it beats the simple guess." : "So it does not beat the simple guess, treat it as a rough guide.") : "") + " This forecasts CISA's exploited list, not attacker activity in general. KRYPTIK holds a few weeks of news, which is too little to forecast actors.</p></div>";
+        '<p class="muted" style="margin-top:8px">' + (bt ? "Checked against the last 6 months it had not seen, " + (bt.useCombo ? "the forecast (an average of Holt-Winters and a simpler trend model) " : "the forecast (Holt-Winters) ") + "missed by " + bt.model.toFixed(1) + " a month on average. For comparison: Holt-Winters alone " + bt.hw.toFixed(1) + ", the simpler model alone " + bt.theta.toFixed(1) + ", and simply repeating the last year's average " + bt.naive.toFixed(1) + ". " + (bt.model < bt.naive ? "So it beats the simple guess." : "So it does not beat the simple guess, treat it as a rough guide.") : "") + " This forecasts CISA's exploited list, not attacker activity in general. KRYPTIK holds a few weeks of news, which is too little to forecast actors.</p></div>";
     }
 
     st.rq = ""; st.ro = ""; st.ri = ""; st.rn = 15;

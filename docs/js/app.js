@@ -91,10 +91,11 @@
   var LG_RAF = 0;
   function loginWidgets() {
     var root = $("#login"); if (!root) return;
-    root.querySelectorAll("#net,.lg-cap,.lg-tip").forEach(function (n) { n.remove(); }); cancelAnimationFrame(LG_RAF);
+    root.querySelectorAll("#net,#net2,.lg-cap,.lg-tip").forEach(function (n) { n.remove(); }); cancelAnimationFrame(LG_RAF);
     var cv = document.createElement("canvas"); cv.id = "net"; cv.setAttribute("aria-hidden", "true"); root.insertBefore(cv, root.firstChild);
-    var g = cv.getContext("2d"), W = 0, H = 0, DP = Math.min(2, window.devicePixelRatio || 1), Z = 1, mx = -999, my = -999, sm = [-999, -999], reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, lastKey = "";
-    function size() { W = innerWidth; H = innerHeight; cv.width = W * DP; cv.height = H * DP; Z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; cv.style.width = (W / Z) + "px"; cv.style.height = (H / Z) + "px"; g.setTransform(DP, 0, 0, DP, 0, 0); }
+    var cv2 = document.createElement("canvas"); cv2.id = "net2"; cv2.setAttribute("aria-hidden", "true"); root.insertBefore(cv2, root.firstChild); var g2 = cv2.getContext("2d");
+    var g = cv.getContext("2d"), W = 0, H = 0, DP = Math.min(1.5, window.devicePixelRatio || 1), Z = 1, mx = -999, my = -999, sm = [-999, -999], reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, lastKey = "";
+    function size() { W = innerWidth; H = innerHeight; cv.width = W * DP; cv.height = H * DP; cv2.width = W; cv2.height = H; Z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; cv.style.width = cv2.style.width = (W / Z) + "px"; cv.style.height = cv2.style.height = (H / Z) + "px"; g.setTransform(DP, 0, 0, DP, 0, 0); g2.setTransform(1, 0, 0, 1, 0, 0); lastBack = 0; }
     size(); addEventListener("resize", size);
     root.addEventListener("mousemove", function (e) { mx = e.clientX; my = e.clientY; });
     root.addEventListener("mouseleave", function () { mx = my = -999; });
@@ -102,43 +103,39 @@
     function rh(n) { var o = ""; for (var i = 0; i < n; i++) o += HEXC.charAt((Math.random() * 16) | 0); return o; }
     function newHash(first) { var k = KINDS[(Math.random() * KINDS.length) | 0], long = k[1] > 40; return { s: k[0] + ":" + rh(long ? 40 : k[1]) + (long ? "..." : ""), x: Math.random() * .8, y: Math.random() < .6 ? .03 + Math.random() * .17 : .74 + Math.random() * .1, vx: (Math.random() < .5 ? -1 : 1) * (4 + Math.random() * 8), t0: first ? -Math.random() * 9000 : 0, life: 9000 + Math.random() * 6000, blue: Math.random() < .25 }; }
     for (var hi = 0; hi < 11; hi++) HH.push(newHash(true));
-    function frame(t) {
-      LG_RAF = requestAnimationFrame(frame);
-      if (!document.body.classList.contains("locked") || document.hidden) return;
-      var key = innerWidth + "x" + innerHeight; if (key !== lastKey) { lastKey = key; size(); }
-      g.clearRect(0, 0, W, H);
-      // moving colour behind everything: slow red, violet and blue light
-      if (!reduce) {
-        var bl = [[255, 46, 63, .30, .21, .3, .8, .9], [120, 70, 255, .26, .24, .7, .6, 1.1], [50, 140, 255, .24, .2, .5, 1.1, .7], [255, 90, 140, .2, .17, .85, .5, 1.3]];
-        for (var bi = 0; bi < bl.length; bi++) {
-          var B = bl[bi], bx2 = W * (B[5] + .28 * Math.sin(t / (9000 * B[7]) + bi * 1.7)), by2 = H * (.45 + .3 * Math.cos(t / (11000 * B[6]) + bi * 2.3)), br = Math.max(W, H) * B[4] * 2.2;
-          var bg2 = g.createRadialGradient(bx2, by2, 0, bx2, by2, br); bg2.addColorStop(0, "rgba(" + B[0] + "," + B[1] + "," + B[2] + "," + B[3] + ")"); bg2.addColorStop(1, "rgba(" + B[0] + "," + B[1] + "," + B[2] + ",0)");
-          g.fillStyle = bg2; g.fillRect(0, 0, W, H);
-        }
-      }
+    var lastBack = 0;
+    function drawBack(t) {
+      g2.clearRect(0, 0, W, H);
       // drifting hashes
       if (!reduce && W > 700) {
-        g.font = "11px monospace"; g.textAlign = "left";
+        g2.font = "11px monospace"; g2.textAlign = "left";
         for (var hj = 0; hj < HH.length; hj++) {
           var h = HH[hj]; if (!h.start) h.start = t + h.t0; var age = t - h.start;
           if (age > h.life) { HH[hj] = newHash(false); HH[hj].start = t; continue; }
           if (age < 0) continue;
           var f = Math.sin(age / h.life * Math.PI), hx = h.x * W + h.vx * age / 1000, hy = h.y * H;
-          g.fillStyle = (h.blue ? "rgba(140,185,255," : "rgba(255,120,135,") + (.6 * f).toFixed(3) + ")"; g.fillText(h.s, hx, hy);
+          g2.fillStyle = (h.blue ? "rgba(140,185,255," : "rgba(255,120,135,") + (.6 * f).toFixed(3) + ")"; g2.fillText(h.s, hx, hy);
         }
       }
       // slow rain of faint code characters behind everything
       if (!reduce) {
-        var CS = 34, cols = Math.ceil(W / CS), HX = "0123456789ABCDEF"; g.font = "12px monospace"; g.textAlign = "center";
+        var CS = 34, cols = Math.ceil(W / CS), HX = "0123456789ABCDEF"; g2.font = "12px monospace"; g2.textAlign = "center";
         for (var ci = 0; ci < cols; ci++) {
           var sp = 14 + ((ci * 37) % 23) * 1.6, len = 6 + (ci * 13) % 9, off = (ci * 977) % 1000, head = ((t * .001 * sp + off) % (H + len * 16 + 200)) - 60;
           for (var li = 0; li < len; li++) {
             var yy = head - li * 16; if (yy < 0 || yy > H) continue;
             var ch = HX.charAt((ci * 7 + li * 5 + Math.floor(t / 380 + ci)) & 15), fa = (1 - li / len) * (li === 0 ? .9 : .32), blue = (ci % 5) === 0;
-            g.fillStyle = (blue ? "rgba(120,170,255," : "rgba(255,90,110,") + fa.toFixed(3) + ")"; g.fillText(ch, ci * CS + CS / 2, yy);
+            g2.fillStyle = (blue ? "rgba(120,170,255," : "rgba(255,90,110,") + fa.toFixed(3) + ")"; g2.fillText(ch, ci * CS + CS / 2, yy);
           }
         }
       }
+    }
+    function frame(t) {
+      LG_RAF = requestAnimationFrame(frame);
+      if (!document.body.classList.contains("locked") || document.hidden) return;
+      var key = innerWidth + "x" + innerHeight; if (key !== lastKey) { lastKey = key; size(); }
+      g.clearRect(0, 0, W, H);
+      if (t - lastBack > 48) { lastBack = t; drawBack(t); }
       var b = window.LG_WB, tp = window.LG_WT, x0 = window.LG_WX, x1 = x0 + window.LG_WW;
       if (b) {
         // ruler under the name
@@ -226,7 +223,7 @@
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     view.onclick = view.onchange = view.oninput = view.onmousemove = view.ondragover = view.ondragleave = view.ondrop = null; // a page never inherits the last page's handlers
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", breaches: "Breached companies", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", breaches: "Breached companies", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method", health: "Data health" }[v] || "Live threat intelligence");
   }
   /* Collapsed menu: the icons alone say little, so hovering or focusing one names it. */
   (function () {
@@ -322,11 +319,29 @@
   function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; }
 
   /* ---------- FEED ---------- */
+  /* Watchlist: words you care about (an actor, a vendor, a product, a CVE). Stored in this browser only. */
+  function wlGet() { try { var a = JSON.parse(localStorage.getItem("kryptik_names") || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string" && x; }).slice(0, 30) : []; } catch (e) { return []; } }
+  function wlSet(a) { try { localStorage.setItem("kryptik_names", JSON.stringify(a.slice(0, 30))); } catch (e) { } }
+  function wlHit(text, terms) { var t = String(text || "").toLowerCase(); for (var i = 0; i < terms.length; i++) if (t.indexOf(terms[i].toLowerCase()) >= 0) return terms[i]; return ""; }
+  function wlStory(n, terms) { return wlHit((n.t || "") + " " + (n.x || "") + " " + (n.c || []).join(" ") + " " + (n.a || []).join(" "), terms); }
+  function watchCard() {
+    var terms = wlGet();
+    var m = terms.length ? ((D.news && D.news.items) || []).filter(function (n) { return wlStory(n, terms); }) : [];
+    return '<div class="card" id="wl"><header><h2>Your watchlist</h2><span class="muted">stays in this browser</span></header>' +
+      '<form class="filters" id="wl-form"><input type="text" id="wl-in" maxlength="40" placeholder="Add a name to watch: an actor, vendor, product or CVE" aria-label="Add a name to watch"><button class="btn" type="submit">Watch</button></form>' +
+      '<div class="tags" id="wl-tags">' + (terms.length ? terms.map(function (t, i) { return '<button class="pill on" type="button" data-rm="' + i + '" title="Stop watching">' + esc(t) + " ×</button>"; }).join("") : '<span class="muted">Nothing yet. Add a name and KRYPTIK tells you when a new story or exploited vulnerability mentions it, even while you read something else.</span>') + "</div>" +
+      (terms.length ? '<p class="muted" style="margin-top:8px">' + m.length + (m.length === 1 ? " story mentions" : " stories mention") + " your list right now.</p>" + m.slice(0, 3).map(function (n) { return '<div class="rule"><b><a href="' + esc(safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a></b><small>' + esc(wlStory(n, terms)) + "</small></div>"; }).join("") : "") + "</div>";
+  }
+  function watchBind() {
+    var f = $("#wl-form"); if (!f) return;
+    f.onsubmit = function (e) { e.preventDefault(); var v = $("#wl-in").value.trim().slice(0, 40), t = wlGet(); if (v && t.map(function (x) { return x.toLowerCase(); }).indexOf(v.toLowerCase()) < 0) { t.push(v); wlSet(t); } var host = $("#wl"); host.outerHTML = watchCard(); watchBind(); };
+    $("#wl-tags").onclick = function (e) { var b = e.target.closest("[data-rm]"); if (!b) return; var t = wlGet(); t.splice(+b.getAttribute("data-rm"), 1); wlSet(t); $("#wl").outerHTML = watchCard(); watchBind(); };
+  }
   function feed() {
     var items = D.news.items || [], st = { g: "all", s: "all", q: "", n: 40, co: "", ind: "" };
     function opts(key) { var c = {}; items.forEach(function (n) { (n[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return Object.keys(c).sort(function (x, y) { return c[y] - c[x]; }).map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + " (" + c[x] + ")</option>"; }).join(""); }
-    view.innerHTML = '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every hour.</p></div>' +
-      '<div class="filters"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
+    view.innerHTML = '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every hour.</p></div>' + watchCard() +
+      '<div class="filters mt"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
     function draw() {
       var groups = ["all", "News", "Threat intel", "Advisories"];
       $("#f-g").innerHTML = groups.map(function (g) { return '<button class="pill' + (st.g === g ? " on" : "") + '" data-g="' + g + '">' + (g === "all" ? "Everything" : g) + "</button>"; }).join("");
@@ -337,7 +352,7 @@
       $("#f-list").innerHTML = list.slice(0, st.n).map(function (n) { return story(n, { full: true }); }).join("") || '<div class="empty">No stories match. Clear the filter to see everything.</div>';
       $("#f-more").style.display = list.length > st.n ? "" : "none";
     }
-    draw();
+    draw(); watchBind();
     $("#f-q").oninput = function () { st.q = this.value; st.n = 40; draw(); };
     $("#f-co").onchange = function () { st.co = this.value; st.n = 40; draw(); };
     $("#f-in").onchange = function () { st.ind = this.value; st.n = 40; draw(); };
@@ -624,8 +639,30 @@
     var kh = $("#ks-host"); if (kh && window.KSources) { var drawKs = function () { kh.innerHTML = KSources.panel(D); }; drawKs(); KSources.mount(kh, D, drawKs); }
   }
 
+  /* Data health: when each source last worked, in plain words. Reads only files the site already has. */
+  function health() {
+    var s = D.summary, n = D.news || { items: [], sources: [] }, srcs = n.sources || [], feeds = s.feeds || [];
+    function age(iso) { return iso ? ago(iso) : "unknown"; }
+    function stale(iso, hours) { return iso ? (Date.now() - new Date(iso).getTime()) / 36e5 > hours : true; }
+    var feedsDown = feeds.filter(function (f) { return !f.ok; }).length, srcDown = srcs.filter(function (x) { return !x.ok; }).length;
+    var quiet = srcs.filter(function (x) { return x.ok && !x.count; });
+    var okAll = !feedsDown && !srcDown && !stale(s.generated, 3) && !stale(n.generated, 1);
+    var head = '<div class="ph"><h1>Data health</h1><p>When each source last worked. A source that fails keeps its last good copy, so the site never goes blank, but you can see here that it is old.</p></div>';
+    var top = '<div class="grid g4">' +
+      '<div class="card"><header><h2>Overall</h2></header><p><span class="pill ' + (okAll ? "grn" : "red") + '">' + (okAll ? "all sources working" : "needs a look") + "</span></p><p class=\"muted\">" + (feedsDown + srcDown) + " source" + (feedsDown + srcDown === 1 ? "" : "s") + " failed on the last run.</p></div>" +
+      '<div class="card"><header><h2>Full build</h2></header><p><b>' + esc(age(s.generated)) + '</b></p><p class="muted">Indicators, vulnerabilities, actors, rules and breaches. Runs every hour.</p></div>' +
+      '<div class="card"><header><h2>Live news</h2></header><p><b>' + esc(age(n.generated)) + '</b></p><p class="muted">News and alerts. Runs every 5 minutes.</p></div>' +
+      '<div class="card"><header><h2>Reference data</h2></header><p class="muted">CISA exploited list ' + esc(s.kev_version || "unknown") + '<br>MITRE ATT&amp;CK ' + esc(s.attack_version || "unknown") + "</p></div></div>";
+    var fRows = feeds.map(function (f) { return '<div class="rule"><span class="pill ' + (f.ok ? "grn" : "red") + '">' + (f.ok ? "ok" : "down") + "</span><b>" + ext(f.url, esc(f.name), "") + "</b><small>" + fmt(f.count) + " entries. Fetched " + esc(age(f.fetched)) + ". " + esc(f.kind) + "</small></div>"; }).join("");
+    var sRows = srcs.map(function (x) { return '<div class="rule"><span class="pill ' + (!x.ok ? "red" : x.count ? "grn" : "blu") + '">' + (!x.ok ? "down" : x.count ? "ok" : "quiet") + "</span><b>" + ext(x.url, esc(x.name), "") + "</b><small>" + esc(x.group || "") + ". " + fmt(x.count || 0) + ((x.count || 0) === 1 ? " story" : " stories") + " in the current window</small></div>"; }).join("");
+    view.innerHTML = head + top +
+      '<div class="grid g2 mt"><div class="card"><header><h2>Indicator feeds (' + feeds.length + ")</h2></header>" + fRows + "</div>" +
+      '<div class="card"><header><h2>News sources (' + srcs.length + ")</h2></header><p class=\"muted\">" + (quiet.length ? "Quiet means the source loaded fine but published nothing new lately: " + esc(quiet.map(function (q) { return q.name; }).join(", ")) + "." : "Every source has stories in the current window.") + "</p>" + sRows + "</div></div>" +
+      '<div class="card mt"><header><h2>How to read this</h2></header><p class="muted"><b>ok</b> means the last download worked and gave data. <b>quiet</b> means it worked but had nothing new. <b>down</b> means the last download failed and the previous copy is shown instead. Some lists, such as the CISA catalogue, only change daily, so old does not always mean broken. Detection rules (' + fmt((s.counts || {}).rules || 0) + ") and breaches are rebuilt from their source repositories on every full build.</p></div>";
+  }
+
   var VIEWS = {
-    overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about,
+    overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about, health: health,
     osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
     breaches: function (arg) { Breaches.render({ D: D, view: view, arg: arg }); },
     rules: function (arg) { Rules.render({ D: D, view: view, arg: arg }); },
@@ -674,7 +711,7 @@
     }
     var io = t.closest("a[data-ioc]"); if (io) { e.preventDefault(); res.hidden = true; q.value = ""; iocDrawer(io.dataset.ioc); return; }
     if (t.closest("[data-close]")) closeDrawer();
-    var cp = t.closest("[data-copy]"); if (cp) { var txt = cp.parentNode.querySelector("pre").textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied"); }, function () { toast("Select the text and copy it"); }); return; }
+    var cp = t.closest("[data-copy]"); if (cp) { var pre = cp.parentNode.querySelector("pre"); if (!pre) return; var txt = pre.textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied"); }, function () { toast("Select the text and copy it"); }); return; }
     var tb = t.closest("[data-tabs] button"); if (tb) { var box = tb.closest("[data-tabs]"); $$("button", box).forEach(function (b) { b.classList.toggle("on", b === tb); }); var par = box.parentNode; $$("[data-pane]", par).forEach(function (p) { p.hidden = p.dataset.pane !== tb.dataset.t; }); return; }
     var cv = t.closest("[data-copyv]"); if (cv) { var vv = cv.getAttribute("data-copyv"); (navigator.clipboard ? navigator.clipboard.writeText(vv) : Promise.reject()).then(function () { cv.textContent = "Copied"; }).catch(function () { cv.textContent = vv; }); }
     if (t.closest("#menu")) $("#side").classList.toggle("open");
@@ -725,6 +762,7 @@
       index(); tickerTick();
       if (!fresh.length) return;
       var idle = window.scrollY < 120 && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $("#drawer").hidden;
+      var wt = wlGet(); if (wt.length) fresh.filter(function (n) { return wlStory(n, wt); }).slice(0, 3).forEach(function (n) { liveToast("Watchlist, " + wlStory(n, wt) + ": " + n.t.slice(0, 80)); });
       var msg = fresh.length + " new " + (fresh.length > 1 ? "stories" : "story");
       if (idle && (cur === "overview" || cur === "feed" || cur === "risk")) { route(); liveToast(msg + ": " + fresh[0].t.slice(0, 70)); }
       else liveToast(msg + ". Press refresh to see " + (fresh.length > 1 ? "them" : "it") + ".");
@@ -771,6 +809,7 @@
         var known = {}; (D.kev || []).forEach(function (k) { known[k.id] = 1; }); seen.kev.forEach(function (k) { known[k] = 1; });
         var fresh = j.kev.filter(function (k) { return !known[k.id]; });
         if (!first) {
+          var wt2 = wlGet(); if (wt2.length) fresh.forEach(function (k) { var w = wlHit(k.id + " " + k.vendor + " " + k.product, wt2); if (w) liveToast("Watchlist, " + w + ": new exploited vulnerability " + k.id + ", " + (k.vendor + " " + k.product).trim()); });
           fresh.slice(0, 3).forEach(function (k) { liveToast("New exploited vulnerability: " + k.id + ", " + (k.vendor + " " + k.product).trim() + (k.ransom ? ". Used in ransomware." : "")); });
           if (fresh.length > 3) liveToast(fresh.length - 3 + " more exploited vulnerabilities added by CISA.");
           if (j.patch && j.patch.id && j.patch.id !== seen.patch && seen.patch) liveToast("Microsoft Patch Tuesday is out: " + j.patch.title);
