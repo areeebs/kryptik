@@ -170,16 +170,6 @@
     var hits = [], sigs = [];
     if (!L) return { hits: hits, sigs: sigs };
     var host = p.host, full = (p.url || "").toLowerCase().replace(/\/$/, "");
-    if (!p.ip) {
-      var exact = false, hostOnly = false;
-      (L.url || []).forEach(function (x) {
-        var lx = String(x).toLowerCase().replace(/\/$/, "");
-        if (full && lx === full) exact = true;
-        else { var m = /^https?:\/\/([^\/:?#]+)/.exec(lx); if (m && m[1] === host) hostOnly = true; }
-      });
-      if (exact) { hits.push("OpenPhish"); sigs.push(["critical", "This exact URL is in the OpenPhish community phishing feed."]); }
-      else if (hostOnly) { hits.push("OpenPhish (host)"); sigs.push(["high", "This host serves URLs listed in the OpenPhish community phishing feed."]); }
-    }
     var list = p.ip ? [p.ip] : (cdn ? [] : ips.slice(0, 1));
     list.filter(isIPv4).forEach(function (ip) {
       var who = p.ip ? "This address" : "The server this name points to (" + ip + ")", sev = p.ip ? 0 : 1; // resolved IPs weigh one level less

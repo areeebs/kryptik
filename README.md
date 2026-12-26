@@ -52,7 +52,7 @@ It is a **static website**. There is no server, no database, no account to make 
 - 🏢 **Breached companies:** more than 1,000 reported breaches, newest first, with who did it, how, what was taken and what the company did. New ones appear while you watch.
 - 🛡️ **Detection rules:** a searchable library of more than 16,800 free rules (Sigma, Microsoft Sentinel, Splunk, Suricata).
 - 🧭 **My coverage:** import your own rules, tell it your industry, country and systems, and it ranks what to fix first.
-- 🔎 **OSINT toolkit:** 33 free tools that run in your browser, including find a person, find a company, website history and a breach explorer.
+- 🔎 **OSINT toolkit:** 34 free tools that run in your browser, including find a person, find a company, website history and a breach explorer.
 - 👁️ **Watchlist and daily watch:** name an actor, vendor or CVE and see when it appears in the news, and recheck your own domains each time you open the site.
 - 📈 **Forecast and threat pressure:** a forecast of exploited vulnerabilities with its test shown, and a daily pressure gauge.
 - 🩺 **Data health:** a page that shows when every feed and news source last worked.
@@ -63,7 +63,7 @@ It is a **static website**. There is no server, no database, no account to make 
 
 | 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources | 🔎 OSINT tools |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** | **33** |
+| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** | **34** |
 
 <sub>Figures from 26 December 2026. They change with every update.</sub>
 
@@ -109,7 +109,7 @@ It is a **static website**. There is no server, no database, no account to make 
 </td>
 <td width="50%" valign="top">
 <img src="docs/assets/screenshots/osint-toolkit.jpg" alt="OSINT toolkit"/>
-<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 33 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, find a person or company, decode a payload and more.</sub></p>
+<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 34 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, find a person or company, decode a payload and more.</sub></p>
 </td>
 </tr>
 </table>
@@ -240,8 +240,6 @@ Everything KRYPTIK shows comes from public sources. Each one keeps its own licen
 | GreenSnow blocklist | Brute force and scanning sources | 0.40 | Free for use, see GreenSnow terms |
 | blocklist.de | Reported attack sources (corroboration only) | 0.35 | Free for use, see blocklist.de terms |
 
-There is no phishing URL feed at the moment.
-
 ### News and advisories (57)
 
 | Group | Sources |
@@ -269,7 +267,7 @@ Headlines and short excerpts only. Every story opens at its publisher.
 
 ### Services the OSINT tools call (only when you press a button)
 
-dns.google (DNS over HTTPS), RIPEstat, crt.sh and Certspotter (certificates), RDAP, Shodan InternetDB, NVD, FIRST EPSS, XposedOrNot, Have I Been Pwned (the breach list and the password range check), the Internet Archive (website history) and GitHub raw files. The person, username and email tools also ask a few sites that allow it from a browser: Gravatar, GitHub, GitLab, Hacker News, Keybase, Mastodon, Bluesky, Lichess and Wikipedia. Everything else in those tools is a search link that opens on the other site, and KRYPTIK never sees what happens there.
+dns.google (DNS over HTTPS), RIPEstat, crt.sh and Certspotter (certificates), RDAP, Shodan InternetDB, NVD, FIRST EPSS, XposedOrNot, Have I Been Pwned (the breach list and the password range check), the Internet Archive (website history) and GitHub raw files. IP location asks ipwho.is. The person, username and email tools also ask a few sites that allow it from a browser: Gravatar, GitHub, GitLab, Hacker News, Keybase, Mastodon, Bluesky, Lichess and Wikipedia. Everything else in those tools is a search link that opens on the other site, and KRYPTIK never sees what happens there.
 
 ---
 
@@ -388,11 +386,11 @@ Breaches added to Have I Been Pwned since the last build are fetched live when y
 
 ## 🔎 OSINT toolkit
 
-Press **Go dark** to switch the whole platform into a hacker style toolkit with 33 free tools in eight groups. It opens on a start page of plain questions, and each one points to the right tools. Everything runs in your browser. Tools that call a public service say so before you press the button, and every tool that waits shows a moving bar and a seconds counter.
+Press **Go dark** to switch the whole platform into a hacker style toolkit with 34 free tools in eight groups. It opens on a start page of plain questions, and each one points to the right tools. Everything runs in your browser. Tools that call a public service say so before you press the button, and every tool that waits shows a moving bar and a seconds counter.
 
 | Group | Tools |
 |---|---|
-| **IP and network** | ASN and network, blocklist check, Tor, VPN and cloud check, reverse DNS, CIDR calculator |
+| **IP and network** | IP location, ASN and network, blocklist check, Tor, VPN and cloud check, reverse DNS, CIDR calculator |
 | **Domains** | exposure report, subdomains, certificates, registration, DNS lookup, DNS health, dangling DNS, email security |
 | **People and email** | find a person, email checker, email header analyser, username search |
 | **Files and text** | IOC extractor, decoder, payload checker, URL analyser, file and text hash, defang and refang, secret finder, photo metadata |
@@ -409,7 +407,8 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 - **Email checker** looks for a public Gravatar profile and for GitHub users who list the address.
 - **Breach explorer** opens on the newest breaches, with a trending view, a biggest first view and a Show more button.
 - **Website history** shows the first copy the Internet Archive ever saved, then copies from later years.
-- **Daily watch** rechecks your domains when you open the site, at most every 6 hours. The list lives only in your browser, so it cannot send email or alerts when the site is closed.
+- **IP location** turns an IP address or website into a city, a time zone and the network owner, and opens it on a map. A place name opens straight on a map. The result is a guess from registration data, often a provider's data centre, never a street address.
+- **Daily watch** rechecks your domains when you open the site, at most every 6 hours. If you turn on notifications, your browser shows a pop up when a check finds something, as long as KRYPTIK is open in a tab. The list lives only in your browser, so it cannot send email or alerts when the site is closed.
 
 The **payload checker** peels Base64, PowerShell `-enc`, URL, hex and character code layers, then checks the result against 38 rules mapped to ATT&CK. It never runs anything, and a clean result never says "safe".
 
@@ -466,7 +465,7 @@ See [SECURITY.md](SECURITY.md) to report a problem.
 | Pattern speed test (ReDoS) | slowest rule about 10 ms |
 | Rule library check | every one of the 16,811 rules was matched to its source file. Six Sentinel files have no query field, so they show the whole file |
 | XSS fuzz | 0 injected elements across every page and tool |
-| Browsers | The automated tests run in Chrome. The site has been opened by hand in Safari but not tested there in depth. The extension was tested in Chrome only, and it passes the Firefox lint check. Edge, Brave, Opera and Vivaldi are expected to work but have not been tried |
+| Browsers | The automated tests run in Chrome. The site has been opened by hand in Safari, including a real Google sign in on 26 December 2026, but not tested there in depth. The extension was tested in Chrome only, and it passes the Firefox lint check. Edge, Brave, Opera and Vivaldi are expected to work but have not been tried |
 
 ```bash
 python3 -m unittest discover -s tests
@@ -525,10 +524,10 @@ scripts/         screenshot and banner generators
 - Patch steps combine the CISA required action with general hardening. The vendor advisory always wins.
 - KRYPTIK does not label zero days, because no public feed states it reliably.
 - News is checked every 5 minutes and everything else every hour. Many sources publish only once a day, so "checked hourly" does not mean "changed hourly".
-- Not tested on real phones, tablets or TVs, or with a real Google sign in. Safari, Opera and Vivaldi have not been tested in depth.
+- Not tested on real phones, tablets or TVs. Google sign in was tried by hand in Safari on 26 December 2026 and worked. Opera and Vivaldi have not been tested, and Safari only lightly.
 - A username, person or company search can only give a real found or not found answer on sites that let a browser ask. Everything else opens as a search on the other site, and a missing account shows as not found there.
 - Website history uses the closest saved copy the Internet Archive holds to each date. A site that was rarely saved shows few rows, and no copy does not mean the site never existed.
-- Daily watch works only while you use the site in the same browser. It sends no email or alerts.
+- Daily watch works only while KRYPTIK is open in the same browser. Its notifications are browser pop ups. It sends no email, and nothing happens when the site is closed.
 - The interface is translated into 10 languages besides English. Some of the newest lines are still English in those languages until their translations are added.
 
 ---

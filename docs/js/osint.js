@@ -159,12 +159,12 @@
   /* ---------- brand watch ---------- */
   function brand(d, el, onDone) {
     var cand = lookalikes(d, 160), found = [];
-    el.innerHTML = '<div class="card"><p class="muted" id="bw-p">Checking ' + cand.length + " look-alike names for " + esc(d) + "…</p></div>";
+    el.innerHTML = '<div class="card"><p class="muted" id="bw-p">Checking ' + cand.length + " look alike names for " + esc(d) + "…</p></div>";
     return pool(cand, 10, function (c) { return dns(c, "A").then(function (a) { return a && a.length ? dns(c, "MX").then(function (m) { return { d: c, ip: a[0], mx: !!(m && m.length) }; }) : null; }); }).then(function (res) {
       found = res.filter(Boolean).sort(function (a, b) { return (b.mx - a.mx) || a.d.localeCompare(b.d); });
-      el.innerHTML = '<div class="card"><header><h2>' + found.length + " look-alike domain" + (found.length === 1 ? "" : "s") + " registered</h2><span class=\"muted\">" + cand.length + " names checked</span></header>" +
+      el.innerHTML = '<div class="card"><header><h2>' + found.length + " look alike domain" + (found.length === 1 ? "" : "s") + " registered</h2><span class=\"muted\">" + cand.length + " names checked</span></header>" +
         (found.length ? found.map(function (f) { return '<div class="rule"><b class="mono">' + esc(f.d) + '</b>' + (f.mx ? '<span class="sev high">can send mail</span>' : "") + '<span class="muted">' + esc(f.ip) + '</span><span style="order:5;display:flex;gap:8px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://urlscan.io/domain/' + esc(f.d) + '">urlscan</a><a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.virustotal.com/gui/domain/' + esc(f.d) + '">VirusTotal</a><a class="btn" href="#/lookup/' + esc(f.d) + '">Look up</a></span></div>'; }).join("") : '<div class="empty">None of the names checked are registered.</div>') +
-        '<p class="muted" style="margin-top:10px">Registered does not mean malicious. Many are parked or owned by the brand. Look-alikes that can send mail deserve a closer look first. It tests common typos, look-alike characters, other endings and words such as login and support.</p></div>';
+        '<p class="muted" style="margin-top:10px">Registered does not mean malicious. Many are parked or owned by the brand. Look-alikes that can send mail deserve a closer look first. It tests common typos, look alike characters, other endings and words such as login and support.</p></div>';
       if (onDone) onDone(found); return found;
     });
   }
@@ -178,7 +178,7 @@
       if (item.base) {
         b.filter(function (n) { return item.b.indexOf(n) < 0; }).forEach(function (n) { ev.push({ t: now, d: item.d, m: "New breach in the catalogue naming this domain: " + n }); });
         if (subs && item.s) { var ns = subs.filter(function (s) { return item.s.indexOf(s) < 0; }); if (ns.length) ev.push({ t: now, d: item.d, m: ns.length + " new subdomain" + (ns.length > 1 ? "s" : "") + " on public certificates: " + ns.slice(0, 5).join(", ") }); }
-        look.filter(function (l) { return item.l.indexOf(l) < 0; }).forEach(function (l) { ev.push({ t: now, d: item.d, m: "New look-alike domain registered: " + l }); });
+        look.filter(function (l) { return item.l.indexOf(l) < 0; }).forEach(function (l) { ev.push({ t: now, d: item.d, m: "New look alike domain registered: " + l }); });
       }
       item.b = b; if (subs) item.s = subs; item.l = look; item.base = true; item.at = Date.now(); return ev;
     });
@@ -186,13 +186,18 @@
   function tick(force) {
     var w = wload(), due = w.d.filter(function (i) { return force || !i.at || Date.now() - i.at > 6 * 36e5; });
     if (!due.length) return Promise.resolve(0);
-    return due.reduce(function (p, it) { return p.then(function (n) { return checkOne(it).then(function (ev) { w.ev = ev.concat(w.ev).slice(0, 100); return n + ev.length; }); }); }, Promise.resolve(0)).then(function (n) { wsave(w); badge(); return n; });
+    return due.reduce(function (p, it) { return p.then(function (n) { return checkOne(it).then(function (ev) { w.ev = ev.concat(w.ev).slice(0, 100); return n + ev.length; }); }); }, Promise.resolve(0)).then(function (n) { wsave(w); badge(); if (n > 0 && !force && G.Settings) Settings.notify("KRYPTIK daily watch", n + (n === 1 ? " new finding" : " new findings") + " for the domains you watch. Open OSINT, Daily watch.", true); return n; });
+  }
+  function notifRow() {
+    if (!G.Notification) return '';
+    var on = G.Settings && Settings.prefs().desktop && Notification.permission === "granted";
+    return '<div style="display:flex;gap:10px;align-items:center;margin:0 0 12px">' + (on ? '<span class="sev low">notifications on</span><span class="muted">Change this in Settings.</span>' : (Notification.permission === "denied" ? '<span class="muted">Notifications are blocked for this site in your browser settings.</span>' : '<button class="btn" data-os="notify" type="button">Turn on notifications</button>')) + '</div>';
   }
   function badge() { var w = wload(), n = Math.max(0, w.ev.length - (w.seen || 0)), a = document.querySelector('#nav a[data-r="osint"]'); if (!a) return; var b = a.querySelector(".bdg"); if (n) { if (!b) { b = document.createElement("span"); b.className = "bdg"; a.appendChild(b); } b.textContent = n; } else if (b) b.remove(); }
   function watchCard() {
     var w = wload();
     return '<div class="card"><header><h2>Daily watch</h2><span class="muted">saved in this browser</span></header><form id="wf" class="sub"><label class="sr" for="wd">Domain</label><input id="wd" placeholder="yourcompany.com" required><button class="btn pri" type="submit">Watch domain</button></form>' +
-      '<p class="muted" style="margin:0 0 10px">Add a domain and KRYPTIK rechecks it each time you open the site, at most every 6 hours, for new breaches naming it, new subdomains and new look-alike domains. What it finds shows here and as a number on the OSINT menu. The list lives only in this browser on this device. KRYPTIK has no accounts and no server, so it cannot send email or alerts when the site is closed.</p>' +
+      '<p class="muted" style="margin:0 0 10px">Add a domain and KRYPTIK rechecks it each time you open the site, at most every 6 hours, for new breaches naming it, new subdomains and new look alike domains. What it finds shows here and as a number on the OSINT menu. The list lives only in this browser on this device. KRYPTIK has no accounts and no server, so it cannot send email or alerts when the site is closed. If you turn on notifications, your browser shows a pop up when a check finds something, as long as KRYPTIK is open in a tab.</p>' + notifRow() +
       (w.d.length ? w.d.map(function (i) { return '<div class="rule"><b class="mono">' + esc(i.d) + '</b><span class="muted">' + (i.at ? "checked " + Math.max(1, Math.round((Date.now() - i.at) / 6e4)) + " min ago" : "waiting for first check") + '</span><span style="order:5;display:flex;gap:8px"><a class="btn" href="#/osint/report/' + esc(i.d) + '">Report</a><button class="btn" data-os="unwatch" data-d="' + esc(i.d) + '" type="button">Stop</button></span></div>'; }).join("") : '<p class="muted">No domains yet.</p>') +
       '<div style="display:flex;gap:10px;margin:12px 0"><button class="btn" data-os="check" type="button">Check now</button><button class="btn" data-os="read" type="button">Mark alerts as read</button></div><h3 style="margin:14px 0 6px">Alerts</h3>' +
       (w.ev.length ? w.ev.slice(0, 30).map(function (e, i) { return '<div class="rule"><b>' + esc(e.m) + '</b><span class="muted">' + esc(e.d) + ", " + esc(e.t) + (i < w.ev.length - (w.seen || 0) ? ' <span class="sev critical">new</span>' : "") + "</span></div>"; }).join("") : '<p class="muted">Nothing changed yet. The first check sets the baseline.</p>') + "</div>";
@@ -200,7 +205,7 @@
 
   /* ---------- page ---------- */
   var TOOLS = [
-    ["asn", "ASN and network", "network"], ["dnsbl", "Blocklist check", "network"], ["netcheck", "Tor, VPN and cloud check", "network"], ["rdns", "Reverse DNS", "network"], ["cidr", "CIDR calculator", "network"],
+    ["asn", "ASN and network", "network"], ["locate", "IP location", "network"], ["dnsbl", "Blocklist check", "network"], ["netcheck", "Tor, VPN and cloud check", "network"], ["rdns", "Reverse DNS", "network"], ["cidr", "CIDR calculator", "network"],
     ["report", "Exposure report", "domains"], ["subs", "Subdomains", "domains"], ["certs", "Certificates", "domains"], ["rdap", "Registration", "domains"], ["dnsq", "DNS lookup", "domains"], ["dnssec", "DNS health", "domains"], ["dangling", "Dangling DNS", "domains"], ["mailsec", "Email security", "domains"],
     ["person", "Find a person by name", "people"], ["email", "Email checker", "people"], ["headers", "Email headers", "people"], ["username", "Username search", "people"],
     ["extract", "IOC extractor", "files"], ["decode", "Decoder", "files"], ["payload", "Payload checker", "files"], ["urlx", "URL analyzer", "files"], ["hash", "File and text hash", "files"], ["defang", "Defang and refang", "files"], ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"],
@@ -215,7 +220,7 @@
   var START = [
     ["Find a person", "Start with what you know: a name, a username, an email address or a phone number.", [["person", "Find a person by name", "One form for a name, username, email, phone and place, with filters by platform"], ["username", "Username search", "Is this handle used on other sites? Real answers on 8 sites, links to hundreds more"], ["email", "Email checker", "Is the address real, has it leaked, does it have a public profile"]]],
     ["Check a website or company", "See what a domain shows to the world and where it is weak.", [["company", "Find a company or brand", "Search links and quick checks from a name or a website"], ["report", "Exposure report", "One page that grades a domain from public checks"], ["subs", "Subdomains", "The hidden addresses a company runs"], ["certs", "Certificates", "Every security certificate ever issued for it"], ["rdap", "Registration", "Who registered it and when"], ["mailsec", "Email security", "Can someone send mail pretending to be this domain"], ["dnssec", "DNS health", "Are the basic DNS protections in place"], ["dnsq", "DNS lookup", "Read any DNS record of a domain"], ["dangling", "Dangling DNS", "Find old records that could be taken over"]]],
-    ["Check an IP address", "Who owns it, where it is, and whether it is on a blocklist.", [["asn", "ASN and network", "The owner and the network it belongs to"], ["netcheck", "Tor, VPN and cloud check", "Is it a Tor exit, a VPN or a cloud server"], ["dnsbl", "Blocklist check", "Is it on spam blocklists"], ["rdns", "Reverse DNS", "The name it announces"], ["cidr", "CIDR calculator", "Work out the range of a network block"]]],
+    ["Check an IP address", "Who owns it, where it is, and whether it is on a blocklist.", [["locate", "IP location", "Which city it is registered to, shown on a map"], ["asn", "ASN and network", "The owner and the network it belongs to"], ["netcheck", "Tor, VPN and cloud check", "Is it a Tor exit, a VPN or a cloud server"], ["dnsbl", "Blocklist check", "Is it on spam blocklists"], ["rdns", "Reverse DNS", "The name it announces"], ["cidr", "CIDR calculator", "Work out the range of a network block"]]],
     ["Check a link, file or text", "Paste something suspicious and see what is inside.", [["urlx", "URL analyzer", "Take a link apart without visiting it"], ["payload", "Payload checker", "Unpack encoded scripts and flag known malicious patterns"], ["hash", "File and text hash", "Get the SHA fingerprint of a file or text"], ["extract", "IOC extractor", "Pull addresses, links and hashes out of a report"], ["secrets", "Secret finder", "Find passwords and keys left in text"], ["decode", "Decoder", "Base64, URL, hex and more"], ["headers", "Email headers", "Read where a suspicious email really came from"], ["defang", "Defang and refang", "Make a link safe to share, or clickable again"], ["exif", "Photo metadata", "See the hidden details inside a photo, such as where it was taken"]]],
     ["Check a leak or password", "Has something been exposed in a breach?", [["breaches", "Breach explorer", "Search known breaches by company"], ["pwd", "Password check", "Has this password leaked, without sending it anywhere"], ["email", "Email checker", "Which breaches include this address"]]],
     ["Look up a weakness", "Find out how serious a vulnerability is and whether it is being used.", [["cve", "CVE lookup", "Severity, exploit chance and whether CISA says it is exploited"]]],
@@ -236,7 +241,7 @@
     var last = null, isNew = OLD.indexOf(tab) < 0;
     if (isNew) { if (G.Osint2) G.Osint2.run(tab, pre, body, out, ctx); }
     else if (tab === "report") { form("yourcompany.com", "Run report", "Only look at domains you own or have permission to assess. It uses public DNS, certificate logs, registration data, Shodan InternetDB and the Have I Been Pwned breach catalogue. The domain name is sent to those services."); }
-    else if (tab === "brand") { form("yourcompany.com", "Find look-alikes", "Enter your own brand domain. The generated names are sent to Google's public DNS to see which are registered."); }
+    else if (tab === "brand") { form("yourcompany.com", "Find look alikes", "Enter your own brand domain. The generated names are sent to Google's public DNS to see which are registered."); }
     else if (tab === "secrets") {
       body.innerHTML = '<div class="card"><label class="sr" for="oss">Text to scan</label><textarea id="oss" rows="9" style="width:100%" placeholder="Paste code, a config file, a log or a message"></textarea><div style="display:flex;gap:10px;margin-top:10px"><button class="btn pri" data-os="scan" type="button">Scan for secrets</button><button class="btn" data-os="redact" type="button">Copy redacted version</button></div><p class="muted" style="margin-top:8px">Nothing you paste leaves your browser. It looks for cloud keys, tokens, private keys, webhooks and passwords in text. It cannot prove a key is live or catch every format.</p></div>';
     } else { body.innerHTML = watchCard(); }
@@ -253,6 +258,7 @@
       else if (a === "watch") { var w = wload(); if (!w.d.some(function (i) { return i.d === d; })) { w.d.push({ d: d, b: [], s: null, l: [], base: false }); wsave(w); } location.hash = "#/osint/watch"; }
       else if (a === "unwatch") { var w2 = wload(); w2.d = w2.d.filter(function (i) { return i.d !== d; }); wsave(w2); body.innerHTML = watchCard(); }
       else if (a === "check") { b.textContent = "Checking…"; tick(true).then(function () { render("watch", ctx); }); }
+      else if (a === "notify") { if (G.Settings) Settings.enableDesktop(function () { render("watch", ctx); }); }
       else if (a === "read") { var w3 = wload(); w3.seen = w3.ev.length; wsave(w3); badge(); render("watch", ctx); }
       else if (a === "scan" || a === "redact") {
         var txt = document.getElementById("oss").value, fnd = scan(txt);

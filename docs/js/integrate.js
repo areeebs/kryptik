@@ -8,9 +8,7 @@
     ["indicators.csv", "Indicators, CSV", "Every scored indicator with severity, sources and dates. Opens in Excel and imports into most tools.", "stix_indicators", "indicators"],
     ["blocklist_ips_high.txt", "Firewall blocklist", "High and critical IPs and ranges, one per line. Point a Palo Alto external dynamic list, Fortinet threat feed or Cisco feed at it.", "blocklist", "entries"],
     ["sentinel_watchlist_ips.csv", "Sentinel watchlist, IPs", "Upload as a Microsoft Sentinel watchlist. SearchKey is the address.", "ips", "entries"],
-    ["sentinel_watchlist_urls.csv", "Sentinel watchlist, URLs", "Phishing URLs for a Sentinel watchlist.", "urls", "entries"],
-    ["secops_reference_ips.txt", "Google SecOps reference list, IPs", "Create a reference list in SecOps and paste or upload this file.", "ips", "entries"],
-    ["secops_reference_urls.txt", "Google SecOps reference list, URLs", "Phishing URLs for a SecOps reference list.", "urls", "entries"]
+    ["secops_reference_ips.txt", "Google SecOps reference list, IPs", "Create a reference list in SecOps and paste or upload this file.", "ips", "entries"]
   ];
   var GUIDES = [
     ["Microsoft Sentinel", "Threat Intelligence, Import, upload indicators.csv, or upload the STIX bundle through the Upload Indicators API (batches of 100 objects). For quick matching, create a watchlist from sentinel_watchlist_ips.csv and join it in analytic rules with _GetWatchlist('name')."],

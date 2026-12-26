@@ -760,7 +760,7 @@ body.mini .side nav .navh{display:none}
 .rl-clear:hover,.rl-more:hover{color:var(--y)}
 .rl-sec{border-top:1px solid var(--line);padding:12px 0}
 .rl-sec summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between}
-.rl-sec summary::after{content:"+";color:var(--dim)}.rl-sec[open] summary::after{content:"–"}
+.rl-sec summary::after{content:"+";color:var(--dim)}.rl-sec[open] summary::after{transform:rotate(45deg);display:inline-block}
 .rl-sec summary.has span::after{content:" •";color:var(--y)}
 .rl-st{font-weight:600;margin-bottom:8px}
 .rl-sec .tags{gap:6px}

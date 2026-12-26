@@ -157,7 +157,6 @@
       var k = L.kinds[f], r = { f: f, name: k.name, kind: k.kind, flag: false, sev: "", detail: "" }, set = L.sets[f];
       if (f === "feodo" && set && set[ip]) { r.flag = true; r.sev = "critical"; r.detail = "Botnet command and control server" + (m.malware ? ", " + m.malware : "") + (m.port ? ", port " + m.port : ""); }
       else if (f === "spamhaus_drop" && v4) { var d = L.cidr.filter(function (cd) { return inCidr(ip, cd); }); if (d.length) { r.flag = true; r.sev = "high"; r.detail = "Inside " + d[0] + ", a hijacked or criminal netblock"; } }
-      else if (f === "openphish") { var u = L.urls.filter(function (x) { try { return new URL(x).hostname === ip; } catch (e) { return false; } }); if (u.length) { r.flag = true; r.sev = "high"; r.detail = u.length + " phishing URL" + (u.length > 1 ? "s" : "") + " hosted on this address"; } }
       else if (f === "ipsum" && set && set[ip]) { var lv = L.level[ip] || 3; r.flag = true; r.sev = lv >= 6 ? "high" : "medium"; r.detail = "Listed on " + lv + " public blocklists, usually scanning, brute force or malware"; }
       else if (f === "et_compromised" && set && set[ip]) { r.flag = true; r.sev = "high"; r.detail = "Listed as a compromised host"; }
       else if (f === "blocklist_de" && set && set[ip]) { r.flag = true; r.sev = "low"; r.detail = "Reported for attacks such as SSH, mail or web brute force"; }
@@ -237,13 +236,9 @@
     view.innerHTML = head(c.type === "url" ? "URL" : "Domain", c.type === "url" ? c.v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : host, null) + '<div id="lk-verdict"></div><div class="mt" id="lk-ext"></div><div class="grid g2 mt"><div id="lk-dns">' + card("Where it points", '<p class="muted">Asking Google DNS…</p>') + '</div><div id="lk-news"></div></div><div class="mt" id="lk-logs"></div>';
     $("lk-ext").innerHTML = '<div class="card"><header><h2>Check it elsewhere</h2><span class="muted">opens another site</span></header><div class="filters">' + CHECKS.domain(encodeURIComponent(host)).map(function (l) { return ext(l[1], l[0]); }).join("") + "</div></div>";
     mountLogs($("lk-logs"), "domain", host);
-    loadLookup().then(function (L) {
-      var exact = L.urls.filter(function (u) { return c.type === "url" && u.toLowerCase() === c.v.toLowerCase(); }).length;
-      var onHost = L.urls.filter(function (u) { try { return new URL(u).hostname.toLowerCase() === host; } catch (e) { return false; } });
-      var bad = exact || onHost.length;
-      $("lk-verdict").innerHTML = '<div class="card"><div class="det"><div class="big' + (bad ? " bad" : "") + '">' + (bad ? 1 : 0) + '<small> / 1</small></div><div style="flex:1;min-width:260px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:20px">' + (bad ? "Malicious" : "No detections") + "</b>" + (bad ? '<span class="sev high">high severity</span>' : "") + '</div><div class="muted" style="margin-top:6px">' +
-        (bad ? "Flagged by OpenPhish, a community feed of live phishing pages: " + (exact ? "this exact URL is listed." : onHost.length + " phishing URL" + (onHost.length > 1 ? "s are" : " is") + " on this host.") : "KRYPTIK checks one domain source, the OpenPhish phishing feed, and it does not list this. That does not make it safe. Use the buttons above for a full reputation check.") + "</div></div></div></div>";
-    });
+    var hit = (ctx.D.iocs || []).filter(function (i) { return i.t === "domain" && String(i.v).toLowerCase() === String(host).toLowerCase(); })[0], bad = !!hit;
+    $("lk-verdict").innerHTML = '<div class="card"><div class="det"><div class="big' + (bad ? " bad" : "") + '">' + (bad ? 1 : 0) + '<small> / 1</small></div><div style="flex:1;min-width:260px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:20px">' + (bad ? "Listed" : "No detections") + "</b>" + (bad ? '<span class="sev ' + esc(hit.b) + '">' + esc(hit.b) + " (score " + esc(hit.s) + ")</span>" : "") + '</div><div class="muted" style="margin-top:6px">' +
+      (bad ? "This domain is in KRYPTIK's own list of bad domains, from the Botvrij.eu feed." + (hit.m && hit.m.report ? " Report: " + esc(hit.m.report) + "." : "") : "KRYPTIK checks one small domain list, the Botvrij.eu feed, and it does not list this. That does not make it safe. Use the buttons above for a full reputation check.") + "</div></div></div></div>";
     getJson("https://dns.google/resolve?name=" + encodeURIComponent(host) + "&type=A").then(function (d) {
       var el = $("lk-dns"); if (!el) return;
       var ips = ((d && d.Answer) || []).filter(function (a) { return a.type === 1 && isIPv4(a.data); }).map(function (a) { return a.data; });

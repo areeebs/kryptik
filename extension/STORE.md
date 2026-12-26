@@ -29,7 +29,7 @@ Private by design: no account, no analytics, no tracking, no KRYPTIK server. The
 
 Honest limits: it does not run a sandbox or detonate files, and a low risk result is not a guarantee of safety.
 
-**Category:** Developer Tools (or Productivity). **Search terms (Edge, 30 characters each):** threat intelligence, ip checker, phishing check, malware analysis, security tools, cve lookup, osint
+**Category:** Developer Tools (or Productivity). **Search terms (Edge, 30 characters each):** threat intelligence, ip checker, malware analysis, security tools, cve lookup, osint
 
 ## Single purpose statement
 Check whether an IP address, domain, URL, email address, CVE or file hash looks malicious, using free public data sources, and help analysts decode and share the result.

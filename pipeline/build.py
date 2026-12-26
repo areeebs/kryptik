@@ -627,23 +627,15 @@ def build_attack(raw: bytes):
 def write_exports(iocs):
     EXPORTS.mkdir(parents=True, exist_ok=True)
     ips = [i for i in iocs if i["t"] in ("ip", "cidr") and i["s"] >= 40]
-    urls = [i for i in iocs if i["t"] == "url" and i["s"] >= 40]
 
     with open(EXPORTS / "sentinel_watchlist_ips.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["SearchKey", "Type", "Score", "Band", "Sources", "LastSeen", "Malware"])
         for i in ips:
             w.writerow([i["v"], i["t"], i["s"], i["b"], ";".join(i["src"]), i["l"], i["m"].get("malware", "")])
-    with open(EXPORTS / "sentinel_watchlist_urls.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["SearchKey", "Score", "Band", "Sources", "LastSeen"])
-        for i in urls:
-            w.writerow([i["v"], i["s"], i["b"], ";".join(i["src"]), i["l"]])
     (EXPORTS / "secops_reference_ips.txt").write_text(
         "\n".join(i["v"] for i in ips) + "\n", encoding="utf-8")
-    (EXPORTS / "secops_reference_urls.txt").write_text(
-        "\n".join(i["v"] for i in urls) + "\n", encoding="utf-8")
-    return {"ips": len(ips), "urls": len(urls)}
+    return {"ips": len(ips)}
 
 
 STIX_NS = uuid.UUID("6f1c2a52-6b0e-4c7e-9a52-3d0f6f0c0a11")

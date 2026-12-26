@@ -320,7 +320,7 @@
     run(body, pre, function (v) {
       var raw = String(v).trim().replace(/hxxp/i, "http").replace(/\[\.\]/g, "."), u; try { u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : "http://" + raw); } catch (e) { return out.innerHTML = card("URL", '<div class="empty">That is not a valid URL.</div>'); }
       var host = u.hostname, flags = [], tld = host.split(".").pop(), SHORT = "bit.ly,tinyurl.com,t.co,goo.gl,ow.ly,is.gd,buff.ly,rebrand.ly,cutt.ly,shorturl.at,tiny.cc,rb.gy".split(","), BADTLD = "zip,mov,top,xyz,click,tk,ml,ga,cf,gq,icu,cyou,rest,support,country,work,live".split(",");
-      if (/^xn--|\.xn--/.test(host)) flags.push(["high", "The host uses punycode, which can hide look-alike characters (an IDN homograph)."]);
+      if (/^xn--|\.xn--/.test(host)) flags.push(["high", "The host uses punycode, which can hide look alike characters (an IDN homograph)."]);
       if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) flags.push(["high", "The link uses a raw IP address instead of a name."]);
       if (/@/.test(u.href.split("?")[0].replace(/^[a-z]+:\/\//i, "").split("/")[0])) flags.push(["high", "The link contains an @ sign, which can disguise the real destination."]);
       if (SHORT.indexOf(host) >= 0) flags.push(["medium", "A link shortener. The real destination is hidden."]);

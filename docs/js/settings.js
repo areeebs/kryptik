@@ -208,9 +208,14 @@
     }
     draw();
   }
-  function notify(title, body) {
-    if (!P.desktop || !G.Notification || Notification.permission !== "granted" || !document.hidden) return;
+  function notify(title, body, always) {
+    if (!P.desktop || !G.Notification || Notification.permission !== "granted" || (!always && !document.hidden)) return;
     try { new Notification(title, { body: body, tag: "kryptik-live", icon: "img/k-192.png" }); } catch (e) { }
   }
-  G.Settings = { raw: RAW, mount: mount, open: open, prefs: function () { return P; }, notify: notify, help: help, apply: apply, welcome: welcome, feedback: feedback, t: t };
+    // Turns system notifications on from a button elsewhere in the site. The browser asks for permission first.
+  function enableDesktop(cb) {
+    if (!G.Notification) return cb && cb(false);
+    Notification.requestPermission().then(function (r) { P.desktop = r === "granted"; save(); apply(); cb && cb(P.desktop); });
+  }
+  G.Settings = { enableDesktop: enableDesktop, raw: RAW, mount: mount, open: open, prefs: function () { return P; }, notify: notify, help: help, apply: apply, welcome: welcome, feedback: feedback, t: t };
 })();

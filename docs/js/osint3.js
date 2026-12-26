@@ -26,6 +26,28 @@
     }
     body.querySelector("[data-go]").onclick = go; if (pre) { body.querySelector("#t").value = pre; go(); }
   };
+  T.locate = function (pre, body, out) {
+    var u = U();
+    body.innerHTML = u.fld("t", "IP address, website or place", "8.8.8.8, example.com or Colombo", "Show on a map", "Finds the city an IP address is registered to and opens it on a map. A website name is turned into its address first. A place name opens straight on a map.");
+    u.run(body, pre, function (v) {
+      v = String(v || "").trim(); if (!v) return out.innerHTML = u.card("Location", '<div class="empty">Enter an IP address, a website or a place.</div>');
+      function maps(q, ll) {
+        var enc = encodeURIComponent(q);
+        return '<div class="filters" style="margin-top:12px"><a class="btn" target="_blank" rel="noopener noreferrer" href="' + (ll ? "https://www.openstreetmap.org/?mlat=" + ll[0] + "&mlon=" + ll[1] + "#map=10/" + ll[0] + "/" + ll[1] : "https://www.openstreetmap.org/search?query=" + enc) + '">Open on OpenStreetMap</a><a class="btn" target="_blank" rel="noopener noreferrer" href="' + (ll ? "https://www.google.com/maps?q=" + ll[0] + "," + ll[1] : "https://www.google.com/maps/search/?api=1&query=" + enc) + '">Open on Google Maps</a></div>';
+      }
+      var dom = H().cleanDomain(v), isIp = ip4(v);
+      if (!isIp && !dom) return out.innerHTML = u.card("Place on a map", '<p class="muted">That is not an IP address or a website, so it is treated as a place name. Nothing is sent from KRYPTIK.</p>' + maps(v));
+      out.innerHTML = u.card("Location", '<p class="muted">Asking…</p>');
+      (isIp ? Promise.resolve(v) : u.dnsRaw(dom, "A").then(function (j) { var a = ((j && j.Answer) || []).filter(function (x) { return x.type === 1 && ip4(x.data); })[0]; if (!a) throw 0; return a.data; })).then(function (ip) {
+        return getJson("https://ipwho.is/" + encodeURIComponent(ip), 12000).then(function (j) {
+          if (!j || j.success === false) throw 0;
+          var ll = j.latitude != null && j.longitude != null ? [j.latitude, j.longitude] : null, c = j.connection || {}, tz = j.timezone || {};
+          var rows = [["Address", ip + (isIp ? "" : " (the address of " + dom + ")")], ["Country", j.country], ["Region", j.region], ["City", j.city], ["Time zone", tz.id ? tz.id + " (UTC" + (tz.utc || "") + ")" : ""], ["Network owner", c.org || c.isp], ["Network number", c.asn ? "AS" + c.asn : ""], ["Kind of network", c.type]].filter(function (r) { return r[1]; });
+          out.innerHTML = u.card((j.city ? j.city + ", " : "") + (j.country || "Location"), rows.map(function (r) { return '<div class="rule"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + "</span></div>"; }).join("") + (ll ? maps(ip, ll) : "") + '<p class="muted" style="margin-top:12px">An address location is a guess made from registration data. It is often the provider\'s data centre or the middle of a region, never a street address, and it is wrong for VPNs, mobile networks and companies that move addresses between countries.</p>');
+        });
+      }).catch(function () { out.innerHTML = u.card("Location", '<div class="empty">No location came back. The name may have no address, or the free location service is busy. Try again in a minute.</div>'); });
+    });
+  };
   T.asn = function (pre, body, out) {
     var u = U();
     body.innerHTML = u.fld("t", "IP address or AS number", "8.8.8.8 or AS15169", "Look up network", "Uses RIPEstat. Shows who owns the network, the address range it sits in, and the abuse contact for reporting.");
