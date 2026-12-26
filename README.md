@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/brand/banner.png" alt="KRYPTIK, live open threat intelligence" width="100%"/>
+<img src="docs/assets/brand/banner.png" alt="KRYPTIK, free open threat intelligence" width="100%"/>
 
 <br/>
 
@@ -15,7 +15,7 @@
 <img src="https://img.shields.io/badge/Cost-free%20for%20everyone-ff2e3f?style=flat-square" alt="Free"/>
 <img src="https://img.shields.io/badge/Tracking-none-ff2e3f?style=flat-square" alt="No tracking"/>
 
-### Threat intelligence that is awake when you are. Free, open and explained.
+### Free, open threat intelligence that shows how it works.
 
 **[Open the live dashboard](https://areeebs.github.io/kryptik/)**
 
@@ -40,18 +40,18 @@
 
 ## 🛰️ Overview
 
-Most threat intelligence sites are walled gardens, or a pile of feeds with no explanation. **KRYPTIK** puts the useful parts in one place and shows its working: where each number comes from, how each score is calculated, and what it cannot tell you.
+Good threat intelligence is often paid for, or it is a long list of feeds with no explanation. **KRYPTIK** puts the useful parts in one free place. It also shows where each number comes from, how each score is worked out and what it cannot tell you.
 
-It is a **static website**. There is no server, no database, no account to pay for and nothing to install. A scheduled pipeline on GitHub collects public data, scores it and publishes it as plain files. Your browser does the rest.
+It is a **static website**. There is no server, no database, nothing to pay for and nothing to install. A scheduled job on GitHub collects public data, scores it and publishes it as plain files. Your browser does the rest.
 
-- 📰 **news** from 57 vendor, researcher and government sources, checked every few minutes
+- 📰 **news** from 57 security vendors, researchers and governments, checked every few minutes
 - 🎯 **threat actors**: 176 MITRE ATT&CK groups with reports, tools, techniques, CVEs and news mentions
-- 🕳️ **exploited vulnerabilities**: every CISA Known Exploited Vulnerability with an exploit probability, a priority score and a fix plan
-- 🧪 **indicators**: about 6,000 scored and aged IPs, networks, URLs, domains and file hashes from 10 public feeds
-- 🏢 **breached companies**: more than 1,000 reported breaches with who, how, what was taken and what the company did
-- 🛡️ **detection rules**: a searchable library of more than 16,800 open rules (Sigma, Microsoft Sentinel, Splunk, Suricata)
+- 🕳️ **exploited vulnerabilities**: every flaw on the CISA Known Exploited Vulnerabilities list, with the chance it will be exploited, a priority score and a fix plan
+- 🧪 **indicators**: about 6,000 scored IP addresses, networks, domains and file hashes from 10 public feeds. Each one fades with age
+- 🏢 **breached companies**: more than 1,000 reported breaches, with who did it, how, what was taken and what the company did
+- 🛡️ **detection rules**: a searchable library of more than 16,800 free rules (Sigma, Microsoft Sentinel, Splunk, Suricata)
 - 🔎 **OSINT toolkit**: 32 free tools that run in your browser
-- 🧩 **a free browser extension** that checks an IP, link or file hash with a right click
+- 🧩 **a free browser extension** that checks an IP address, link or file hash when you right click it
 
 <div align="center">
 
@@ -67,12 +67,12 @@ It is a **static website**. There is no server, no database, no account to pay f
 
 | Goal | How KRYPTIK delivers it |
 |---|---|
-| **Free for everyone** | No paywall, no limits, no sign up needed. MIT licensed. The whole platform runs on free GitHub services |
-| **Explainable** | Every score shows its inputs. The "Sources and method" page and this README list the exact rules |
-| **Honest** | A clean result never says "safe". A claim that a company confirmed a breach is only made when the report says so. Missing facts are shown as "not stated", never guessed |
-| **Private** | Nothing you type leaves your browser unless a tool says it will. No analytics, no cookies for tracking |
-| **Always fresh** | News and alerts every 5 minutes, everything else every hour, and new breaches the moment you open the page |
-| **No black boxes** | There is no AI in the product. Every rule is plain code you can read |
+| **Free for everyone** | No paywall, no limits, no sign up needed. MIT licence. It runs entirely on free GitHub services |
+| **Easy to check** | Every score shows what went into it. The "Sources and method" page and this README list the exact rules |
+| **Honest** | A clean result never says "safe". A breach is only called confirmed when the report says so. A missing fact is shown as "not stated", never guessed |
+| **Private** | What you type stays in your browser unless a tool says it will send it somewhere. No analytics and no tracking cookies |
+| **Up to date** | News and alerts every 5 minutes, everything else every hour, and new breaches when you open the page |
+| **No black boxes** | There is no AI in the product. Every rule is plain code that you can read |
 
 ---
 
@@ -548,7 +548,7 @@ The **payload checker** peels Base64, PowerShell `-enc`, URL, hex and character 
 
 ## 🧩 Browser extension: Quick Check
 
-A free **Manifest V3** extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox. Right click a link or some selected text and choose **Check with KRYPTIK**, or open the popup and paste an IP address, domain, URL, email, CVE or file hash. It answers in a few seconds from free public sources.
+A free **Manifest V3** extension for Chrome and other Chromium browsers (Edge, Brave, Opera, Vivaldi) and for Firefox. The Firefox version has been submitted to Mozilla and is waiting for review. In the other browsers you can load the `extension/` folder as an unpacked extension. Right click a link or some selected text and choose **Check with KRYPTIK**, or open the popup and paste an IP address, domain, URL, email, CVE or file hash. It answers in a few seconds from free public sources.
 
 <div align="center">
 <img src="docs/assets/diagrams/extension.png" alt="How the Quick Check extension works" width="100%"/>
@@ -565,7 +565,7 @@ A free **Manifest V3** extension for Chrome, Edge, Brave, Opera, Vivaldi and Fir
 
 **What it will not do.** It never opens or visits the link, because a real sandbox needs servers. It has no content scripts and cannot read the pages you browse. Its only permissions are the right click menu, short term storage and reading the clipboard when you press Paste, plus nine named websites. The popup links to free online sandboxes for anyone who wants a detonation.
 
-Install it from [the extension page](https://areeebs.github.io/kryptik/extension.html), or load the `extension/` folder unpacked.
+Get it from [the extension page](https://areeebs.github.io/kryptik/extension.html).
 
 ---
 
@@ -589,13 +589,13 @@ See [SECURITY.md](SECURITY.md) to report a problem.
 
 | Check | Result |
 |---|---|
-| Python tests (scoring, parsers, rule library, breaches, exports) | 47 passing |
+| Python tests (scoring, parsers, rule library, breaches, exports) | 46 passing |
 | Payload checker rules | 38 rules, all covered by tests |
 | Browser extension test corpus | 146 of 146 malicious samples flagged, 0 false alarms on 35 harmless ones |
 | Pattern speed test (ReDoS) | slowest rule about 10 ms |
 | Rule library check | every one of the 16,811 rules was matched to its source file. Six Sentinel files have no query field, so they show the whole file |
 | XSS fuzz | 0 injected elements across every page and tool |
-| Browsers | Chrome, Edge and Brave tested for the extension. Firefox installs and passes lint |
+| Browsers | The site was checked in Chrome and Safari. The extension was tested in Chrome only, and it passes the Firefox lint check. Edge and Brave are expected to work but have not been tried by hand |
 
 Run the tests yourself:
 
@@ -624,7 +624,7 @@ node tests/payload.test.js
 
 - **Website:** open <https://areeebs.github.io/kryptik/> and press **Enter KRYPTIK**. Press `/` to search anything.
 - **Install as an app:** in Chrome, Edge or Brave use the install icon in the address bar, or the profile menu.
-- **Browser extension:** get **Quick Check** from [the extension page](https://areeebs.github.io/kryptik/extension.html). It works in Chrome, Edge, Brave, Opera, Vivaldi and Firefox. Right click an IP or link to check it.
+- **Browser extension:** get **Quick Check** from [the extension page](https://areeebs.github.io/kryptik/extension.html). Right click an IP address or link to check it.
 - **Your own boards:** open **My feed** to build pages from widgets, or choose the SOC wall and press TV mode for a big screen. It fits any screen size.
 - **Your own rules:** **My coverage** lets you import rules from Sentinel, Defender, Google SecOps or Sigma. They are read in your browser and never uploaded.
 - **Languages:** 11, including Arabic with right to left layout.
@@ -678,4 +678,4 @@ scripts/         screenshot and banner generators
 
 MIT, so you can use, change and share it. The KRYPTIK name and logo are not part of that licence: please do not present a copy as the original.
 
-MITRE ATT&CK is a registered trademark of The MITRE Corporation. Rules belong to their authors: SigmaHQ (Detection Rule License 1.1), Microsoft Azure Sentinel (MIT), Splunk security content (Apache 2.0) and Emerging Threats Open (BSD). Breach summaries are from Have I Been Pwned by Troy Hunt (CC BY 4.0). Indicator feeds keep their own licences and terms. Fonts: Barlow and Barlow Condensed (SIL Open Font License). Thanks to every team that publishes its work openly.
+MITRE ATT&CK is a registered trademark of The MITRE Corporation. Rules belong to their authors: SigmaHQ (Detection Rule License 1.1), Microsoft Azure Sentinel (MIT), Splunk security content (Apache 2.0) and Emerging Threats Open (BSD). Breach summaries are from Have I Been Pwned by Troy Hunt (CC BY 4.0). Indicator feeds keep their own licences and terms, and [NOTICE.md](NOTICE.md) lists each credit and condition. Fonts: Barlow and Barlow Condensed (SIL Open Font License). Thanks to every team that publishes its work openly.
