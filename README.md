@@ -59,7 +59,7 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 |:---:|:---:|:---:|:---:|:---:|:---:|
 | **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** |
 
-<sub>Figures from 26 December 2026. They change with every update.</sub>
+<sub>Figures from 26 December 2026. They change with every update. Screenshots below were retaken on 26 December 2026.</sub>
 
 </div>
 
@@ -145,6 +145,18 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 
 **Payload checker:** peels encodings and flags known malicious patterns
 <img src="docs/assets/screenshots/payload-checker.jpg" alt="Payload checker"/>
+
+**OSINT start page:** pick a question, and it points to the right tools
+<img src="docs/assets/screenshots/osint-start.jpg" alt="OSINT start page"/>
+
+**Find a person:** one form, with real found or not found answers where a site allows it
+<img src="docs/assets/screenshots/person-search.jpg" alt="Find a person"/>
+
+**Breach explorer:** the newest breaches first, with search, data type and order
+<img src="docs/assets/screenshots/breach-explorer.jpg" alt="Breach explorer"/>
+
+**Website history:** the first copy the Internet Archive ever saved, then later years
+<img src="docs/assets/screenshots/website-history.jpg" alt="Website history"/>
 
 **On a phone**
 
