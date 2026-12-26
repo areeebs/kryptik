@@ -19,7 +19,7 @@ Load it unpacked: Chrome or Edge, open `chrome://extensions` (or `edge://extensi
 | `contextMenus` | The "Check with KRYPTIK" item on links and selected text |
 | `storage` | Hands a right clicked value to the popup (then deleted) and caches KRYPTIK's threat feed file for 6 hours |
 | `clipboardRead` | Only when you press the Paste button in the popup. Chrome shows this as "read data you copy and paste" at install |
-| host: `dns.google`, `internetdb.shodan.io`, `ipwho.is`, `rdap.org`, `services.nvd.nist.gov`, `api.first.org` | The lookups. Declared so the browser lets the popup read the replies |
+| host: `dns.google`, `internetdb.shodan.io`, `ipwho.is`, `rdap.org`, `api.certspotter.com`, `api.xposedornot.com`, `services.nvd.nist.gov`, `api.first.org` | The lookups. Declared so the browser lets the popup read the replies |
 | host: `areeebs.github.io/kryptik/data/*` | Tor and cloud ranges from `netintel.json` |
 
 No `tabs`, no `activeTab`, no `<all_urls>`, no content scripts, no remote code. Extension pages use a strict CSP (`script-src 'self'`) and all page text is written with `textContent`.
@@ -99,13 +99,13 @@ Done:
 - Live run of the checker in Node against the real services for 8.8.8.8, github.com and a bit.ly link: ports, location, blocklists and DNS answered.
 - Popup page in real headless Chrome 159 (loaded from files with a stubbed storage API): rendered a full result from live data for `https://bit.ly/abc`. Screenshot checked by eye.
 - Real Chrome 159, extension loaded unpacked (through the DevTools `Extensions.loadUnpacked` call, because branded Chrome ignores `--load-extension`): the manifest is accepted, including the Firefox `background.scripts` key next to `service_worker`. The service worker ran, the "Check with KRYPTIK" menu item exists, and firing its click handler with a link stored the value and opened the popup window as the fallback, which then ran a live check from inside the extension (so the host permissions work and the stored value was cleared). An earlier note here claimed the worker was registered; that was wrong, it had matched a built in Chrome extension.
-- Real Chrome, popup: IP, domain and URL checks, the Paste button (clipboard read then automatic check), WHOIS style details from RDAP, and a known OpenPhish URL from the live feed (flagged as listed). Opening the KRYPTIK lookup link in a fresh tab shows the guest or Google sign in gate, then lands directly on the lookup for that value.
+- Real Chrome, popup: IP, domain and URL checks, the Paste button (clipboard read then automatic check), WHOIS style details from RDAP, and a URL from the OpenPhish feed that was in the data then (flagged as listed; KRYPTIK has no phishing URL feed at the moment, so this check currently finds nothing). Opening the KRYPTIK lookup link in a fresh tab shows the guest or Google sign in gate, then lands directly on the lookup for that value.
 - Tor: with the live `netintel.json`, a listed Tor exit address returned "Likely malicious" with the Tor signal.
 - IPv6 live: 2001:4860:4860::8888 and 2606:4700:4700::1111 returned ports and network owner. The popup now says blocklist and range checks are IPv4 only.
 
 Not done:
 - The handler was fired by a script, not by a human right click, so Chrome's native `openPopup` with a real user gesture is still unverified (script fired clicks have no gesture and took the fallback window path).
-- Not loaded in Firefox or Edge. Firefox needs 115 or newer; `action.openPopup` support there is unconfirmed, and the fallback window is the safety net. The Firefox id is `kryptik@areeebs.github.io`.
+- Not loaded in Firefox or Edge. Firefox needs 140 or newer (the manifest sets that as its minimum, because the data collection declaration needs it); `action.openPopup` support there is unconfirmed, and the fallback window is the safety net. The Firefox id is `kryptik@areeebs.github.io`.
 - Node's default user agent is blocked by rdap.org (HTTP 403), so the Node live run could not show domain age. In Chrome the popup did show it (bit.ly, 6794 days).
 - Range and blocklist checks are IPv4 only (IPv6 ports and owner work live).
 - No store packaging, review, or publishing. No accounts created, no keys used.

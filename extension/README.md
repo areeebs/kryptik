@@ -14,7 +14,7 @@ A free browser extension. Paste an IP, domain or URL, or right click a link or s
 2. Turn on Developer mode (left side).
 3. Click Load unpacked and choose this `extension/` folder.
 
-**Firefox** (version 115 or newer)
+**Firefox** (version 140 or newer)
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click Load Temporary Add-on.
 3. Choose `manifest.json` inside this folder.

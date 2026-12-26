@@ -18,7 +18,7 @@ Paste or right click an IP address, domain, URL, email address, CVE ID or file h
 - A risk percentage with the exact warning signs behind it
 - Open ports Shodan has seen, network owner, location, hostname
 - Domain age, registrar, nameservers and certificate history
-- Blocklist, phishing feed and botnet feed matches
+- Blocklist and botnet feed matches
 - Whether the address is a Tor exit, an iCloud Private Relay address, a VPN or a cloud server
 - For a CVE: severity, whether it is being exploited, the chance it will be, the threat groups that use it and open Sigma detection rules
 - Paste a whole sentence, log or report and it finds the indicators for you

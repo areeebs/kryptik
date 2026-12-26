@@ -405,7 +405,7 @@
       // answers first
       if (unOk) html += '<div class="card mt" data-keep="1"><header><h2>Is @' + esc(un) + ' used on other sites?</h2><span class="muted">a real answer from each site</span></header><div id="p-live"></div><p class="muted" style="margin-top:8px"><a href="#/osint/username/' + esc(un) + '">See hundreds more sites for this username</a></p></div>';
       if (emOk) html += '<div id="p-mail" data-keep="1"></div>';
-      if (phOk) html += '<div class="card mt" data-keep="1"><header><h2>+' + esc(digits) + '</h2></header><div class="rule"><b>Country</b><span>' + esc(pc ? pc.country : "not recognised") + '</span></div><p class="muted" style="margin:6px 0 0">The number alone cannot tell you who owns it. The links below look for where it is used. <a href="#/osint/phone/' + esc("+" + digits) + '">Open the Phone number tool</a>.</p></div>' + G.Osint2.phoneLinks(digits).replace('<div class="card mt">', '<div class="card mt" data-cat="Messaging">');
+      if (phOk) html += '<div class="card mt" data-keep="1"><header><h2>+' + esc(digits) + '</h2></header><div class="rule"><b>Country</b><span>' + esc(pc ? pc.country : "not recognised") + '</span></div><p class="muted" style="margin:6px 0 0">The number alone cannot tell you who owns it. The links below look for where it is used.</p></div>' + G.Osint2.phoneLinks(digits).replace('<div class="card mt">', '<div class="card mt" data-cat="Messaging">');
       // searches built from the name and the place
       if (nm) {
         var ex = where ? " " + where : "";
