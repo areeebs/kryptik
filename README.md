@@ -50,7 +50,12 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 - 🧪 **indicators**: about 6,000 scored IP addresses, networks, domains and file hashes from 10 public feeds. Each one fades with age
 - 🏢 **breached companies**: more than 1,000 reported breaches, with who did it, how, what was taken and what the company did
 - 🛡️ **detection rules**: a searchable library of more than 16,800 free rules (Sigma, Microsoft Sentinel, Splunk, Suricata)
-- 🔎 **OSINT toolkit**: 33 free tools that run in your browser
+- 🔎 **OSINT toolkit**: 33 free tools that run in your browser, including find a person, find a company, website history and a breach explorer that opens on the newest breaches
+- 🧭 **My coverage**: import your own detection rules, tell it your industry, country and systems, and it ranks what to fix first
+- 👁️ **Watchlist and daily watch**: name an actor, vendor or CVE and KRYPTIK tells you when it shows up in the news, and recheck your own domains each time you open the site
+- 📈 **Forecast and threat pressure**: a forecast of exploited vulnerabilities with its backtest shown, and a daily pressure gauge
+- 🩺 **Data health**: a page that shows when every feed and news source last worked
+- 🌍 **11 languages**, including Arabic with right to left layout
 - 🧩 **a free browser extension** that checks an IP address, link or file hash when you right click it
 
 <div align="center">
