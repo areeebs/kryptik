@@ -254,7 +254,7 @@
         var tot = l.reduce(function (s, b) { return s + b.PwnCount; }, 0), filtered = !!(q || c);
         var head = filtered ? l.length + " breaches match, " + tot.toLocaleString() + " accounts" : (so === "n" ? "The biggest breaches" : so === "t" ? "Trending: recent and large breaches" : "The newest breaches");
         out.innerHTML = card(head, '<p class="muted" style="margin:0 0 8px">Showing ' + Math.min(shown, l.length) + " of " + l.length.toLocaleString() + ". Search, pick a data type or change the order to find others.</p>" + l.slice(0, shown).map(function (b) {
-          var d = document.createElement("div"); d.innerHTML = b.Description || ""; var t = (d.textContent || "").slice(0, 400), fresh = now - added(b) < 14 * 864e5;
+          var d = new DOMParser().parseFromString(String(b.Description || ""), "text/html").body; var t = (d.textContent || "").slice(0, 400), fresh = now - added(b) < 14 * 864e5;
           return '<details class="rule" style="display:block"><summary style="cursor:pointer">' + (fresh ? '<span class="pill grn">new</span> ' : "") + '<b>' + esc(b.Title) + '</b> <span class="muted">' + esc(b.Domain || "") + " " + esc(fmtDate(b.BreachDate)) + ", " + b.PwnCount.toLocaleString() + ' accounts</span></summary><p class="muted" style="margin-top:8px">' + esc(t) + '</p><div class="tags">' + (b.DataClasses || []).map(function (x) { return '<span class="pill">' + esc(x) + "</span>"; }).join("") + "</div></details>";
         }).join("") + (l.length > shown ? '<p style="margin-top:12px"><button class="btn" data-more type="button">Show ' + Math.min(25, l.length - shown) + " more</button></p>" : ""));
         var mb = out.querySelector("[data-more]"); if (mb) mb.onclick = function () { shown += 25; draw(false); };
