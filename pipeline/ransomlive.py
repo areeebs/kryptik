@@ -23,6 +23,45 @@ def get(path: str, key: str, timeout: int = 60):
         return json.loads(r.read(20_000_000))
 
 
+def tidy(summary: dict, groups: dict, updated: str) -> dict:
+    """Keep only totals. Names are group, sector and country names, never victims."""
+    def top(rows, n=8):
+        return [{"name": str(r.get("name", ""))[:60], "count": int(r.get("count", 0))} for r in (rows or [])[:n] if isinstance(r, dict)]
+    st = summary.get("stats") or {}
+    by_group = {}
+    for g in (groups.get("groups") or []):
+        if isinstance(g, dict) and g.get("group") and int(g.get("victims") or 0) > 0:
+            by_group[str(g["group"]).lower()] = int(g["victims"])
+    by_group = dict(sorted(by_group.items(), key=lambda kv: -kv[1])[:150])
+    return {
+        "source": "Ransomware.live", "url": "https://www.ransomware.live/", "updated": updated,
+        "victims": int(st.get("victims", 0)), "groups": int(st.get("groups", 0)),
+        "last_listing": str(summary.get("last_update", ""))[:25],
+        "months": [{"month": str(m.get("month")), "count": int(m.get("count", 0))} for m in (summary.get("months") or []) if isinstance(m, dict)],
+        "top_groups": top(summary.get("groups")), "sectors": top(summary.get("sectors")), "countries": top(summary.get("countries")),
+        "by_group": by_group,
+    }
+
+
+def run(root: Path) -> dict:
+    key = os.environ.get("RANSOMWARE_LIVE_API_KEY", "")
+    if not key:
+        print("  ransomware.live: no key set, skipped")
+        return {}
+    import datetime as dt
+    summary = get("/stats/summary?months=6", key)
+    groups = get("/groups", key)
+    data = tidy(summary, groups, dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+    if not data["months"]:
+        print("  ransomware.live: no data came back, skipped")
+        return {}
+    out = Path(root) / "docs" / "data" / "ransomware.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    print(f"  ransomware.live: {data['victims']} victims, {len(data['by_group'])} groups kept")
+    return {"ransomware_groups": len(data["by_group"])}
+
+
 def shape(x, depth=0):
     """A description of the data that holds no values, so it is safe to print in a public log."""
     if isinstance(x, dict):

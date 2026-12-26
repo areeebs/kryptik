@@ -14,4 +14,4 @@ Please use GitHub's private reporting: open the **Security** tab of this reposit
 
 ## Things you will not find
 
-There are no passwords stored by KRYPTIK. Google handles sign in. The only secret the project uses is an optional newsletter key kept in GitHub Actions secrets.
+There are no passwords stored by KRYPTIK. Google handles sign in. The only secrets the project uses are an optional newsletter key and a free Ransomware.live API key, both kept in GitHub Actions secrets. Neither is ever sent to a visitor's browser.

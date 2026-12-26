@@ -54,7 +54,7 @@ It is a **static website**. There is no server, no database, no account to make 
 - 🧭 **My coverage:** import your own rules, tell it your industry, country and systems, and it ranks what to fix first.
 - 🔎 **OSINT toolkit:** 34 free tools that run in your browser, including find a person, find a company, website history and a breach explorer.
 - 👁️ **Watchlist and daily watch:** name an actor, vendor or CVE and see when it appears in the news, and recheck your own domains each time you open the site.
-- 📈 **Forecast and threat pressure:** a forecast of exploited vulnerabilities with its test shown, and a daily pressure gauge.
+- 📈 **Forecast and threat pressure:** a forecast of exploited vulnerabilities with its test shown, a daily pressure gauge and ransomware totals from Ransomware.live.
 - 🩺 **Data health:** a page that shows when every feed and news source last worked.
 - 🌍 **11 languages**, including Arabic with right to left layout.
 - 🧩 **A free browser extension** that checks an IP address, link or file hash when you right click it.
@@ -260,6 +260,7 @@ Headlines and short excerpts only. Every story opens at its publisher.
 | Patch Tuesday | Microsoft Security Response Center |
 | Breaches | Have I Been Pwned (CC BY 4.0) |
 | Detection rules | SigmaHQ, Azure Sentinel, Splunk security content, Emerging Threats Open |
+| Ransomware totals | Ransomware.live (free personal API key, totals only, credited on the page) |
 | Username sites | WhatsMyName (CC BY-SA 4.0), checked weekly for dead sites |
 | Tor relays | Tor Project |
 | Cloud ranges | AWS, Google Cloud, Cloudflare, Oracle, DigitalOcean, Fastly, Apple iCloud Private Relay |
@@ -447,7 +448,7 @@ Get it from [the extension page](https://areeebs.github.io/kryptik/extension.htm
 | **Content Security Policy** | Scripts only from the site itself (and Google sign in). No inline scripts and no plugins |
 | **Fuzz testing** | A test copy of the site is served with a mock that adds `<img onerror>` and `<b id=PWN>` to every string the site fetches. Every page, drawer, tool and detail view is then checked for injected elements. The result is zero |
 | **Supply chain** | GitHub Actions are pinned to commit hashes and kept current. Dependabot, secret scanning with push protection and private vulnerability reporting are on. The site loads no third party scripts |
-| **Secrets** | The repository holds none. The outside timer's token is limited to the Actions of this one repository and lives only in the timer service |
+| **Secrets** | The repository holds none. The Ransomware.live key is a GitHub Actions secret. The outside timer's token is limited to the Actions of this one repository and lives only in the timer service |
 | **Privacy** | No analytics and no tracking cookies. Settings stay in your browser. Tools that send a value to a public service say so first. See the [privacy page](https://areeebs.github.io/kryptik/privacy.html) |
 | **No AI attack surface** | There is no AI, language model or prompt anywhere in the product, so there is nothing to prompt inject. Text from feeds and reports is treated as untrusted data everywhere |
 
@@ -520,6 +521,7 @@ scripts/         screenshot and banner generators
 - A listed indicator is a lead, not proof of compromise.
 - Starter hunts have not been run against a live tenant. Table and field names differ between environments.
 - Actor industries and origin come from MITRE's wording and are not independently verified.
+- Ransomware.live totals count victims the groups have listed, which are claims and not always confirmed. KRYPTIK shows only totals, never victim names, and the totals appear only while the project's API key is set.
 - Breach group, method and confirmation are read from the report text. A report that is vague gives vague results. Country and industry are estimates.
 - Patch steps combine the CISA required action with general hardening. The vendor advisory always wins.
 - KRYPTIK does not label zero days, because no public feed states it reliably.

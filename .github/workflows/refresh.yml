@@ -40,6 +40,8 @@ jobs:
           git show origin/data:state.json > data/state.json 2>/dev/null || echo '{}' > data/state.json
 
       - name: Pull feeds and build data
+        env:
+          RANSOMWARE_LIVE_API_KEY: ${{ secrets.RANSOMWARE_LIVE_API_KEY }}
         run: python pipeline/build.py
 
       - name: Send the daily email

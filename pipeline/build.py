@@ -35,6 +35,7 @@ import news as newsmod  # noqa: E402
 import digest as digestmod
 import patchtuesday as patchmod
 import netintel as netmod
+import ransomlive as ransommod
 import sigma as sigmamod
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1002,6 +1003,10 @@ def main():
         summary["exports"].update(netmod.run(ROOT))
     except Exception as e:  # noqa: BLE001
         print(f"  netintel failed: {e}", file=sys.stderr)
+    try:
+        summary["exports"].update(ransommod.run(ROOT))
+    except Exception as e:  # noqa: BLE001
+        print(f"  ransomware.live failed: {type(e).__name__}", file=sys.stderr)
     try:
         summary["exports"].update(sigmamod.run(ROOT))
     except Exception as e:  # noqa: BLE001

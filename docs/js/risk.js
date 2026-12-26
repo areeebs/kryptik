@@ -244,9 +244,10 @@
     }
 
     function draw() {
-      ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>How hot the threat world is today, where it is hitting, what to expect next, and which groups matter.</p></div>' + pressureCard() + '<div id="rk-heat">' + heatCard() + '</div><div id="rk-focus">' + focusCard() + '</div><div id="fc" class="mt">' + forecastCard() + "</div>" + riskCard() + constellationCard();
+      ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>How hot the threat world is today, where it is hitting, what to expect next, and which groups matter.</p></div>' + pressureCard() + '<div id="rk-ransom"></div><div id="rk-heat">' + heatCard() + '</div><div id="rk-focus">' + focusCard() + '</div><div id="fc" class="mt">' + forecastCard() + "</div>" + riskCard() + constellationCard();
     }
     draw();
+    if (window.Ransom) Ransom.load().then(function (d) { var el = document.getElementById("rk-ransom"); if (d && el) el.innerHTML = Ransom.card(d); });
     function redrawFocus() { document.getElementById("rk-heat").innerHTML = heatCard(); document.getElementById("rk-focus").innerHTML = focusCard(); }
     ctx.view.onclick = function (e) {
       var b = e.target.closest("[data-h]"); if (b) { st.h = +b.getAttribute("data-h"); st.sel = null; document.getElementById("fc").innerHTML = forecastCard(); return; }
