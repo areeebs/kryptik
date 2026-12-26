@@ -503,7 +503,7 @@ body.ops .btn.pri,body.ops .btn:hover{border-color:var(--y)}
 #rain{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.45}
 #darkfx{position:fixed;inset:0;z-index:300;background:#030203;display:grid;place-items:center;font:600 18px ui-monospace,Menlo,monospace;color:var(--y);transition:opacity .45s}
 #darkfx.out{opacity:0}
-.dfx-in{text-align:left;min-width:300px}.dfx-in div{margin:6px 0;text-shadow:0 0 10px color-mix(in srgb,var(--y) 60%,transparent)}
+.dfx-in{text-align:left;min-width:300px}.dfx-c{display:inline-block;white-space:pre;min-width:.6em;text-shadow:0 0 8px currentColor}.dfx-c.ok{color:var(--y)}.dfx-in div{margin:6px 0;min-height:1.4em;text-shadow:0 0 10px color-mix(in srgb,var(--y) 60%,transparent)}
 .dfx-glitch{position:absolute;inset:0;background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--y) 6%,transparent) 0 2px,transparent 2px 4px);animation:dfxg .25s steps(2) infinite}
 @keyframes dfxg{50%{transform:translateY(2px)}}
 body.calm #darkfx .dfx-glitch{animation:none}
@@ -885,3 +885,15 @@ html[dir=rtl] body.mini .collapse{transform:scaleX(-1) rotate(180deg)}
 /* Find a person form */
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .pgrid input,.pgrid select{width:100%}
+
+/* waiting indicator */
+.ld{padding:6px 0 2px}
+.ld-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:14px;color:var(--ink)}
+.ld-s{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ld-s b{color:var(--y);font-weight:700}
+.ld-bar{position:relative;height:6px;margin:10px 0 6px;background:rgba(255,255,255,.08);overflow:hidden;border-radius:3px}
+.ld-bar i{position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(90deg,transparent,var(--y),transparent);animation:ldmove 1.3s ease-in-out infinite}
+.ld-bar.det i{width:0;background:linear-gradient(90deg,#a30f22,var(--y));animation:none;transition:width .3s linear}
+.ld-note{min-height:18px;font-size:12.5px;color:var(--mute)}
+@keyframes ldmove{0%{left:-35%}100%{left:100%}}
+@media(prefers-reduced-motion:reduce){.ld-bar i{animation:none;width:100%;opacity:.5}}

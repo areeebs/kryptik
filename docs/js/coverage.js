@@ -8,6 +8,9 @@
   var SRC = { sentinel: "Microsoft Sentinel", defender: "Microsoft Defender XDR", secops: "Google SecOps", sigma: "Sigma or other" };
 
   function loadState() { try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.sets) return s; } catch (e) { } return { sets: [], hunts: {}, blocked: [] }; }
+  var CO = { "United States": /\b(United States|U\.S\.|US-based|American)\b/, "United Kingdom": /\b(United Kingdom|U\.K\.|Britain|British|\bUK\b)/, "Canada": /\bCanad/, "Australia": /\bAustralia/, "India": /\bIndia\b|Indian\b/, "Pakistan": /\bPakistan/, "Sri Lanka": /Sri Lanka/, "China": /\bChina\b|Chinese/, "Japan": /\bJapan/, "South Korea": /South Korea/, "Taiwan": /\bTaiwan/, "Singapore": /\bSingapore/, "Germany": /\bGerman/, "France": /\bFrance\b|French\b/, "Italy": /\bItal(y|ian)/, "Spain": /\bSpain\b|Spanish/, "Netherlands": /Netherlands|Dutch/, "Poland": /\bPoland|Polish/, "Ukraine": /\bUkrain/, "Russia": /\bRussia/, "Turkey": /\bTurk(ey|ish)/, "Israel": /\bIsrael/, "Saudi Arabia": /Saudi/, "United Arab Emirates": /\bUAE\b|United Arab Emirates|Emirates/, "Qatar": /\bQatar/, "Egypt": /\bEgypt/, "Iran": /\bIran/, "South Africa": /South Africa/, "Nigeria": /\bNigeria/, "Kenya": /\bKenya/, "Brazil": /\bBrazil/, "Mexico": /\bMexic/, "Argentina": /\bArgentin/, "Indonesia": /\bIndonesia/, "Philippines": /\bPhilippin/, "Vietnam": /\bVietnam/, "Thailand": /\bThai/, "Malaysia": /\bMalaysia/, "Bangladesh": /\bBangladesh/ };
+  var PLAT = [["Windows", "Windows"], ["Linux", "Linux"], ["macOS", "macOS"], ["ESXi", "VMware ESXi"], ["Office Suite", "Microsoft 365 or Office"], ["Identity Provider", "Entra ID, Okta or other sign in"], ["SaaS", "SaaS apps"], ["IaaS", "Cloud servers (AWS, Azure, GCP)"], ["Containers", "Containers or Kubernetes"], ["Network Devices", "Firewalls, VPNs and routers"]];
+  var VEND = ["Microsoft", "Cisco", "Fortinet", "Ivanti", "Palo Alto Networks", "Citrix", "VMware", "Apple", "Google", "Atlassian", "Oracle", "SonicWall", "F5", "Apache"];
   var S = loadState();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
 
@@ -110,6 +113,7 @@
         return '<div class="cbar"><span>' + esc(IDX.names[tac] || tac) + '</span><i><u style="width:' + p.toFixed(1) + '%"></u></i><b>' + n + "/" + l.length + "</b></div>";
       }).join("") + '</div><div class="card"><header><h2>Where to focus</h2><span class="muted">techniques actors use most that no rule of yours covers</span></header>' + gaps() + "</div></div>";
 
+      html += foryou(cv, cov, hasData);
       html += '<div class="card mt"><header><h2>Your matrix</h2><span class="muted"><span class="sw cov"></span> covered &nbsp; <span class="sw gapx"></span> used by 3 or more actors and not covered &nbsp; grey: not covered, fewer actors</span></header><div class="hm" id="cm">' + order.map(function (tac) {
         var l = parents.filter(function (t) { return t.tactics.indexOf(tac) >= 0; }).sort(function (a, b) { return b.actors - a.actors; });
         return '<div class="hm-row"><div class="hm-lab"><b>' + esc(IDX.names[tac] || tac) + "</b><span>" + l.filter(function (t) { return cov[t.id]; }).length + "/" + l.length + '</span></div><div class="hm-cells">' + l.map(function (t) {
@@ -136,6 +140,54 @@
       view.innerHTML = html;
       wire();
     }
+
+    /* ---------- built for you: weigh the gaps by who you are and what you run ---------- */
+    function foryou(cv, cov, hasData) {
+      var P = S.profile = S.profile || { ind: "", co: "", plat: [], vend: [] };
+      var inds = {}; D.actors.forEach(function (a) { (a.industries || []).forEach(function (i) { inds[i[0]] = 1; }); });
+      var head = '<div class="card mt" id="fy"><header><h2>Built for you</h2><span class="muted">tell us who you are and what you run, and the gaps are ranked for you</span></header>' +
+        '<div class="filters"><label class="muted">Industry <select id="p-ind"><option value="">Any</option>' + Object.keys(inds).sort().map(function (i) { return "<option" + (P.ind === i ? " selected" : "") + ">" + esc(i) + "</option>"; }).join("") + '</select></label>' +
+        '<label class="muted">Country <select id="p-co"><option value="">Any</option>' + Object.keys(CO).sort().map(function (c) { return "<option" + (P.co === c ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select></label></div>" +
+        '<div class="muted" style="margin:10px 0 4px">What you run</div><div class="tags" id="p-plat">' + PLAT.map(function (x) { return '<button type="button" class="pill' + (P.plat.indexOf(x[0]) >= 0 ? " on" : "") + '" data-pl="' + esc(x[0]) + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>" +
+        '<div class="muted" style="margin:10px 0 4px">Vendors whose products you use</div><div class="tags" id="p-vend">' + VEND.map(function (v) { return '<button type="button" class="pill' + (P.vend.indexOf(v) >= 0 ? " on" : "") + '" data-vd="' + esc(v) + '">' + esc(v) + "</button>"; }).join("") + "</div>";
+      if (!hasData) return head + '<p class="muted" style="margin-top:14px">Import your rules above, then this section shows what to fix first.</p></div>';
+      var re = CO[P.co] || null, plat = P.plat, vend = P.vend;
+      function targets(a) { return (!P.ind || (a.industries || []).some(function (i) { return i[0] === P.ind; })); }
+      function names(a) { return !!re && re.test((a.report || a.desc || "")); }
+      var rel = D.actors.filter(function (a) { return (!P.ind && !re) || targets(a) && P.ind || names(a) && re; });
+      var kevBy = {}; D.kev.forEach(function (k) { if (k.tech && (!vend.length || vend.indexOf(k.vendor) >= 0)) (kevBy[k.tech] = kevBy[k.tech] || []).push(k); });
+      var rows = parents.map(function (t) {
+        if (cov[t.id]) return null;
+        if (plat.length && !(t.platforms || []).some(function (x) { return plat.indexOf(x) >= 0; })) return null;
+        var using = (IDX.techActors[t.id] || []).concat([]); (D.techniques || []).forEach(function (u) { if (u.sub && u.id.indexOf(t.id + ".") === 0) (IDX.techActors[u.id] || []).forEach(function (a) { if (using.indexOf(a) < 0) using.push(a); }); });
+        var a1 = using.filter(function (a) { return P.ind && targets(a); }).length, a2 = using.filter(names).length, kv = kevBy[t.id] || [], rn = kv.filter(function (k) { return k.ransom; }).length;
+        var score = using.length + 3 * a1 + 3 * a2 + 4 * kv.length + 3 * rn + (hasHunt(t.id) ? 1 : 0);
+        return score > 0 ? { t: t, n: using.length, a1: a1, a2: a2, kv: kv, rn: rn, score: score } : null;
+      }).filter(Boolean).sort(function (a, b) { return b.score - a.score; }).slice(0, 10);
+      var out = head + '<h3 style="margin:18px 0 8px">Fix these first</h3>';
+      out += rows.length ? rows.map(function (r, i) {
+        var why = [r.n + " actor" + (r.n === 1 ? "" : "s") + " use it"];
+        if (P.ind && r.a1) why.push(r.a1 + " target " + P.ind.toLowerCase());
+        if (P.co && r.a2) why.push(r.a2 + " name " + P.co);
+        if (r.kv.length) why.push(r.kv.length + " known exploited flaw" + (r.kv.length === 1 ? "" : "s") + (vend.length ? " in your vendors" : "") + (r.rn ? ", " + r.rn + " used by ransomware" : ""));
+        why.push(hasHunt(r.t.id) ? "starter hunt ready" : "no starter hunt yet");
+        return '<div class="gap"><span class="n">' + (i + 1) + '</span><div style="flex:1;min-width:0"><a href="#/hunts/' + esc(r.t.id) + '"><b>' + esc(r.t.name) + '</b></a> <span class="mono muted">' + esc(r.t.id) + '</span><div class="muted" style="font-size:12.5px">' + esc(why.join(", ")) + "</div></div></div>";
+      }).join("") : '<p class="muted">Nothing left that matches your profile. Widen the filters to see more.</p>';
+      // actors that fit the profile, and how much of their playbook you already catch
+      var acts = rel.map(function (a) { var ts = a.techniques.filter(function (x) { return x.indexOf(".") < 0 || true; }), c = ts.filter(function (x) { return cov[x] || cov[x.split(".")[0]]; }).length; return { a: a, c: c, n: ts.length, p: ts.length ? Math.round(c / ts.length * 100) : 0 }; })
+        .filter(function (x) { return x.n >= 5; }).sort(function (x, y) { return x.p - y.p || y.n - x.n; }).slice(0, 6);
+      if ((P.ind || P.co) && acts.length) out += '<h3 style="margin:20px 0 8px">Actors that fit you, least covered first</h3>' + acts.map(function (x) { return '<div class="gap"><span class="n">' + x.p + '%</span><div style="flex:1;min-width:0"><a href="#/actors/' + esc(x.a.id) + '"><b>' + esc(x.a.name) + '</b></a><div class="muted" style="font-size:12.5px">your rules catch ' + x.c + " of its " + x.n + " techniques" + (x.a.origin ? ", based in " + esc(x.a.origin) : "") + "</div></div></div>"; }).join("");
+      else if (!P.ind && !P.co) out += '<p class="muted" style="margin-top:14px">Pick an industry or country to also see which actors fit you and how much of their playbook your rules catch.</p>';
+      // health of the rules themselves
+      var once = Object.keys(cov).filter(function (id) { return id.indexOf(".") < 0 && cov[id] === 1; }).length, tw = order.map(function (tac) { var l = parents.filter(function (t) { return t.tactics.indexOf(tac) >= 0; }); return { n: IDX.names[tac] || tac, p: l.length ? l.filter(function (t) { return cov[t.id]; }).length / l.length : 1 }; }).sort(function (a, b) { return a.p - b.p; })[0];
+      var weak = [];
+      if (cv.disabled) weak.push(cv.disabled + " imported rule" + (cv.disabled === 1 ? " is" : "s are") + " switched off, so they protect nothing");
+      if (cv.untagged) weak.push(cv.untagged + " rule" + (cv.untagged === 1 ? " has" : "s have") + " no ATT&CK tag, so we cannot tell what they cover");
+      if (once) weak.push(once + " technique" + (once === 1 ? " is" : "s are") + " watched by a single rule, so one broken rule leaves a blind spot");
+      if (tw && tw.p < .5) weak.push("your weakest stage is " + tw.n + ", with " + Math.round(tw.p * 100) + "% of its techniques covered");
+      out += '<h3 style="margin:20px 0 8px">Weak spots in your rules</h3>' + (weak.length ? "<ul class=\"muted\" style=\"margin:0 0 0 18px;line-height:1.7\">" + weak.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>" : '<p class="muted">Nothing stands out.</p>');
+      return out + "</div>";
+    }
     function kpi(b, l, s) { return '<div class="kpi"><b>' + esc(b) + "</b><span>" + esc(l) + '</span><span class="muted" style="font-size:12px">' + esc(s) + "</span></div>"; }
     function gaps() {
       var cov = covered(D).cov;
@@ -160,6 +212,12 @@
       draw();
     }
     function wire() {
+      var pi = document.getElementById("p-ind"), pc = document.getElementById("p-co");
+      function keep() { save(); var y = window.scrollY; draw(); window.scrollTo(0, y); }
+      if (pi) pi.onchange = function () { S.profile.ind = pi.value; keep(); };
+      if (pc) pc.onchange = function () { S.profile.co = pc.value; keep(); };
+      Array.prototype.forEach.call(view.querySelectorAll("[data-pl]"), function (b) { b.onclick = function () { var l = S.profile.plat, i = l.indexOf(b.dataset.pl); if (i < 0) l.push(b.dataset.pl); else l.splice(i, 1); keep(); }; });
+      Array.prototype.forEach.call(view.querySelectorAll("[data-vd]"), function (b) { b.onclick = function () { var l = S.profile.vend, i = l.indexOf(b.dataset.vd); if (i < 0) l.push(b.dataset.vd); else l.splice(i, 1); keep(); }; });
       var f = document.getElementById("c-file"); f.onchange = function () { readFiles(f.files, addRules); };
       document.getElementById("c-go").onclick = function () { var v = document.getElementById("c-paste").value; if (v.trim()) addRules(v, "pasted rules"); else toast("Paste some rules first"); };
       var d = document.getElementById("c-drop");

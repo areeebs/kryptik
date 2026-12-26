@@ -237,23 +237,29 @@
 
   /* ---- breaches ---- */
   TOOLS.breaches = function (pre, body, out) {
-    body.innerHTML = '<div class="card"><div class="filters"><input id="q" placeholder="Search by name or domain" value="' + esc(pre || "") + '" style="flex:1"><select id="cl"><option value="">Any data type</option></select><select id="so"><option value="d">Newest first</option><option value="n">Most accounts first</option></select></div><p class="muted">Known breaches of services, not of individual people.</p></div><p class="muted" style="font-size:12px;margin:8px 0 0">Breach data: <a href="https://haveibeenpwned.com" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>, CC BY 4.0.</p>';
+    body.innerHTML = '<div class="card"><div class="filters"><input id="q" placeholder="Search by name or domain" value="' + esc(pre || "") + '" style="flex:1"><select id="cl"><option value="">Any data type</option></select><select id="so"><option value="d">Newest first</option><option value="t">Trending: recent and large</option><option value="n">Most accounts first</option></select></div><p class="muted">Known breaches of services, not of individual people.</p></div><p class="muted" style="font-size:12px;margin:8px 0 0">Breach data: <a href="https://haveibeenpwned.com" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>, CC BY 4.0.</p>';
     out.innerHTML = card("Breaches", '<p class="muted">Loading the catalogue…</p>');
     h().breaches().then(function (all) {
       if (!all) return out.innerHTML = card("Breaches", '<p class="muted">The catalogue did not load. Try again in a minute.</p>');
       var cls = {}; all.forEach(function (b) { (b.DataClasses || []).forEach(function (c) { cls[c] = (cls[c] || 0) + 1; }); });
       body.querySelector("#cl").innerHTML = '<option value="">Any data type</option>' + Object.keys(cls).sort(function (a, b) { return cls[b] - cls[a]; }).slice(0, 40).map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("");
-      function draw() {
-        var q = body.querySelector("#q").value.toLowerCase().trim(), c = body.querySelector("#cl").value, so = body.querySelector("#so").value;
-        var l = all.filter(function (b) { return (!q || (b.Name + " " + b.Title + " " + b.Domain).toLowerCase().indexOf(q) >= 0) && (!c || (b.DataClasses || []).indexOf(c) >= 0); });
-        l.sort(function (a, b) { return so === "n" ? b.PwnCount - a.PwnCount : a.BreachDate < b.BreachDate ? 1 : -1; });
-        var tot = l.reduce(function (s, b) { return s + b.PwnCount; }, 0);
-        out.innerHTML = card(l.length + " breaches, " + tot.toLocaleString() + " accounts", l.slice(0, 80).map(function (b) {
-          var d = document.createElement("div"); d.innerHTML = b.Description || ""; var t = (d.textContent || "").slice(0, 400);
-          return '<details class="rule" style="display:block"><summary style="cursor:pointer"><b>' + esc(b.Title) + '</b> <span class="muted">' + esc(b.Domain || "") + " " + esc(fmtDate(b.BreachDate)) + ", " + b.PwnCount.toLocaleString() + ' accounts</span></summary><p class="muted" style="margin-top:8px">' + esc(t) + '</p><div class="tags">' + (b.DataClasses || []).map(function (x) { return '<span class="pill">' + esc(x) + "</span>"; }).join("") + "</div></details>";
-        }).join("") + (l.length > 80 ? '<p class="muted">Showing 80. Narrow the search to see others.</p>' : ""));
+      var shown = 12;
+      function draw(reset) {
+        if (reset !== false) shown = 12;
+        var q = body.querySelector("#q").value.toLowerCase().trim(), c = body.querySelector("#cl").value, so = body.querySelector("#so").value, now = Date.now();
+        var l = all.filter(function (b) { return !b.IsFabricated && !b.IsSpamList && !b.IsRetired && (!q || (b.Name + " " + b.Title + " " + b.Domain).toLowerCase().indexOf(q) >= 0) && (!c || (b.DataClasses || []).indexOf(c) >= 0); });
+        var added = function (b) { return Date.parse(b.AddedDate || b.BreachDate) || 0; };
+        var trend = function (b) { return b.PwnCount * Math.exp(-((now - added(b)) / 864e5) / 60); };
+        l.sort(function (a, b) { return so === "n" ? b.PwnCount - a.PwnCount : so === "t" ? trend(b) - trend(a) : added(b) - added(a); });
+        var tot = l.reduce(function (s, b) { return s + b.PwnCount; }, 0), filtered = !!(q || c);
+        var head = filtered ? l.length + " breaches match, " + tot.toLocaleString() + " accounts" : (so === "n" ? "The biggest breaches" : so === "t" ? "Trending: recent and large breaches" : "The newest breaches");
+        out.innerHTML = card(head, '<p class="muted" style="margin:0 0 8px">Showing ' + Math.min(shown, l.length) + " of " + l.length.toLocaleString() + ". Search, pick a data type or change the order to find others.</p>" + l.slice(0, shown).map(function (b) {
+          var d = document.createElement("div"); d.innerHTML = b.Description || ""; var t = (d.textContent || "").slice(0, 400), fresh = now - added(b) < 14 * 864e5;
+          return '<details class="rule" style="display:block"><summary style="cursor:pointer">' + (fresh ? '<span class="pill grn">new</span> ' : "") + '<b>' + esc(b.Title) + '</b> <span class="muted">' + esc(b.Domain || "") + " " + esc(fmtDate(b.BreachDate)) + ", " + b.PwnCount.toLocaleString() + ' accounts</span></summary><p class="muted" style="margin-top:8px">' + esc(t) + '</p><div class="tags">' + (b.DataClasses || []).map(function (x) { return '<span class="pill">' + esc(x) + "</span>"; }).join("") + "</div></details>";
+        }).join("") + (l.length > shown ? '<p style="margin-top:12px"><button class="btn" data-more type="button">Show ' + Math.min(25, l.length - shown) + " more</button></p>" : ""));
+        var mb = out.querySelector("[data-more]"); if (mb) mb.onclick = function () { shown += 25; draw(false); };
       }
-      body.addEventListener("input", draw); body.addEventListener("change", draw); draw();
+      body.addEventListener("input", function () { draw(); }); body.addEventListener("change", function () { draw(); }); draw();
     });
   };
   TOOLS.pwd = function (pre, body, out) {

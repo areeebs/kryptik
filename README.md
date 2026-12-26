@@ -50,7 +50,7 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 - 🧪 **indicators**: about 6,000 scored IP addresses, networks, domains and file hashes from 10 public feeds. Each one fades with age
 - 🏢 **breached companies**: more than 1,000 reported breaches, with who did it, how, what was taken and what the company did
 - 🛡️ **detection rules**: a searchable library of more than 16,800 free rules (Sigma, Microsoft Sentinel, Splunk, Suricata)
-- 🔎 **OSINT toolkit**: 32 free tools that run in your browser
+- 🔎 **OSINT toolkit**: 33 free tools that run in your browser
 - 🧩 **a free browser extension** that checks an IP address, link or file hash when you right click it
 
 <div align="center">
@@ -103,7 +103,7 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 </td>
 <td width="50%" valign="top">
 <img src="docs/assets/screenshots/osint-toolkit.jpg" alt="OSINT toolkit"/>
-<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 32 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, decode a payload and more.</sub></p>
+<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 33 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, decode a payload and more.</sub></p>
 </td>
 </tr>
 </table>
@@ -531,9 +531,9 @@ Country and industry are **estimates** and are labelled that way. If a report do
 
 ## 🔎 OSINT toolkit
 
-The toolkit opens on a start page of plain questions (Find a person, Check a website or company, Check an IP address, Check a link, file or text, Check a leak or password, Look up a weakness, Watch your own brand) and each one points to the right tools. **Username search** gives real found or not found answers on eight sites that let a browser ask, then links for the biggest sites and hundreds more, grouped by topic. The topic lists come from the WhatsMyName project, and a weekly check removes dead addresses. **Find a person** is one form for whatever you know (a name, a username, an email, a phone number, a country and a city). It gives real answers where a site allows it, builds local searches on LinkedIn, Facebook, Instagram, X and more, adds sites popular in the chosen country, and lets you filter the results by platform type. **Email checker** looks for a public Gravatar profile and GitHub users who list the address, and **Phone number** says where in the world it is from and where to look for it.
+The toolkit opens on a start page of plain questions (Find a person, Check a website or company, Check an IP address, Check a link, file or text, Check a leak or password, Look up a weakness, Watch your own brand) and each one points to the right tools. **Username search** gives real found or not found answers on eight sites that let a browser ask, then links for the biggest sites and hundreds more, grouped by topic. The topic lists come from the WhatsMyName project, and a weekly check removes dead addresses. **Find a person** is one form for whatever you know (a name, a username, an email, a phone number, a country and a city). It gives real answers where a site allows it, builds local searches on LinkedIn, Facebook, Instagram, X and more, adds sites popular in the chosen country, and lets you filter the results by platform type. **Find a company** works from a name or a website: search links on LinkedIn, Facebook, Wikipedia and company registers, quick checks on its website, and a handle check. Every tool that waits shows a moving bar and a seconds counter. **Breach explorer** opens on the newest breaches, with trending and biggest views and a Show more button. **Email checker** looks for a public Gravatar profile and GitHub users who list the address, and **Phone number** says where in the world it is from and where to look for it.
 
-Press **Go dark** to switch the whole platform into a hacker style toolkit with 32 free tools in eight groups. Everything runs in your browser. Tools that call a public service say so before you press the button.
+Press **Go dark** to switch the whole platform into a hacker style toolkit with 33 free tools in eight groups. Everything runs in your browser. Tools that call a public service say so before you press the button.
 
 | Group | Tools |
 |---|---|
@@ -633,7 +633,7 @@ node tests/payload.test.js
 - **Your watchlist:** on **Threat feed**, add the names you care about (an actor, a vendor, a product, a CVE). KRYPTIK shows the stories that mention them and tells you when a new story or exploited vulnerability does. The list stays in your browser.
 - **Data health:** the **Data health** link at the bottom of the menu shows when each feed and news source last worked.
 - **Your own boards:** open **My feed** to build pages from widgets, or choose the SOC wall and press TV mode for a big screen. It fits any screen size.
-- **Your own rules:** **My coverage** lets you import rules from Sentinel, Defender, Google SecOps or Sigma. They are read in your browser and never uploaded.
+- **Your own rules:** **My coverage** lets you import rules from Sentinel, Defender, Google SecOps or Sigma. They are read in your browser and never uploaded. Tell it your industry, country, the systems you run and the vendors you use, and it ranks the gaps for you, shows the actors that fit you and how much of their playbook your rules catch, and points out weak spots in the rules themselves.
 - **Languages:** 11, including Arabic with right to left layout. The menus, page headings, buttons, filters, tool names, country and industry names and the main page descriptions are translated. News stories, rule text and CVE descriptions stay in their original language, because they are other people's writing. Long help notes inside some tools are still English, and your browser's own Translate can handle those.
 
 ### Run it yourself

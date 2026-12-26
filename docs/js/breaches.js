@@ -31,20 +31,27 @@
 
   /* Breaches added to Have I Been Pwned since the last hourly build are fetched straight from its public catalogue, so the list is
      current when you open the page. They carry the report text only; who, how and the company's response are added by the next build. */
-  var LIVEP = null;
+  var RAWP = null, RAWT = 0;
   function plain(h) { var d = new DOMParser().parseFromString(String(h || ""), "text/html"); return (d.body.textContent || "").replace(/\s+/g, " ").trim(); }
-  function live(lib) {
+  // The public catalogue, asked again when the last answer is older than two minutes, so reopening the page shows new breaches.
+  function rawCatalogue(force) {
+    if (!force && RAWP && Date.now() - RAWT < 120000) return RAWP;
+    RAWT = Date.now();
+    return (RAWP = fetch("https://haveibeenpwned.com/api/v3/breaches", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { RAWT = 0; return null; }));
+  }
+  function live(lib, force) {
     if (!lib || !lib.breaches) return Promise.resolve(lib);
-    return (LIVEP || (LIVEP = fetch("https://haveibeenpwned.com/api/v3/breaches", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; }))).then(function (raw) {
-      if (!raw || lib._live) return lib;
-      lib._live = 1; var have = {}, fresh = []; lib.breaches.forEach(function (b) { have[b.id] = 1; });
+    if (!lib._base) lib._base = lib.breaches.slice();
+    return rawCatalogue(force).then(function (raw) {
+      if (!raw) return lib;
+      var have = {}, fresh = []; lib._base.forEach(function (b) { have[b.id] = 1; });
       raw.forEach(function (b) {
         if (have[b.Name] || b.IsFabricated || b.IsSpamList || b.IsRetired) return;
         fresh.push({ id: b.Name, t: b.Title || b.Name, dom: (b.Domain || "").toLowerCase(), date: b.BreachDate || "", added: (b.AddedDate || "").slice(0, 10), n: b.PwnCount || 0, cls: b.DataClasses || [], ver: !!b.IsVerified, sens: !!b.IsSensitive,
           txt: plain(b.Description), src: [], ac: [], m: [], st: "reported", stm: "", resp: [], co: "", ind: "", news: [], cv: (plain(b.Description).match(/CVE-\d{4}-\d{4,}/g) || []), live: true });
       });
-      if (fresh.length) { lib.breaches = fresh.concat(lib.breaches); lib.breaches.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); }
-      lib.fresh = fresh.length; return lib;
+      lib.breaches = fresh.concat(lib._base).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+      lib.fresh = fresh.length; lib.checked = Date.now(); return lib;
     });
   }
 
@@ -57,6 +64,17 @@
       var root = view.querySelector("#bz"); if (!root) return;
       if (!lib || !lib.breaches) { view.querySelector("#bz-sub").textContent = "The breach list is not available yet. It is rebuilt with each data update."; return; }
       start(lib, root);
+      // While the page stays open, ask again every three minutes and offer the new ones.
+      var shown = lib.fresh || 0, timer = setInterval(function () {
+        if (!document.body.contains(root)) return clearInterval(timer);
+        live(lib, true).then(function (l2) {
+          if (!l2 || (l2.fresh || 0) <= shown || !document.body.contains(root)) return;
+          var n = l2.fresh - shown, bar = view.querySelector("#bz-new");
+          if (!bar) { bar = document.createElement("div"); bar.id = "bz-new"; bar.className = "card"; bar.style.cssText = "margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between"; root.parentNode.insertBefore(bar, root); }
+          bar.innerHTML = "<span><b>" + n + " new " + (n === 1 ? "breach" : "breaches") + "</b> reported since you opened this page.</span><button class=\"btn pri\" type=\"button\">Show " + (n === 1 ? "it" : "them") + "</button>";
+          bar.querySelector("button").onclick = function () { shown = l2.fresh; bar.remove(); start(l2, root); };
+        });
+      }, window.__bzPoll || 180000);
     });
 
     function start(lib, root) {

@@ -121,14 +121,23 @@
   };
   T.wayback = function (pre, body, out) {
     var u = U();
-    body.innerHTML = u.fld("t", "Domain", "example.com", "Show history", "Uses the Internet Archive. Shows the first saved copy of the site each year, so you can see what it used to be.");
+    body.innerHTML = u.fld("t", "Domain", "example.com", "Show history", "Uses the Internet Archive. Shows the first copy the archive ever saved, then copies from later years, so you can see what the site used to be.");
     u.run(body, pre, function (v) {
       var d = H().cleanDomain(v); if (!d) return out.innerHTML = u.card("History", '<div class="empty">Enter a domain like example.com.</div>');
       out.innerHTML = u.card("History", '<p class="muted">Asking the Internet Archive…</p>');
-      var cy = new Date().getFullYear(), yrs = [2000, 2008, 2014, 2019, 2023, cy].filter(function (y, i, a) { return y <= cy && a.indexOf(y) === i; });
-      H().pool(yrs, 6, function (y) { return getJson("https://archive.org/wayback/available?url=" + encodeURIComponent(d) + "&timestamp=" + y + "0101", 9000).then(function (j) { var c = j.archived_snapshots && j.archived_snapshots.closest; return c && c.available ? { y: y, ts: c.timestamp, url: c.url.replace(/^http:/, "https:") } : null; }); }).then(function (r) {
-        var seen = {}, snaps = r.filter(Boolean).filter(function (s) { if (seen[s.ts]) return false; seen[s.ts] = 1; return true; });
-        out.innerHTML = u.card(snaps.length ? "First saved " + snaps[0].ts.slice(0, 4) + ", " + snaps.length + " snapshots across the years" : "No saved copies found", (snaps.length ? snaps.map(function (s) { return '<div class="rule"><b>' + s.ts.slice(0, 4) + '</b><span class="muted">' + s.ts.slice(0, 4) + "-" + s.ts.slice(4, 6) + "-" + s.ts.slice(6, 8) + '</span><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(s.url) + '">View</a></div>'; }).join("") : '<p class="muted">The archive has no copy of this domain.</p>') + '<p style="margin-top:10px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://web.archive.org/web/*/' + encodeURIComponent(d) + '">Open the full calendar</a></p>');
+      var cy = new Date().getFullYear(), yrs = [1996, 2000, 2005, 2010, 2015, 2020, cy].filter(function (y) { return y <= cy; });
+      // Asking for a date before the web existed returns the earliest copy the archive holds, which is the true first save.
+      function ask(y, again) {
+        return getJson("https://archive.org/wayback/available?url=" + encodeURIComponent(d) + "&timestamp=" + y + "0101", 15000).then(function (j) {
+          if (j && j.error && !again) return ask(y, 1);
+          var c = j && j.archived_snapshots && j.archived_snapshots.closest; return c && c.available ? { y: y, ts: c.timestamp, url: c.url.replace(/^http:/, "https:") } : null;
+        }).catch(function () { return again ? null : ask(y, 1); });
+      }
+      H().pool(yrs, 4, function (y) { return ask(y); }).then(function (r) {
+        var seen = {}, snaps = r.filter(Boolean).filter(function (s) { if (seen[s.ts]) return false; seen[s.ts] = 1; return true; }).sort(function (a, b) { return a.ts < b.ts ? -1 : 1; });
+        var first = r[0] ? snaps[0] : null, fd = function (t) { return t.slice(0, 4) + "-" + t.slice(4, 6) + "-" + t.slice(6, 8); };
+        out.innerHTML = u.card(snaps.length ? (first ? "First saved " + fd(first.ts) : "Saved copies found") + ", " + snaps.length + " snapshot" + (snaps.length === 1 ? "" : "s") + " listed" : "No saved copies found",
+          (snaps.length ? snaps.map(function (s, i) { return '<div class="rule"><b>' + (i === 0 && first ? "First ever" : s.ts.slice(0, 4)) + '</b><span class="muted">' + fd(s.ts) + '</span><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(s.url) + '">View</a></div>'; }).join("") + '<p class="muted" style="margin-top:8px">Taken from the Internet Archive. It is the closest saved copy to each date, so a site that was saved rarely shows fewer rows.</p>' : '<p class="muted">The archive has no copy of this domain. That can also mean it was never crawled, not that the site never existed.</p>') + '<p style="margin-top:10px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://web.archive.org/web/*/' + encodeURIComponent(d) + '">Open the full calendar</a></p>');
       });
     });
   };
@@ -318,6 +327,9 @@
       });
     });
   }
+  var TLDS = "com,net,org,io,co,ae,lk,uk,in,us,de,fr,au,ca,info,biz,app,dev,ai,xyz,tech,gov,edu,me,tv,pk,sa,eg,tr,ru,cn,jp,kr,sg,my,id,nz,za,ng,ke,br,mx,es,it,nl,pl,se,no,dk,fi,ie,ch,at,be,pt,gr,cz,ro,online,site,store,shop,cloud,pro,cc,so,to,ly,gg".split(",");
+  function looksLikeDomain(v) { var m = /^(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.([a-z]{2,24}))(?:[\/?#].*)?$/i.exec(String(v).trim()); return m && TLDS.indexOf(m[2].toLowerCase()) >= 0 ? m[1].toLowerCase() : ""; }
+  function labelOf(d) { var p = d.split("."); if (p.length > 2 && /^(co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2])) return p[p.length - 3]; return p[p.length - 2] || p[0]; }
   T.username = function (pre, body, out) {
     var u = U();
     body.innerHTML = u.fld("t", "Username", "johndoe", "Find profiles", "Looks for this username in three ways. First, eight sites that let your browser ask directly, so you get a real found or not found. Then the biggest sites, with a link to open each profile. Then hundreds more by topic. A site that is not in the first group cannot be checked from a browser, so a link there may say the user does not exist. Only look up your own handle or one you have a right to investigate.");
@@ -325,6 +337,8 @@
     if (usub && ubtn) { var usel = document.createElement("select"); usel.id = "uc"; usel.setAttribute("aria-label", "Country, to add sites popular there"); usel.innerHTML = countryOptions(); usub.insertBefore(usel, ubtn); }
     u.run(body, pre, function (v) {
       v = String(v).trim().replace(/^@/, "");
+      var dom = looksLikeDomain(v);
+      if (dom) { var lab = labelOf(dom); return out.innerHTML = u.card("That looks like a website", '<p>"' + esc(v) + '" is a web address, not a username, so a list of personal profile sites would not help. Use one of these instead.</p><div class="rule"><b>Find a company or brand</b><span class="muted">search links and quick checks</span><a class="btn" href="#/osint/company/' + esc(dom) + '">Open</a></div><div class="rule"><b>Exposure report</b><span class="muted">grade the website</span><a class="btn" href="#/osint/report/' + esc(dom) + '">Open</a></div><div class="rule"><b>Try the name part as a username</b><span class="muted">@' + esc(lab) + '</span><a class="btn" href="#/osint/username/' + esc(lab) + '">Open</a></div>'); }
       if (!validUser(v)) return out.innerHTML = u.card("Username", '<div class="empty">Use 2 to 40 letters, numbers, dots, dashes or underscores. No spaces.</div>');
       var enc = encodeURIComponent(v);
       out.innerHTML = '<div class="card mt"><header><h2>Checked right now</h2><span class="muted">a real answer from each site</span></header><div id="un-live"></div></div><div id="un-rest"><p class="muted mt">Loading the site lists…</p></div>';
@@ -418,6 +432,31 @@
     }
     body.querySelector("#pf").onsubmit = function (e) { e.preventDefault(); go(); };
     if (pre) { var pv = decodeURIComponent(pre); if (/^[^\s@]+@/.test(pv)) body.querySelector("#pe").value = pv; else if (/^\+?\d[\d\s]{6,}$/.test(pv)) body.querySelector("#pp").value = pv; else body.querySelector("#pn").value = pv; go(); }
+  };
+
+  /* Find a company or brand: ready searches and quick checks from a name or a website. */
+  T.company = function (pre, body, out) {
+    var u = U();
+    body.innerHTML = '<div class="card"><form id="cf" autocomplete="off"><div class="pgrid"><label class="sr" for="cn">Company name or website</label><input id="cn" placeholder="Company name or website, like Alma Equities or almasequities.com"><label class="sr" for="cc">Country</label><select id="cc">' + countryOptions() + '</select></div><div style="margin-top:12px"><button class="btn pri" type="submit">Find this company</button></div></form><p class="muted">Give a company name, a website, or both. You get search links on the main sites, checks on its website, and a real found or not found answer for a matching handle. Nothing is sent from here until you click a link.</p></div>';
+    function go() {
+      var raw = body.querySelector("#cn").value.trim(), country = body.querySelector("#cc").value;
+      if (raw.length < 2) return out.innerHTML = u.card("Company", '<div class="empty">Enter a company name or a website.</div>');
+      var dom = looksLikeDomain(raw), name = dom ? labelOf(dom) : raw.replace(/\s+/g, " "), pretty = dom ? name.replace(/[-_]+/g, " ") : name, handle = name.toLowerCase().replace(/[^a-z0-9._-]/g, "");
+      var q = encodeURIComponent, g = function (t) { return "https://www.google.com/search?q=" + q(t); }, ex = country ? " " + country : "", nm = (dom ? pretty : name);
+      var web = dom ? '<div class="card mt"><header><h2>Check the website ' + esc(dom) + '</h2><span class="muted">quick checks</span></header>' + [["Exposure report", "report", "A grade from public checks"], ["Subdomains", "subs", "Hidden addresses it runs"], ["Registration", "rdap", "Who registered it and when"], ["Email security", "mailsec", "Can its email be faked"], ["Certificates", "certs", "Every certificate issued"], ["Look alike domains", "brand", "Copycat sites that could be used against it"], ["Website history", "wayback", "What it looked like before"]].map(function (r) { return '<div class="rule"><b>' + esc(r[0]) + '</b><span class="muted">' + esc(r[2]) + '</span><a class="btn" href="#/osint/' + r[1] + "/" + esc(dom) + '">Open</a></div>'; }).join("") + "</div>" : "";
+      var groups = [
+        ["About the company", [["LinkedIn companies", "https://www.linkedin.com/search/results/companies/?keywords=" + q(nm + ex)], ["Wikipedia", "https://en.wikipedia.org/w/index.php?search=" + q(nm)], ["OpenCorporates (company registers)", "https://opencorporates.com/companies?q=" + q(nm)], ["Crunchbase through Google", g('site:crunchbase.com "' + nm + '"')], ["Google, exact name", g('"' + nm + '"' + ex)]]],
+        ["Social media", [["Facebook pages", "https://www.facebook.com/search/pages/?q=" + q(nm + ex)], ["Instagram through Google", g('site:instagram.com "' + nm + '"' + ex)], ["X (Twitter)", "https://x.com/search?q=" + q(nm) + "&f=user"], ["YouTube channels", "https://www.youtube.com/results?search_query=" + q(nm) + "&sp=EgIQAg%253D%253D"], ["TikTok", "https://www.tiktok.com/search/user?q=" + q(nm)]]],
+        ["Reputation and news", [["News", "https://www.google.com/search?tbm=nws&q=" + q('"' + nm + '"' + ex)], ["Reviews and complaints", g('"' + nm + '"' + ex + " (reviews OR complaints OR scam OR fraud)")], ["Trustpilot through Google", g('site:trustpilot.com "' + nm + '"')], ["Glassdoor through Google", g('site:glassdoor.com "' + nm + '"')], ["Regulator warnings through Google", g('"' + nm + '"' + ex + " (regulator OR warning OR unlicensed OR blacklist)")]]]
+      ];
+      out.innerHTML = '<div class="card mt"><header><h2>Looking for</h2></header><p style="margin:0">' + esc(nm) + (dom ? "  ·  " + esc(dom) : "") + (country ? "  ·  " + esc(country) : "") + "</p></div>" + web +
+        groups.map(function (g1) { return '<div class="card mt"><header><h2>' + esc(g1[0]) + '</h2></header>' + g1[1].map(function (l) { return '<div class="rule"><b>' + esc(l[0]) + '</b><a class="btn" href="' + esc(window.safeUrl(l[1])) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; }).join("") + "</div>"; }).join("") +
+        (handle.length >= 2 ? '<div class="card mt"><header><h2>Does a handle like @' + esc(handle) + ' exist?</h2><span class="muted">a real answer from each site</span></header><div id="co-live"></div><p class="muted" style="margin-top:8px">A matching handle is only a hint. <a href="#/osint/username/' + esc(handle) + '">See the biggest social sites for it</a>.</p></div>' : "") +
+        '<div class="card mt"><header><h2>Leaks and breaches</h2></header><div class="rule"><b>Breach explorer</b><span class="muted">has this company been breached</span><a class="btn" href="#/osint/breaches/' + esc(nm) + '">Open</a></div></div>';
+      if (handle.length >= 2) runLive(out.querySelector("#co-live"), encodeURIComponent(handle));
+    }
+    body.querySelector("#cf").onsubmit = function (e) { e.preventDefault(); go(); };
+    if (pre) { body.querySelector("#cn").value = decodeURIComponent(pre); go(); }
   };
 
   T.payload = function (pre, body, out) {

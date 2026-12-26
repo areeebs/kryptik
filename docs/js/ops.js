@@ -6,12 +6,39 @@
   var CH = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ0123456789ABCDEF<>/{}#$%".split("");
 
   function calm() { return document.body.classList.contains("calm") || (G.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
-  function fx(lines, ms) {
+  var HC = ["#00ff9c", "#00e5ff", "#ff2e3f", "#ffffff", "#ffd400", "#b388ff"], GL = "01アイウエオカキクケコサシスセソ#$%&@<>/{}[]=+*0123456789ABCDEF".split("");
+  function rc() { return HC[(Math.random() * HC.length) | 0]; }
+  function rg() { return GL[(Math.random() * GL.length) | 0]; }
+  /* Each line is typed one letter at a time. A letter first flickers through random symbols in random colours,
+     then locks onto the real one. When leaving, the same happens backwards: letters scramble and fall away. */
+  function fx(lines, ms, leaving) {
     if (calm()) return false;
     var d = document.createElement("div"); d.id = "darkfx"; d.setAttribute("aria-hidden", "true"); d.innerHTML = '<div class="dfx-in"></div><div class="dfx-glitch"></div>'; document.body.appendChild(d);
-    var box = d.querySelector(".dfx-in"), i = 0;
-    (function next() { if (i < lines.length) { var p = document.createElement("div"); p.textContent = lines[i++]; box.appendChild(p); setTimeout(next, ms / (lines.length + 1)); } })();
-    setTimeout(function () { d.classList.add("out"); setTimeout(function () { d.remove(); }, 450); }, ms);
+    var box = d.querySelector(".dfx-in"), per = ms / (lines.length + 1), li = 0, timers = [];
+    function line(txt) {
+      var row = document.createElement("div"); box.appendChild(row);
+      var sp = txt.split("").map(function (c) { var e = document.createElement("span"); e.textContent = leaving ? c : " "; e.className = "dfx-c"; row.appendChild(e); return e; });
+      var step = Math.max(14, Math.min(46, (per * 0.8) / Math.max(1, txt.length))), n = 0;
+      var t = setInterval(function () {
+        n++;
+        sp.forEach(function (e, i) {
+          var c = txt.charAt(i), at = leaving ? n - i : i - n;
+          if (c === " ") { e.textContent = " "; return; }
+          if (!leaving) {
+            if (i < n - 3) { e.textContent = c; e.style.color = ""; e.className = "dfx-c ok"; }
+            else if (i <= n) { e.textContent = rg(); e.style.color = rc(); }
+          } else {
+            if (at < 0) { e.textContent = c; }
+            else if (at < 4) { e.textContent = rg(); e.style.color = rc(); e.className = "dfx-c"; }
+            else { e.textContent = ""; }
+          }
+        });
+        if (n > txt.length + 5) clearInterval(t);
+      }, step);
+      timers.push(t);
+    }
+    (function next() { if (li < lines.length) { line(lines[li++]); timers.push(setTimeout(next, per)); } })();
+    setTimeout(function () { timers.forEach(clearInterval); d.classList.add("out"); setTimeout(function () { d.remove(); }, 450); }, ms);
     return true;
   }
   function startRain() {
@@ -67,7 +94,7 @@
       fx(["> entering dark mode", "> loading the OSINT toolkit", "> " + (window.Osint && Osint.tools ? Osint.tools.length : 32) + " tools online", "> welcome, operator"], 1500);
       buildNav(); startRain();
     } else {
-      fx(["> leaving dark mode", "> back to the surface"], 800);
+      fx(["> leaving dark mode", "> clearing the trail", "> back to the surface"], 1200, true);
       stopRain();
     }
   }
