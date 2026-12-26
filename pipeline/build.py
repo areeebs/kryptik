@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community  # noqa: E402
 import rulelib  # noqa: E402
 import breaches as breachmod  # noqa: E402
+import usernames as usermod  # noqa: E402
 import enrich  # noqa: E402
 import hunts  # noqa: E402
 import news as newsmod  # noqa: E402
@@ -883,6 +884,32 @@ def main():
             print("  breaches: reusing the last deploy")
         except Exception as e2:  # noqa: BLE001
             print(f"  could not reuse old breaches: {e2}", file=sys.stderr)
+
+    print("Checking username profile addresses")
+    try:  # opening about 690 sites takes about a minute, so this is redone about once a week and reused in between
+        last = state.get("usernames_t")
+        if last and (now - dt.datetime.fromisoformat(last)).days < 6:
+            (OUT / "usernames.json").write_bytes(fetch(LIVE_URL + "data/usernames.json", timeout=60))
+            print("  usernames: reusing the last deploy")
+        else:
+            ud = usermod.build(lambda u: fetch(u, timeout=60))
+            if ud["kept"] > 300:
+                write_json(OUT / "usernames.json", ud)
+                state["usernames_t"] = now.isoformat()
+                print(f"  usernames: kept {ud['kept']} of {ud['checked']} sites")
+                try:
+                    STATE_PATH.write_text(json.dumps(state), encoding="utf-8")
+                except OSError:
+                    pass
+            else:
+                raise RuntimeError("too few sites passed the check")
+    except Exception as e:  # noqa: BLE001
+        print(f"  usernames failed: {e}", file=sys.stderr)
+        try:
+            (OUT / "usernames.json").write_bytes(fetch(LIVE_URL + "data/usernames.json", timeout=60))
+            print("  usernames: reusing the last deploy")
+        except Exception as e2:  # noqa: BLE001
+            print(f"  could not reuse old usernames: {e2}", file=sys.stderr)
 
     # Summary for the dashboard
     by_src = Counter(s for i in iocs for s in i["src"])

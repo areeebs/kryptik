@@ -17,11 +17,11 @@
     n_myfeed: ["My feed", "我的信息流", "Mi feed", "मेरा फ़ीड", "Mon flux", "صفحتي", "Meu feed", "Моя лента", "Mein Feed", "マイフィード", "Akışım"],
     n_cov: ["My coverage", "我的覆盖率", "Mi cobertura", "मेरी कवरेज", "Ma couverture", "تغطيتي", "Minha cobertura", "Моё покрытие", "Meine Abdeckung", "カバレッジ", "Kapsamım"],
     n_integ: ["Integrations", "集成", "Integraciones", "इंटीग्रेशन", "Intégrations", "التكاملات", "Integrações", "Интеграции", "Integrationen", "連携", "Entegrasyonlar"],
-    nh_know: ["Know the threat"],
-    nh_detect: ["Detections"],
-    nh_yours: ["Yours"],
-    n_breaches: ["Breaches"],
-    n_rules: ["Detection rules"],
+    nh_know: ["Know the threat", "了解威胁", "Conoce la amenaza", "खतरे को जानें", "Connaître la menace", "اعرف التهديد", "Conheça a ameaça", "Знай угрозу", "Bedrohung verstehen", "脅威を知る", "Tehdidi tanı"],
+    nh_detect: ["Detections", "检测", "Detecciones", "डिटेक्शन", "Détections", "عمليات الكشف", "Detecções", "Обнаружения", "Erkennungen", "検知", "Tespitler"],
+    nh_yours: ["Yours", "属于您", "Lo tuyo", "आपका", "À vous", "خاص بك", "Seu", "Ваше", "Ihres", "あなたの", "Sizin"],
+    n_breaches: ["Breaches", "数据泄露", "Filtraciones", "उल्लंघन", "Fuites", "الاختراقات", "Vazamentos", "Утечки", "Datenlecks", "情報漏えい", "Sızıntılar"],
+    n_rules: ["Detection rules", "检测规则", "Reglas de detección", "डिटेक्शन नियम", "Règles de détection", "قواعد الكشف", "Regras de detecção", "Правила обнаружения", "Erkennungsregeln", "検知ルール", "Tespit kuralları"],
     n_hunts: ["Hunt library", "威胁狩猎库", "Biblioteca de caza", "हंट लाइब्रेरी", "Bibliothèque de chasse", "مكتبة الصيد", "Biblioteca de caça", "Библиотека охоты", "Hunting-Bibliothek", "ハンティングライブラリ", "Avlanma kütüphanesi"],
     godark: ["Go dark", "进入暗黑模式", "Modo sigilo", "डार्क मोड में जाएँ", "Mode furtif", "الوضع الخفي", "Modo furtivo", "В тень", "Stealth-Modus", "ダークモードへ", "Gizli mod"],
     godark_sub: ["OSINT toolkit", "OSINT 工具集", "Herramientas OSINT", "OSINT टूलकिट", "Outils OSINT", "أدوات الاستخبارات المفتوحة", "Ferramentas OSINT", "Набор OSINT", "OSINT-Werkzeuge", "OSINT ツール", "OSINT araçları"],
@@ -86,6 +86,7 @@
     document.documentElement.dir = P.lang === "ar" ? "rtl" : "ltr";
     [].forEach.call(document.querySelectorAll("[data-t]"), function (el) { el.textContent = t(el.getAttribute("data-t")); });
     [].forEach.call(document.querySelectorAll("[data-tp]"), function (el) { el.setAttribute("placeholder", t(el.getAttribute("data-tp"))); });
+    if (G.I18N) G.I18N.set(P.lang);
   }
   function apply() {
     var d = document.documentElement, th = P.theme === "system" ? (sysDark() ? "dark" : "light") : P.theme;
@@ -142,9 +143,16 @@
   }
   function feedback() {
     var on = !!CFG.feedbackUrl;
-    var m = narrow(t("m_feedback"), '<form id="fbf" autocomplete="off"><label class="muted" for="fb-t" style="display:block;margin-bottom:6px">Type</label><select id="fb-t" style="width:100%"><option>Idea</option><option>Something is broken</option><option>Question</option><option>Other</option></select><label class="muted" for="fb-m" style="display:block;margin:14px 0 6px">' + esc(t("f_msg")) + '</label><textarea id="fb-m" rows="6" maxlength="2000" required style="width:100%"></textarea><label class="muted" for="fb-e" style="display:block;margin:14px 0 6px">' + esc(t("f_email")) + '</label><input id="fb-e" type="email" maxlength="120" style="width:100%"><input id="fb-h" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true"><div style="margin-top:16px;display:flex;gap:10px;align-items:center"><button class="btn pri" type="submit"' + (on ? "" : " disabled") + ">" + esc(t("f_send")) + '</button><span class="muted" id="fb-s"></span></div>' + (on ? '<p class="muted" style="margin-top:12px">Your message goes straight to the person who builds KRYPTIK. Your email is never shown to anyone else, and nothing else about you is attached.</p>' : '<p class="muted" style="margin-top:12px">Private feedback is not switched on yet. You can still <a href="https://github.com/areeebs/kryptik/issues/new" target="_blank" rel="noopener noreferrer">open a public issue on GitHub</a>.</p>') + "</form>");
+    var m = narrow(t("m_feedback"), '<form id="fbf" autocomplete="off"><label class="muted" for="fb-t" style="display:block;margin-bottom:6px">Type</label><select id="fb-t" style="width:100%"><option>Idea</option><option>Something is broken</option><option>Question</option><option>Other</option></select><label class="muted" for="fb-m" style="display:block;margin:14px 0 6px">' + esc(t("f_msg")) + '</label><textarea id="fb-m" rows="6" maxlength="2000" required style="width:100%"></textarea><label class="muted" for="fb-e" style="display:block;margin:14px 0 6px">' + esc(t("f_email")) + '</label><input id="fb-e" type="email" maxlength="120" style="width:100%"><input id="fb-h" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true"><div style="margin-top:16px;display:flex;gap:10px;align-items:center"><button class="btn pri" type="submit">' + esc(t("f_send")) + '</button><span class="muted" id="fb-s"></span></div>' + (on ? '<p class="muted" style="margin-top:12px">Your message goes straight to the person who builds KRYPTIK. Your email is never shown to anyone else, and nothing else about you is attached.</p>' : '<p class="muted" style="margin-top:12px">Sending opens a GitHub issue with your message already filled in, so you can check it and post it. GitHub issues are public, so leave out private details. You need a free GitHub account.</p>') + "</form>");
+    if (!on) { var el = m.querySelector("#fb-e"); if (el) { var lb = m.querySelector('label[for="fb-e"]'); if (lb) lb.remove(); el.remove(); } }
     m.querySelector("#fbf").onsubmit = function (e) {
-      e.preventDefault(); if (!on) return; var s = m.querySelector("#fb-s"), btn = m.querySelector("button[type=submit]");
+      e.preventDefault();
+      if (!on) {
+        if (m.querySelector("#fb-h").value) return;
+        var ty = m.querySelector("#fb-t").value, msg = m.querySelector("#fb-m").value.slice(0, 1800), repo = (CFG.repo || "areeebs/kryptik");
+        var url = "https://github.com/" + repo + "/issues/new?title=" + encodeURIComponent("[" + ty + "] " + msg.split("\n")[0].slice(0, 70)) + "&body=" + encodeURIComponent(msg + "\n\n---\nSent from the KRYPTIK feedback form. Page: " + location.hash);
+        window.open(url, "_blank", "noopener"); m.querySelector("#fb-s").textContent = ""; return;
+      } var s = m.querySelector("#fb-s"), btn = m.querySelector("button[type=submit]");
       if (m.querySelector("#fb-h").value) return;
       btn.disabled = true; s.textContent = "…";
       fetch(CFG.feedbackUrl, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: m.querySelector("#fb-t").value, message: m.querySelector("#fb-m").value.slice(0, 2000), email: m.querySelector("#fb-e").value.slice(0, 120), page: location.hash, _subject: "KRYPTIK feedback" }) })
@@ -204,5 +212,5 @@
     if (!P.desktop || !G.Notification || Notification.permission !== "granted" || !document.hidden) return;
     try { new Notification(title, { body: body, tag: "kryptik-live", icon: "img/k-192.png" }); } catch (e) { }
   }
-  G.Settings = { mount: mount, open: open, prefs: function () { return P; }, notify: notify, help: help, apply: apply, welcome: welcome, feedback: feedback, t: t };
+  G.Settings = { raw: RAW, mount: mount, open: open, prefs: function () { return P; }, notify: notify, help: help, apply: apply, welcome: welcome, feedback: feedback, t: t };
 })();

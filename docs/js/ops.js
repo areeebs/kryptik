@@ -64,7 +64,7 @@
     if (G.Settings) Settings.apply();
     var lg = document.getElementById("leavedark"); if (lg) lg.hidden = !want;
     if (want) {
-      fx(["> entering dark mode", "> loading the OSINT toolkit", "> 31 tools online", "> welcome, operator"], 1500);
+      fx(["> entering dark mode", "> loading the OSINT toolkit", "> " + (window.Osint && Osint.tools ? Osint.tools.length : 32) + " tools online", "> welcome, operator"], 1500);
       buildNav(); startRain();
     } else {
       fx(["> leaving dark mode", "> back to the surface"], 800);

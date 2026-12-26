@@ -52,3 +52,7 @@ MITRE ATT&CK is a registered trademark of The MITRE Corporation. ATT&CK data is 
 ## Other feeds
 
 abuse.ch Feodo Tracker (CC0), IPsum by stamparm (Unlicense), CINS Army list (free to use), GreenSnow, blocklist.de (used as is), Botvrij.eu, Emerging Threats compromised IPs, FIRST EPSS, CISA Known Exploited Vulnerabilities. VPN server lists are from the MIT licensed `mthcht/awesome-lists` project.
+
+## Username profile links
+
+The site list comes from WhatsMyName (https://github.com/WebBreacher/WhatsMyName) by Micah Hoffman and contributors, licensed CC BY-SA 4.0. KRYPTIK checks each site once a week with a username known to exist there and drops dead addresses. The list is shared under the same licence.

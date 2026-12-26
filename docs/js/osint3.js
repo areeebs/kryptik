@@ -261,36 +261,163 @@
     });
     return out.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
   }
+  /* Username: three parts. (1) Sites that let a browser ask directly, so we can say found or not found. (2) The big sites, with the
+     address a person would open. (3) Hundreds more from the WhatsMyName list, already checked so their links are not dead. */
+  var CATNAME = { social: "Social media", gaming: "Gaming", tech: "Technology", hobby: "Hobbies", coding: "Coding", misc: "Other", finance: "Money and crypto", music: "Music", business: "Work and business", shopping: "Shopping", images: "Photos", blog: "Blogs", art: "Art", dating: "Dating", video: "Video", political: "Politics", news: "News", archived: "Archives", health: "Health", "xx NSFW xx": "Adult" };
+  function catLabel(c) { return CATNAME[c] || c; }
+  var UDATA = null, UDP = null;
+  function usernameSites() {
+    if (UDATA) return Promise.resolve(UDATA);
+    return UDP || (UDP = fetch("data/usernames.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { UDATA = j.sites || []; return UDATA; })
+      .catch(function () { return wmn().then(function (sites) { return sites ? profileLinks(sites, "{account}").map(function (l) { return { n: l.name, c: l.cat, u: l.url.split("%7Baccount%7D").join("{account}") }; }) : null; }); }));
+  }
+  // Sites that answer a browser directly. Each returns "found", "none" or "unknown", with the page to open.
+  var LIVE_CHECKS = [
+    ["GitHub", function (u) { return H().timed("https://api.github.com/users/" + u, 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://github.com/"],
+    ["GitLab", function (u) { return getJson("https://gitlab.com/api/v4/users?username=" + u, 9000).then(function (j) { return j && j.length ? "found" : "none"; }); }, "https://gitlab.com/"],
+    ["Hacker News", function (u) { return getJson("https://hacker-news.firebaseio.com/v0/user/" + u + ".json", 9000).then(function (j) { return j ? "found" : "none"; }); }, "https://news.ycombinator.com/user?id="],
+    ["Keybase", function (u) { return getJson("https://keybase.io/_/api/1.0/user/lookup.json?usernames=" + u, 9000).then(function (j) { return j && j.them && j.them[0] ? "found" : "none"; }); }, "https://keybase.io/"],
+    ["Mastodon (mastodon.social)", function (u) { return H().timed("https://mastodon.social/api/v1/accounts/lookup?acct=" + u, 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://mastodon.social/@"],
+    ["Bluesky", function (u) { return H().timed("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + u + ".bsky.social", 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 400 ? "none" : "unknown"; }); }, "https://bsky.app/profile/", ".bsky.social"],
+    ["Lichess", function (u) { return H().timed("https://lichess.org/api/user/" + u, 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://lichess.org/@/"],
+    ["Wikipedia", function (u) { return getJson("https://en.wikipedia.org/w/api.php?action=query&list=users&ususers=" + u + "&format=json&origin=*", 9000).then(function (j) { var x = j && j.query && j.query.users && j.query.users[0]; return x && x.userid ? "found" : "none"; }); }, "https://en.wikipedia.org/wiki/User:"]
+  ];
+  /* Sites that are popular in one country but not elsewhere. A username or a name is turned into a link on each. */
+  var REGION = {
+    "Russia": [["VK", "https://vk.com/{account}"], ["OK.ru", "https://ok.ru/{account}"], ["Habr", "https://habr.com/en/users/{account}/"], ["Pikabu", "https://pikabu.ru/@{account}"]],
+    "China": [["Zhihu", "https://www.zhihu.com/people/{account}"], ["Douban", "https://www.douban.com/people/{account}/"], ["Weibo", "https://s.weibo.com/user?q={account}"], ["Bilibili", "https://search.bilibili.com/upuser?keyword={account}"]],
+    "South Korea": [["Naver blog", "https://blog.naver.com/{account}"], ["Tistory", "https://{account}.tistory.com"]],
+    "Japan": [["note", "https://note.com/{account}"], ["Qiita", "https://qiita.com/{account}"], ["Ameba blog", "https://ameblo.jp/{account}/"]],
+    "Turkey": [["Ekşi Sözlük", "https://eksisozluk.com/biri/{account}"]],
+    "India": [["ShareChat", "https://sharechat.com/profile/{account}"]],
+    "France": [["Skyrock", "https://{account}.skyrock.com"]],
+    "Germany": [["XING", "https://www.xing.com/search/members?keywords={account}"]],
+    "Ukraine": [["VK", "https://vk.com/{account}"], ["Telegram", "https://t.me/{account}"]],
+    "Brazil": [["Fotolog", "https://www.fotolog.com/{account}"]]
+  };
+  var COUNTRIES = ["United Arab Emirates", "Sri Lanka", "India", "Pakistan", "Bangladesh", "Saudi Arabia", "Qatar", "Kuwait", "Egypt", "Turkey", "Iran", "Russia", "Ukraine", "China", "Japan", "South Korea", "Vietnam", "Thailand", "Indonesia", "Malaysia", "Singapore", "Philippines", "Australia", "New Zealand", "United Kingdom", "Ireland", "Germany", "France", "Italy", "Spain", "Poland", "Netherlands", "United States", "Canada", "Mexico", "Brazil", "Argentina", "Nigeria", "Kenya", "South Africa"];
+  function countryOptions() { return '<option value="">Any country</option>' + COUNTRIES.map(function (c) { return "<option>" + esc(c) + "</option>"; }).join(""); }
+  function regionCard(country, account, name, cat) {
+    var list = REGION[country] || [], q = encodeURIComponent;
+    if (!country) return "";
+    if (!list.length) return '<div class="card mt" data-cat="Social"><header><h2>Popular in ' + esc(country) + '</h2></header><p class="muted">People in ' + esc(country) + ' mostly use the big global sites, which are all listed on this page. No country specific site is worth adding.</p></div>';
+    var rows = list.map(function (r) {
+      var host = (r[1].match(/^https?:\/\/([^\/]+)/) || [])[1] || "", url;
+      if (account) url = r[1].split("{account}").join(q(account)); else if (name) url = "https://www.google.com/search?q=" + q("site:" + host.replace(/^www\./, "") + ' "' + name + '"'); else return "";
+      return '<div class="rule"><b>' + esc(r[0]) + '</b><span class="muted">' + (account ? "profile for this username" : "search for this name") + '</span><a class="btn" href="' + esc(window.safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">Open</a></div>';
+    }).join("");
+    return rows ? '<div class="card mt" data-cat="Social"><header><h2>Popular in ' + esc(country) + '</h2><span class="muted">sites used a lot there</span></header>' + rows + "</div>" : "";
+  }
+  // Ask the sites that answer a browser directly. Fills the given element with one row per site.
+  function runLive(box, enc) {
+    box.innerHTML = LIVE_CHECKS.map(function (c, i) { return '<div class="rule" data-l="' + i + '"><b>' + esc(c[0]) + '</b><span class="muted">checking…</span></div>'; }).join("");
+    LIVE_CHECKS.forEach(function (c, i) {
+      c[1](enc).catch(function () { return "unknown"; }).then(function (st) {
+        var el = box.querySelector('[data-l="' + i + '"]'); if (!el) return; var link = c[2] + enc + (c[3] || "");
+        el.innerHTML = '<b>' + esc(c[0]) + "</b>" + (st === "found" ? '<span class="pill grn">found</span><a class="btn" href="' + esc(window.safeUrl(link)) + '" target="_blank" rel="noopener noreferrer">Open profile</a>' : st === "none" ? '<span class="pill">no account</span>' : '<span class="pill">could not check</span>');
+      });
+    });
+  }
   T.username = function (pre, body, out) {
     var u = U();
-    body.innerHTML = u.fld("t", "Username", "johndoe", "Build profile links", "Creates profile links for this username on hundreds of sites so you can look through them yourself. It cannot confirm that an account exists, because a browser is not allowed to read other sites. Only look up your own handle or one you have a right to investigate.");
+    body.innerHTML = u.fld("t", "Username", "johndoe", "Find profiles", "Looks for this username in three ways. First, eight sites that let your browser ask directly, so you get a real found or not found. Then the biggest sites, with a link to open each profile. Then hundreds more by topic. A site that is not in the first group cannot be checked from a browser, so a link there may say the user does not exist. Only look up your own handle or one you have a right to investigate.");
+    var usub = body.querySelector("form.sub"), ubtn = usub && usub.querySelector("button");
+    if (usub && ubtn) { var usel = document.createElement("select"); usel.id = "uc"; usel.setAttribute("aria-label", "Country, to add sites popular there"); usel.innerHTML = countryOptions(); usub.insertBefore(usel, ubtn); }
     u.run(body, pre, function (v) {
       v = String(v).trim().replace(/^@/, "");
       if (!validUser(v)) return out.innerHTML = u.card("Username", '<div class="empty">Use 2 to 40 letters, numbers, dots, dashes or underscores. No spaces.</div>');
-      out.innerHTML = u.card("Username", '<p class="muted">Loading the site list…</p>');
-      wmn().then(function (sites) {
-        if (!sites) return out.innerHTML = u.card("Username", '<p class="muted">The site list (WhatsMyName on GitHub) did not load. Try again in a minute.</p>');
-        var all = profileLinks(sites, v), cats = {}; all.forEach(function (l) { cats[l.cat] = (cats[l.cat] || 0) + 1; });
-        var adult = Object.keys(cats).filter(function (c) { return /nsfw/i.test(c); });
-        var catNames = Object.keys(cats).filter(function (c) { return adult.indexOf(c) < 0; }).sort();
-        out.innerHTML = '<div class="card mt"><header><h2 id="un-h"></h2><span class="muted">list: WhatsMyName</span></header>' +
-          '<div class="filters"><input id="un-q" placeholder="Filter by site name" aria-label="Filter by site name" style="flex:1"><select id="un-c" aria-label="Category"><option value="">All categories</option>' + catNames.map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("") + "</select>" +
-          (adult.length ? '<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="un-a"> include adult sites</label>' : "") + "</div>" +
+      var enc = encodeURIComponent(v);
+      out.innerHTML = '<div class="card mt"><header><h2>Checked right now</h2><span class="muted">a real answer from each site</span></header><div id="un-live"></div></div><div id="un-rest"><p class="muted mt">Loading the site lists…</p></div>';
+      runLive(out.querySelector("#un-live"), enc);
+      usernameSites().then(function (sites) {
+        var rest = out.querySelector("#un-rest"); if (!rest) return;
+        if (!sites) return rest.innerHTML = '<p class="muted mt">The site list did not load. Try again in a minute.</p>';
+        var fill = function (t) { return String(t).split("{account}").join(enc); };
+        var pop = sites.filter(function (s) { return s.p; }), more = sites.filter(function (s) { return !s.p; });
+        var cats = {}; more.forEach(function (s) { cats[s.c] = (cats[s.c] || 0) + 1; });
+        var catKeys = Object.keys(cats).filter(function (c) { return !/nsfw/i.test(c); }).sort(function (a, b) { return cats[b] - cats[a]; });
+        var hasAdult = Object.keys(cats).some(function (c) { return /nsfw/i.test(c); });
+        var row = function (s) { return '<div class="rule"><b>' + esc(s.n) + '</b><span class="muted">' + esc(catLabel(s.c)) + '</span><a class="btn" href="' + esc(window.safeUrl(fill(s.u))) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; };
+        var ucountry = body.querySelector("#uc") ? body.querySelector("#uc").value : "";
+        rest.innerHTML = regionCard(ucountry, v, "") + '<div class="card mt"><header><h2>The biggest sites</h2><span class="muted">open each one to look</span></header>' + pop.map(row).join("") + '<p class="muted" style="margin-top:8px">These open the profile page for this name. If the person is not there, the site will say so.</p></div>' +
+          '<div class="card mt"><header><h2 id="un-h"></h2><span class="muted">checked lists, by topic</span></header>' +
+          '<div class="tags" id="un-cats"></div><div class="filters"><input id="un-q" placeholder="Search by site name" aria-label="Search by site name" style="flex:1">' + (hasAdult ? '<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="un-a"> include adult sites</label>' : "") + '</div>' +
           '<div style="display:flex;gap:10px;margin:10px 0"><button class="btn" id="un-copy" type="button">Copy links</button><button class="btn" id="un-dl" type="button">Download list</button></div><div id="un-list"></div>' +
-          '<p class="muted" style="margin-top:10px">Links open the real profile page of each site in a new tab, and only when you click. A page that loads may still say the user does not exist. Site list by <a href="https://github.com/WebBreacher/WhatsMyName" target="_blank" rel="noopener noreferrer">WhatsMyName</a>, licensed CC BY-SA 4.0.</p></div>';
-        var cur = [];
+          '<p class="muted" style="margin-top:10px">Site list by <a href="https://github.com/WebBreacher/WhatsMyName" target="_blank" rel="noopener noreferrer">WhatsMyName</a>, licensed CC BY-SA 4.0. Each site was opened with a known account, and dead addresses were removed.</p></div>';
+        var cat = "", cur = [];
         function draw() {
-          var q = out.querySelector("#un-q").value.toLowerCase().trim(), c = out.querySelector("#un-c").value, a = out.querySelector("#un-a") && out.querySelector("#un-a").checked;
-          cur = all.filter(function (l) { return (!q || l.name.toLowerCase().indexOf(q) >= 0) && (!c || l.cat === c) && (a || adult.indexOf(l.cat) < 0); });
-          out.querySelector("#un-h").textContent = cur.length + " profile links for " + v;
-          out.querySelector("#un-list").innerHTML = cur.slice(0, 400).map(function (l) { return '<div class="rule"><b>' + esc(l.name) + '</b><span class="muted">' + esc(l.cat) + '</span><a class="btn" href="' + esc(window.safeUrl(l.url)) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; }).join("") + (cur.length > 400 ? '<p class="muted">Showing 400. Narrow the filter to see others.</p>' : "");
+          var q = rest.querySelector("#un-q").value.toLowerCase().trim(), a = rest.querySelector("#un-a") && rest.querySelector("#un-a").checked;
+          rest.querySelector("#un-cats").innerHTML = '<button class="pill' + (!cat ? " on" : "") + '" data-c="" type="button">All ' + more.length + "</button>" + catKeys.map(function (c) { return '<button class="pill' + (cat === c ? " on" : "") + '" data-c="' + esc(c) + '" type="button">' + esc(catLabel(c)) + " " + cats[c] + "</button>"; }).join("");
+          cur = more.filter(function (s) { return (!q || s.n.toLowerCase().indexOf(q) >= 0) && (!cat || s.c === cat) && (a || !/nsfw/i.test(s.c)); });
+          rest.querySelector("#un-h").textContent = cur.length + " more sites";
+          rest.querySelector("#un-list").innerHTML = cur.slice(0, 300).map(row).join("") + (cur.length > 300 ? '<p class="muted">Showing the first 300. Search or pick a topic to narrow it down.</p>' : "") || '<div class="empty">No site matches.</div>';
         }
-        out.oninput = draw; out.onchange = draw;
-        out.querySelector("#un-copy").onclick = function () { var b = this, t = cur.map(function (l) { return l.name + ": " + l.url; }).join("\n"); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy links"; }, 1300); }, function () { prompt("Copy", t); }); };
-        out.querySelector("#un-dl").onclick = function () { u.download(v + "-profile-links.txt", cur.map(function (l) { return l.name + ": " + l.url; }).join("\n")); };
+        rest.oninput = draw; rest.onchange = draw;
+        rest.onclick = function (e) { var b = e.target.closest("[data-c]"); if (b) { cat = b.getAttribute("data-c"); draw(); } };
+        rest.querySelector("#un-copy").onclick = function () { var b = this, t = pop.concat(cur).map(function (l) { return l.n + ": " + fill(l.u); }).join("\n"); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy links"; }, 1500); }, function () { }); };
+        rest.querySelector("#un-dl").onclick = function () { u.download(v + "-profile-links.txt", pop.concat(cur).map(function (l) { return l.n + ": " + fill(l.u); }).join("\n")); };
         draw();
       });
     });
+  };
+
+  /* Find a person: one form for everything you know. Real answers where a site allows it, ready searches everywhere else, with filters. */
+  T.person = function (pre, body, out) {
+    var u = U();
+    body.innerHTML = '<div class="card"><form id="pf" autocomplete="off"><div class="pgrid">' +
+      '<label class="sr" for="pn">Full name</label><input id="pn" placeholder="Full name">' +
+      '<label class="sr" for="pu">Username</label><input id="pu" placeholder="Username, like johndoe">' +
+      '<label class="sr" for="pe">Email</label><input id="pe" placeholder="Email address">' +
+      '<label class="sr" for="pp">Phone</label><input id="pp" placeholder="Phone with + and country code">' +
+      '<label class="sr" for="pco">Country</label><select id="pco">' + countryOptions() + '</select>' +
+      '<label class="sr" for="pci">City</label><input id="pci" placeholder="City (optional)"></div>' +
+      '<div style="margin-top:12px"><button class="btn pri" type="submit">Find this person</button></div></form>' +
+      '<p class="muted">Fill in whatever you know, even just one box. The more you give, the narrower the results. A country or city makes the searches local. Real found or not found answers are given where a site allows it. Everything else is a ready search that opens in a new tab when you click it. Only look up people you have a right to look up.</p></div>';
+    var CATS = ["All", "Professional", "Social", "Code", "Video", "Messaging", "Web"], cat = "All";
+    function go() {
+      var nm = body.querySelector("#pn").value.trim().replace(/\s+/g, " "), un = body.querySelector("#pu").value.trim().replace(/^@/, ""), em = body.querySelector("#pe").value.trim().toLowerCase(),
+        phRaw = body.querySelector("#pp").value.trim(), city = body.querySelector("#pci").value.trim(), country = body.querySelector("#pco").value;
+      var digits = phRaw.replace(/\D/g, ""), phOk = phRaw && (phRaw.charAt(0) === "+" || phRaw.slice(0, 2) === "00") && digits.length >= 8 && digits.length <= 15;
+      if (phRaw.slice(0, 2) === "00") digits = digits.slice(2);
+      var pc = phOk ? G.Osint2.phoneCountry(digits) : null;
+      if (!country && pc) { var guess = COUNTRIES.filter(function (c) { return pc.country.indexOf(c) === 0; })[0]; if (guess) { country = guess; body.querySelector("#pco").value = guess; } }
+      var emOk = /^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(em), unOk = un && validUser(un);
+      if (!nm && !un && !em && !phRaw) return out.innerHTML = u.card("Person", '<div class="empty">Fill in at least one box: a name, a username, an email or a phone number.</div>');
+      var problems = []; if (un && !unOk) problems.push("The username needs 2 to 40 letters, numbers, dots, dashes or underscores."); if (em && !emOk) problems.push("That email address does not look right."); if (phRaw && !phOk) problems.push("Start the phone number with + and the country code, such as +94 for Sri Lanka.");
+      var q = encodeURIComponent, g = function (t) { return "https://www.google.com/search?q=" + q(t); }, where = [city, country].filter(Boolean).join(" ");
+      var lines = [nm && "name " + nm, unOk && "username @" + un, emOk && "email " + em, phOk && "phone +" + digits, where && "place " + where].filter(Boolean);
+      var html = (problems.length ? '<div class="card mt"><p class="muted">' + problems.map(esc).join(" ") + "</p></div>" : "") +
+        '<div class="card mt"><header><h2>Looking for</h2></header><p style="margin:0">' + esc(lines.join("  ·  ") || "nothing usable yet") + '</p></div><div class="tags mt" id="pcats"></div><div id="pcards">';
+      // answers first
+      if (unOk) html += '<div class="card mt" data-keep="1"><header><h2>Is @' + esc(un) + ' used on other sites?</h2><span class="muted">a real answer from each site</span></header><div id="p-live"></div><p class="muted" style="margin-top:8px"><a href="#/osint/username/' + esc(un) + '">See hundreds more sites for this username</a></p></div>';
+      if (emOk) html += '<div id="p-mail" data-keep="1"></div>';
+      if (phOk) html += '<div class="card mt" data-keep="1"><header><h2>+' + esc(digits) + '</h2></header><div class="rule"><b>Country</b><span>' + esc(pc ? pc.country : "not recognised") + '</span></div><p class="muted" style="margin:6px 0 0">The number alone cannot tell you who owns it. The links below look for where it is used. <a href="#/osint/phone/' + esc("+" + digits) + '">Open the Phone number tool</a>.</p></div>' + G.Osint2.phoneLinks(digits).replace('<div class="card mt">', '<div class="card mt" data-cat="Messaging">');
+      // searches built from the name and the place
+      if (nm) {
+        var ex = where ? " " + where : "";
+        var groups = [
+          ["Professional", [["LinkedIn search", "https://www.linkedin.com/search/results/people/?keywords=" + q(nm + ex)], ["LinkedIn through Google", g('site:linkedin.com/in "' + nm + '"' + ex)], ["Company pages and bios", g('"' + nm + '"' + ex + " (CEO OR founder OR engineer OR manager OR director)")], ["Documents and CVs", g('"' + nm + '"' + ex + " (filetype:pdf OR filetype:docx) (CV OR resume)")]]],
+          ["Social", [["Facebook", "https://www.facebook.com/search/people/?q=" + q(nm + ex)], ["Instagram through Google", g('site:instagram.com "' + nm + '"' + ex)], ["X (Twitter)", "https://x.com/search?q=" + q(nm + ex) + "&f=user"], ["TikTok", "https://www.tiktok.com/search/user?q=" + q(nm)], ["Threads through Google", g('site:threads.net "' + nm + '"')], ["Reddit through Google", g('site:reddit.com/user "' + nm + '"')], ["Pinterest through Google", g('site:pinterest.com "' + nm + '"')]]],
+          ["Code", [["GitHub", "https://github.com/search?q=" + q(nm) + "&type=users"], ["GitLab", "https://gitlab.com/search?search=" + q(nm) + "&scope=users"], ["Stack Overflow through Google", g('site:stackoverflow.com/users "' + nm + '"')]]],
+          ["Video", [["YouTube channels", "https://www.youtube.com/results?search_query=" + q(nm) + "&sp=EgIQAg%253D%253D"], ["Medium through Google", g('site:medium.com "' + nm + '"')]]],
+          ["Messaging", [["Telegram through Google", g('site:t.me "' + nm + '"')]]],
+          ["Web", [["Google, exact name", g('"' + nm + '"' + ex)], ["Google, news only", "https://www.google.com/search?tbm=nws&q=" + q('"' + nm + '"' + ex)], ["Google Images", "https://www.google.com/search?tbm=isch&q=" + q('"' + nm + '"' + ex)], ["Bing", "https://www.bing.com/search?q=" + q('"' + nm + '"' + ex)], ["DuckDuckGo", "https://duckduckgo.com/?q=" + q('"' + nm + '"' + ex)]]]
+        ];
+        groups.forEach(function (g1) { html += '<div class="card mt" data-cat="' + g1[0] + '"><header><h2>' + esc(g1[0] === "Web" ? "The wider web" : g1[0] === "Code" ? "Code sites" : g1[0] === "Social" ? "Social media" : g1[0] === "Video" ? "Video and creators" : g1[0]) + '</h2><span class="muted">searches for ' + esc(nm + (where ? ", " + where : "")) + "</span></header>" + g1[1].map(function (l) { return '<div class="rule"><b>' + esc(l[0]) + '</b><a class="btn" href="' + esc(window.safeUrl(l[1])) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; }).join("") + "</div>"; });
+      }
+      html += regionCard(country, unOk ? un : "", nm) + '<div class="card mt" data-keep="1"><header><h2>What to do next</h2></header><p class="muted" style="margin:0">If a search shows a likely profile, copy its username from the address and put it in the Username box above. Names you find can be searched again with a city to narrow them down.</p></div></div>';
+      out.innerHTML = html;
+      if (unOk) runLive(out.querySelector("#p-live"), encodeURIComponent(un));
+      if (emOk) G.Osint2.publicTraces(em, out.querySelector("#p-mail"));
+      function drawCats() {
+        out.querySelector("#pcats").innerHTML = CATS.map(function (c) { return '<button class="pill' + (cat === c ? " on" : "") + '" data-pc="' + c + '" type="button">' + (c === "All" ? "Show everything" : c) + "</button>"; }).join("");
+        [].forEach.call(out.querySelectorAll("#pcards [data-cat]"), function (el) { el.style.display = cat === "All" || el.getAttribute("data-cat") === cat ? "" : "none"; });
+      }
+      out.onclick = function (e) { var b = e.target.closest("[data-pc]"); if (b) { cat = b.getAttribute("data-pc"); drawCats(); } };
+      drawCats();
+    }
+    body.querySelector("#pf").onsubmit = function (e) { e.preventDefault(); go(); };
+    if (pre) { var pv = decodeURIComponent(pre); if (/^[^\s@]+@/.test(pv)) body.querySelector("#pe").value = pv; else if (/^\+?\d[\d\s]{6,}$/.test(pv)) body.querySelector("#pp").value = pv; else body.querySelector("#pn").value = pv; go(); }
   };
 
   T.payload = function (pre, body, out) {

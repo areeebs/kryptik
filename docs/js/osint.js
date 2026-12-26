@@ -200,7 +200,7 @@
   var TOOLS = [
     ["asn", "ASN and network", "network"], ["dnsbl", "Blocklist check", "network"], ["netcheck", "Tor, VPN and cloud check", "network"], ["rdns", "Reverse DNS", "network"], ["cidr", "CIDR calculator", "network"],
     ["report", "Exposure report", "domains"], ["subs", "Subdomains", "domains"], ["certs", "Certificates", "domains"], ["rdap", "Registration", "domains"], ["dnsq", "DNS lookup", "domains"], ["dnssec", "DNS health", "domains"], ["dangling", "Dangling DNS", "domains"], ["mailsec", "Email security", "domains"],
-    ["email", "Email checker", "people"], ["headers", "Email headers", "people"], ["username", "Username search", "people"], ["phone", "Phone number", "people"],
+    ["person", "Find a person by name", "people"], ["email", "Email checker", "people"], ["headers", "Email headers", "people"], ["username", "Username search", "people"], ["phone", "Phone number", "people"],
     ["extract", "IOC extractor", "files"], ["decode", "Decoder", "files"], ["payload", "Payload checker", "files"], ["urlx", "URL analyzer", "files"], ["hash", "File and text hash", "files"], ["defang", "Defang and refang", "files"], ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"],
     ["breaches", "Breach explorer", "breach"], ["pwd", "Password check", "breach"],
     ["brand", "Brand watch", "brand"], ["watch", "Daily watch", "brand"],
@@ -209,11 +209,26 @@
   ];
   var OLD = ["report", "brand", "secrets", "watch"];
   function groupOf(t) { var m = TOOLS.filter(function (x) { return x[0] === t; })[0]; return m ? m[2] : "domains"; }
+  /* The first screen of the toolkit: pick what you want to find out, not a tool name. */
+  var START = [
+    ["Find a person", "Start with what you know: a name, a username, an email address or a phone number.", [["person", "Find a person by name", "One form for a name, username, email, phone and place, with filters by platform"], ["username", "Username search", "Is this handle used on other sites? Real answers on 8 sites, links to hundreds more"], ["email", "Email checker", "Is the address real, has it leaked, does it have a public profile"], ["phone", "Phone number", "Which country it is from, and where to look for it"]]],
+    ["Check a website or company", "See what a domain shows to the world and where it is weak.", [["report", "Exposure report", "One page that grades a domain from public checks"], ["subs", "Subdomains", "The hidden addresses a company runs"], ["certs", "Certificates", "Every security certificate ever issued for it"], ["rdap", "Registration", "Who registered it and when"], ["mailsec", "Email security", "Can someone send mail pretending to be this domain"], ["dnssec", "DNS health", "Are the basic DNS protections in place"], ["dnsq", "DNS lookup", "Read any DNS record of a domain"], ["dangling", "Dangling DNS", "Find old records that could be taken over"]]],
+    ["Check an IP address", "Who owns it, where it is, and whether it is on a blocklist.", [["asn", "ASN and network", "The owner and the network it belongs to"], ["netcheck", "Tor, VPN and cloud check", "Is it a Tor exit, a VPN or a cloud server"], ["dnsbl", "Blocklist check", "Is it on spam blocklists"], ["rdns", "Reverse DNS", "The name it announces"], ["cidr", "CIDR calculator", "Work out the range of a network block"]]],
+    ["Check a link, file or text", "Paste something suspicious and see what is inside.", [["urlx", "URL analyzer", "Take a link apart without visiting it"], ["payload", "Payload checker", "Unpack encoded scripts and flag known malicious patterns"], ["hash", "File and text hash", "Get the SHA fingerprint of a file or text"], ["extract", "IOC extractor", "Pull addresses, links and hashes out of a report"], ["secrets", "Secret finder", "Find passwords and keys left in text"], ["decode", "Decoder", "Base64, URL, hex and more"], ["headers", "Email headers", "Read where a suspicious email really came from"], ["defang", "Defang and refang", "Make a link safe to share, or clickable again"], ["exif", "Photo metadata", "See the hidden details inside a photo, such as where it was taken"]]],
+    ["Check a leak or password", "Has something been exposed in a breach?", [["breaches", "Breach explorer", "Search known breaches by company"], ["pwd", "Password check", "Has this password leaked, without sending it anywhere"], ["email", "Email checker", "Which breaches include this address"]]],
+    ["Look up a weakness", "Find out how serious a vulnerability is and whether it is being used.", [["cve", "CVE lookup", "Severity, exploit chance and whether CISA says it is exploited"]]],
+    ["Watch your own brand", "Keep an eye on a domain you own.", [["brand", "Brand watch", "Look alike domains that could be used against you"], ["watch", "Daily watch", "Rechecks your domains every time you open KRYPTIK"], ["dorks", "Search dork builder", "Searches that find your own exposed files"], ["wayback", "Website history", "What a site looked like in the past"]]]
+  ];
+  function startPage(ctx) {
+    ctx.view.innerHTML = '<div class="ph"><h1>OSINT</h1><p>Pick what you want to find out. Every tool runs in your browser and uses free public sources. Tools that ask another website say so before you press the button.</p></div>' +
+      '<div class="grid g2 osint-start">' + START.map(function (b) { return '<div class="card"><header><h2>' + esc(b[0]) + '</h2></header><p class="muted" style="margin:0 0 10px">' + esc(b[1]) + "</p>" + b[2].map(function (t) { return '<div class="rule"><a href="#/osint/' + t[0] + '"><b>' + esc(t[1]) + '</b></a><span class="muted">' + esc(t[2]) + "</span></div>"; }).join("") + "</div>"; }).join("") + "</div>";
+  }
   function render(arg, ctx) {
+    if (!String(arg || "").trim()) return startPage(ctx);
     var parts = String(arg || "").split("/"), tab = TOOLS.some(function (x) { return x[0] === parts[0]; }) ? parts[0] : "report", pre = parts.slice(1).join("/");
     var TABS = TOOLS.filter(function (x) { return x[2] === groupOf(tab); });
     ctx.view.innerHTML = '<div class="ph"><h1>OSINT</h1><p>Find what is exposed about a domain or brand from free public sources, and check text for leaked secrets. Everything runs in your browser.</p></div>' +
-      '<div class="tags" style="margin-bottom:14px">' + TABS.map(function (t) { return '<a class="pill' + (t[0] === tab ? " on" : "") + '" href="#/osint/' + t[0] + '">' + t[1] + "</a>"; }).join("") + '</div><div id="os-body"></div><div id="os-out" class="mt"></div>';
+      '<div class="tags" style="margin-bottom:14px"><a class="pill" href="#/osint">All tasks</a>' + TABS.map(function (t) { return '<a class="pill' + (t[0] === tab ? " on" : "") + '" href="#/osint/' + t[0] + '">' + t[1] + "</a>"; }).join("") + '</div><div id="os-body"></div><div id="os-out" class="mt"></div>';
     var body = document.getElementById("os-body"), out = document.getElementById("os-out");
     function form(label, btn, note) { body.innerHTML = '<div class="card"><form id="osf" class="sub"><label class="sr" for="osd">' + label + '</label><input id="osd" placeholder="' + label + '" value="' + esc(pre) + '" required><button class="btn pri" type="submit">' + btn + '</button></form><p class="muted">' + note + "</p></div>"; }
     var last = null, isNew = OLD.indexOf(tab) < 0;

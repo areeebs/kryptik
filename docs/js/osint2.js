@@ -57,7 +57,7 @@
       h().certrows(d).then(function (j) {
         var seen = {}, l = j.filter(function (c) { var k = c.serial_number; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return a.not_before < b.not_before ? 1 : -1; });
         var soon = l.filter(function (c) { var dd = (Date.parse(c.not_after) - Date.now()) / 864e5; return dd > 0 && dd < 30; }).length;
-        out.innerHTML = card(l.length + " certificates", (soon ? '<p><span class="sev high">' + soon + " expire within 30 days</span></p>" : "") + l.slice(0, 60).map(function (c) { return '<div class="rule"><b style="word-break:break-all">' + esc(String(c.name_value).split("\n")[0]) + '</b><span class="muted">' + esc(fmtDate(c.not_before)) + " to " + esc(fmtDate(c.not_after)) + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc((c.issuer_name || "").replace(/^.*O=([^,]+).*$/, "$1")) + "</span></div>"; }).join("") + (l.length > 60 ? '<p class="muted">Showing the newest 60.</p>' : ""));
+        out.innerHTML = card(l.length + " certificates", (!l.length ? '<p class="muted">None listed under this exact name. Sites hosted on a shared service (like github.io or a CDN) use one wildcard certificate for the whole service, so a single site may not appear. Try the parent domain, for example github.io.</p>' : "") + (soon ? '<p><span class="sev high">' + soon + " expire within 30 days</span></p>" : "") + l.slice(0, 60).map(function (c) { return '<div class="rule"><b style="word-break:break-all">' + esc(String(c.name_value).split("\n")[0]) + '</b><span class="muted">' + esc(fmtDate(c.not_before)) + " to " + esc(fmtDate(c.not_after)) + '</span><span class="muted" style="flex:1 1 100%;order:3;font-weight:400">' + esc((c.issuer_name || "").replace(/^.*O=([^,]+).*$/, "$1")) + "</span></div>"; }).join("") + (l.length > 60 ? '<p class="muted">Showing the newest 60.</p>' : ""));
       }).catch(function () { out.innerHTML = card("Certificates", '<p class="muted">The certificate service (crt.sh) is busy or down right now. Try again in a few minutes.</p>'); });
     });
   };
@@ -116,6 +116,56 @@
     });
   }
   function xonNote() { return '<p class="muted" style="margin-top:8px">Names only, no passwords. Data from <a href="https://xposedornot.com" target="_blank" rel="noopener noreferrer">XposedOrNot</a>. The address was sent to them when you pressed the button.</p>'; }
+  /* Small MD5, needed only to look up a Gravatar (Gravatar addresses profiles by the MD5 of the email). Not used for security. */
+  function md5(str) {
+    function rl(n, c) { return (n << c) | (n >>> (32 - c)); }
+    function add(x, y) { var l = (x & 0xFFFF) + (y & 0xFFFF), m = (x >> 16) + (y >> 16) + (l >> 16); return (m << 16) | (l & 0xFFFF); }
+    function cmn(q, a, b, x, s, t) { return add(rl(add(add(a, q), add(x, t)), s), b); }
+    function ff(a, b, c, d, x, s, t) { return cmn((b & c) | (~b & d), a, b, x, s, t); } function gg(a, b, c, d, x, s, t) { return cmn((b & d) | (c & ~d), a, b, x, s, t); }
+    function hh(a, b, c, d, x, s, t) { return cmn(b ^ c ^ d, a, b, x, s, t); } function ii(a, b, c, d, x, s, t) { return cmn(c ^ (b | ~d), a, b, x, s, t); }
+    var bytes = unescape(encodeURIComponent(str)), n = bytes.length, w = [], i;
+    for (i = 0; i < n; i++) w[i >> 2] |= bytes.charCodeAt(i) << ((i % 4) * 8);
+    w[n >> 2] |= 0x80 << ((n % 4) * 8); w[(((n + 8) >> 6) + 1) * 16 - 2] = n * 8;
+    var a = 1732584193, b = -271733879, c = -1732584194, d = 271733878;
+    for (i = 0; i < w.length; i += 16) {
+      var oa = a, ob = b, oc = c, od = d;
+      a = ff(a, b, c, d, w[i], 7, -680876936); d = ff(d, a, b, c, w[i + 1], 12, -389564586); c = ff(c, d, a, b, w[i + 2], 17, 606105819); b = ff(b, c, d, a, w[i + 3], 22, -1044525330);
+      a = ff(a, b, c, d, w[i + 4], 7, -176418897); d = ff(d, a, b, c, w[i + 5], 12, 1200080426); c = ff(c, d, a, b, w[i + 6], 17, -1473231341); b = ff(b, c, d, a, w[i + 7], 22, -45705983);
+      a = ff(a, b, c, d, w[i + 8], 7, 1770035416); d = ff(d, a, b, c, w[i + 9], 12, -1958414417); c = ff(c, d, a, b, w[i + 10], 17, -42063); b = ff(b, c, d, a, w[i + 11], 22, -1990404162);
+      a = ff(a, b, c, d, w[i + 12], 7, 1804603682); d = ff(d, a, b, c, w[i + 13], 12, -40341101); c = ff(c, d, a, b, w[i + 14], 17, -1502002290); b = ff(b, c, d, a, w[i + 15], 22, 1236535329);
+      a = gg(a, b, c, d, w[i + 1], 5, -165796510); d = gg(d, a, b, c, w[i + 6], 9, -1069501632); c = gg(c, d, a, b, w[i + 11], 14, 643717713); b = gg(b, c, d, a, w[i], 20, -373897302);
+      a = gg(a, b, c, d, w[i + 5], 5, -701558691); d = gg(d, a, b, c, w[i + 10], 9, 38016083); c = gg(c, d, a, b, w[i + 15], 14, -660478335); b = gg(b, c, d, a, w[i + 4], 20, -405537848);
+      a = gg(a, b, c, d, w[i + 9], 5, 568446438); d = gg(d, a, b, c, w[i + 14], 9, -1019803690); c = gg(c, d, a, b, w[i + 3], 14, -187363961); b = gg(b, c, d, a, w[i + 8], 20, 1163531501);
+      a = gg(a, b, c, d, w[i + 13], 5, -1444681467); d = gg(d, a, b, c, w[i + 2], 9, -51403784); c = gg(c, d, a, b, w[i + 7], 14, 1735328473); b = gg(b, c, d, a, w[i + 12], 20, -1926607734);
+      a = hh(a, b, c, d, w[i + 5], 4, -378558); d = hh(d, a, b, c, w[i + 8], 11, -2022574463); c = hh(c, d, a, b, w[i + 11], 16, 1839030562); b = hh(b, c, d, a, w[i + 14], 23, -35309556);
+      a = hh(a, b, c, d, w[i + 1], 4, -1530992060); d = hh(d, a, b, c, w[i + 4], 11, 1272893353); c = hh(c, d, a, b, w[i + 7], 16, -155497632); b = hh(b, c, d, a, w[i + 10], 23, -1094730640);
+      a = hh(a, b, c, d, w[i + 13], 4, 681279174); d = hh(d, a, b, c, w[i], 11, -358537222); c = hh(c, d, a, b, w[i + 3], 16, -722521979); b = hh(b, c, d, a, w[i + 6], 23, 76029189);
+      a = hh(a, b, c, d, w[i + 9], 4, -640364487); d = hh(d, a, b, c, w[i + 12], 11, -421815835); c = hh(c, d, a, b, w[i + 15], 16, 530742520); b = hh(b, c, d, a, w[i + 2], 23, -995338651);
+      a = ii(a, b, c, d, w[i], 6, -198630844); d = ii(d, a, b, c, w[i + 7], 10, 1126891415); c = ii(c, d, a, b, w[i + 14], 15, -1416354905); b = ii(b, c, d, a, w[i + 5], 21, -57434055);
+      a = ii(a, b, c, d, w[i + 12], 6, 1700485571); d = ii(d, a, b, c, w[i + 3], 10, -1894986606); c = ii(c, d, a, b, w[i + 10], 15, -1051523); b = ii(b, c, d, a, w[i + 1], 21, -2054922799);
+      a = ii(a, b, c, d, w[i + 8], 6, 1873313359); d = ii(d, a, b, c, w[i + 15], 10, -30611744); c = ii(c, d, a, b, w[i + 6], 15, -1560198380); b = ii(b, c, d, a, w[i + 13], 21, 1309151649);
+      a = ii(a, b, c, d, w[i + 4], 6, -145523070); d = ii(d, a, b, c, w[i + 11], 10, -1120210379); c = ii(c, d, a, b, w[i + 2], 15, 718787259); b = ii(b, c, d, a, w[i + 9], 21, -343485551);
+      a = add(a, oa); b = add(b, ob); c = add(c, oc); d = add(d, od);
+    }
+    return [a, b, c, d].map(function (x) { var o = ""; for (var j = 0; j < 4; j++) o += ("0" + ((x >> (j * 8)) & 255).toString(16)).slice(-2); return o; }).join("");
+  }
+  /* Where an address shows up in public: a Gravatar profile, and GitHub users who list it. Sent only when the check runs. */
+  function publicTraces(addr, out) {
+    var box = document.createElement("div"); box.className = "card mt";
+    box.innerHTML = '<header><h2>Where this address shows up in public</h2><span class="muted">asked now</span></header><div class="rule" id="pt-g"><b>Gravatar profile</b><span class="muted">checking…</span></div><div class="rule" id="pt-h"><b>GitHub users who list it</b><span class="muted">checking…</span></div>' +
+      '<div class="rule"><b>Search the web</b><a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + encodeURIComponent('"' + addr + '"') + '">Google the exact address</a></div>' +
+      '<p class="muted" style="margin-top:8px">A person only shows up here if they chose to make the address public. Not being found does not mean the mailbox does not exist.</p>';
+    out.appendChild(box);
+    var hash = md5(addr);
+    h().timed("https://en.gravatar.com/" + hash + ".json", 9000).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var e = j && j.entry && j.entry[0], el = box.querySelector("#pt-g"); if (!el) return;
+      el.innerHTML = '<b>Gravatar profile</b>' + (e ? '<span><img alt="" width="36" height="36" style="border-radius:50%;vertical-align:middle;margin-right:8px" src="https://gravatar.com/avatar/' + hash + '?s=72"> ' + esc(e.displayName || e.preferredUsername || "profile") + '</span><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(window.safeUrl(e.profileUrl || "https://gravatar.com/" + hash)) + '">Open</a>' : '<span class="pill">none found</span>');
+    }).catch(function () { var el = box.querySelector("#pt-g"); if (el) el.innerHTML = '<b>Gravatar profile</b><span class="pill">could not check</span>'; });
+    h().timed("https://api.github.com/search/users?q=" + encodeURIComponent(addr) + "+in:email&per_page=5", 9000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var el = box.querySelector("#pt-h"); if (!el) return; var it = (j && j.items) || [];
+      el.innerHTML = '<b>GitHub users who list it</b>' + (it.length ? '<span>' + it.map(function (x) { return '<a href="' + esc(window.safeUrl(x.html_url)) + '" target="_blank" rel="noopener noreferrer">' + esc(x.login) + "</a>"; }).join(", ") + "</span>" : '<span class="pill">none found</span>');
+    }).catch(function () { var el = box.querySelector("#pt-h"); if (el) el.innerHTML = '<b>GitHub users who list it</b><span class="pill">could not check</span>'; });
+  }
   TOOLS.email = function (pre, body, out) {
     body.innerHTML = fld("t", "Email address", "name@company.com", "Check address", "Checks the address and its domain. It does not tell you whether the mailbox exists or whether it appeared in a breach. Have I Been Pwned needs a paid key for a per-address check, so use their link below, or the free button that asks XposedOrNot instead.");
     run(body, pre, function (v) {
@@ -134,7 +184,7 @@
         out.innerHTML = card(esc(v), kv([["Domain", m[2]], ["Mail servers", mx.join(", ") || "none"], ["Type", FREE.indexOf(m[2]) >= 0 ? "Free consumer mailbox" : DISP.indexOf(m[2]) >= 0 ? "Disposable" : "Company or custom domain"], ["Domain registered", rd ? fmtDate(rd.created) + (age != null ? " (" + age + " days ago)" : "") : "unknown"], ["Registrar", rd ? rd.registrar || "" : ""], ["SPF", spf ? "present" : "missing"], ["DMARC", dm ? "present" : "missing"]]) +
           (flags.length ? '<h4 style="margin:14px 0 6px">Things to notice</h4>' + flags.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted" style="margin-top:12px">Nothing unusual about the domain.</p>') +
           '<p style="margin-top:14px"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://haveibeenpwned.com/account/' + encodeURIComponent(v) + '">Check this address on Have I Been Pwned</a> <button class="btn pri" data-xon type="button">Check breaches free</button></p><div id="xon"></div>');
-        var xb = out.querySelector("[data-xon]"); if (xb) xb.onclick = function () { xon(v, out.querySelector("#xon"), xb); };
+        var xb = out.querySelector("[data-xon]"); if (xb) xb.onclick = function () { xon(v, out.querySelector("#xon"), xb); }; publicTraces(v, out);
       });
     });
   };
@@ -158,13 +208,22 @@
         (ips.length ? card("Public IP addresses in the route", '<div class="tags">' + ips.map(function (ip) { return '<a class="pill" href="#/lookup/' + esc(ip) + '">' + esc(ip) + "</a>"; }).join("") + "</div>", "click to look up") : "");
     };
   };
-  var CC = "1:United States, Canada and other +1 regions,7:Russia or Kazakhstan,20:Egypt,27:South Africa,30:Greece,31:Netherlands,32:Belgium,33:France,34:Spain,36:Hungary,39:Italy,40:Romania,41:Switzerland,43:Austria,44:United Kingdom,45:Denmark,46:Sweden,47:Norway,48:Poland,49:Germany,51:Peru,52:Mexico,53:Cuba,54:Argentina,55:Brazil,56:Chile,57:Colombia,58:Venezuela,60:Malaysia,61:Australia,62:Indonesia,63:Philippines,64:New Zealand,65:Singapore,66:Thailand,81:Japan,82:South Korea,84:Vietnam,86:China,90:Turkey,91:India,92:Pakistan,93:Afghanistan,94:Sri Lanka,95:Myanmar,98:Iran,212:Morocco,213:Algeria,216:Tunisia,218:Libya,221:Senegal,233:Ghana,234:Nigeria,249:Sudan,251:Ethiopia,254:Kenya,255:Tanzania,256:Uganda,260:Zambia,263:Zimbabwe,351:Portugal,352:Luxembourg,353:Ireland,354:Iceland,358:Finland,359:Bulgaria,370:Lithuania,371:Latvia,372:Estonia,380:Ukraine,381:Serbia,385:Croatia,386:Slovenia,420:Czechia,421:Slovakia,852:Hong Kong,853:Macau,855:Cambodia,880:Bangladesh,886:Taiwan,960:Maldives,961:Lebanon,962:Jordan,963:Syria,964:Iraq,965:Kuwait,966:Saudi Arabia,967:Yemen,968:Oman,971:United Arab Emirates,972:Israel,973:Bahrain,974:Qatar,975:Bhutan,976:Mongolia,977:Nepal,992:Tajikistan,993:Turkmenistan,994:Azerbaijan,995:Georgia,996:Kyrgyzstan,998:Uzbekistan".split(",").reduce(function (o, x) { var i = x.indexOf(":"); o[x.slice(0, i)] = x.slice(i + 1); return o; }, {});
+  var CC = "1:United States or Canada (and other +1 regions),7:Russia or Kazakhstan,20:Egypt,27:South Africa,30:Greece,31:Netherlands,32:Belgium,33:France,34:Spain,36:Hungary,39:Italy,40:Romania,41:Switzerland,43:Austria,44:United Kingdom,45:Denmark,46:Sweden,47:Norway,48:Poland,49:Germany,51:Peru,52:Mexico,53:Cuba,54:Argentina,55:Brazil,56:Chile,57:Colombia,58:Venezuela,60:Malaysia,61:Australia,62:Indonesia,63:Philippines,64:New Zealand,65:Singapore,66:Thailand,81:Japan,82:South Korea,84:Vietnam,86:China,90:Turkey,91:India,92:Pakistan,93:Afghanistan,94:Sri Lanka,95:Myanmar,98:Iran,212:Morocco,213:Algeria,216:Tunisia,218:Libya,221:Senegal,233:Ghana,234:Nigeria,249:Sudan,251:Ethiopia,254:Kenya,255:Tanzania,256:Uganda,260:Zambia,263:Zimbabwe,351:Portugal,352:Luxembourg,353:Ireland,354:Iceland,358:Finland,359:Bulgaria,370:Lithuania,371:Latvia,372:Estonia,380:Ukraine,381:Serbia,385:Croatia,386:Slovenia,420:Czechia,421:Slovakia,852:Hong Kong,853:Macau,855:Cambodia,880:Bangladesh,886:Taiwan,960:Maldives,961:Lebanon,962:Jordan,963:Syria,964:Iraq,965:Kuwait,966:Saudi Arabia,967:Yemen,968:Oman,971:United Arab Emirates,972:Israel,973:Bahrain,974:Qatar,975:Bhutan,976:Mongolia,977:Nepal,992:Tajikistan,993:Turkmenistan,994:Azerbaijan,995:Georgia,996:Kyrgyzstan,998:Uzbekistan".split(",").reduce(function (o, x) { var i = x.indexOf(":"); o[x.slice(0, i)] = x.slice(i + 1); return o; }, {});
+  /* Where to look for a number. The links open on click; nothing is sent from here. */
+  function phoneLinks(digits) {
+    var plus = "+" + digits, q = encodeURIComponent, g = function (t) { return "https://www.google.com/search?q=" + q(t); };
+    var rows = [["WhatsApp", "https://wa.me/" + digits, "Opens a chat with this number if it has WhatsApp"], ["Telegram", "https://t.me/+" + digits, "Opens the number on Telegram if it is registered"], ["Google, exact number", g('"' + plus + '"'), "Pages that list this number"], ["Google, with spaces removed", g('"' + digits + '"'), "Same number written without the plus"], ["Facebook", "https://www.facebook.com/search/top/?q=" + q(plus), "Public posts and pages that mention it"]];
+    return '<div class="card mt"><header><h2>Where to look for this number</h2></header>' + rows.map(function (r) { return '<div class="rule"><b>' + esc(r[0]) + '</b><span class="muted">' + esc(r[2]) + '</span><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(window.safeUrl(r[1])) + '">Open</a></div>'; }).join("") + '<p class="muted" style="margin-top:8px">Nothing is sent from KRYPTIK. Each link opens that site in a new tab when you click it. Apps and sites may ask you to sign in.</p></div>';
+  }
   TOOLS.phone = function (pre, body, out) {
     body.innerHTML = fld("t", "Phone number", "+971 50 123 4567", "Analyse number", "Works out the country from the calling code and checks the length. It cannot tell you who owns a number or whether it is a mobile or a landline.");
+    var sub = body.querySelector("form.sub"), btn = sub && sub.querySelector("button");
+    if (sub && btn) { var sel = document.createElement("select"); sel.id = "ph-cc"; sel.setAttribute("aria-label", "Country, if the number has no plus"); sel.innerHTML = '<option value="">Number starts with +</option>' + [["971", "United Arab Emirates +971"], ["94", "Sri Lanka +94"], ["91", "India +91"], ["92", "Pakistan +92"], ["966", "Saudi Arabia +966"], ["44", "United Kingdom +44"], ["1", "United States or Canada +1"], ["61", "Australia +61"], ["49", "Germany +49"], ["33", "France +33"], ["86", "China +86"], ["81", "Japan +81"], ["7", "Russia +7"], ["55", "Brazil +55"], ["234", "Nigeria +234"], ["27", "South Africa +27"], ["90", "Turkey +90"], ["20", "Egypt +20"]].map(function (c) { return '<option value="' + c[0] + '">' + c[1] + "</option>"; }).join(""); sub.insertBefore(sel, btn); }
     run(body, pre, function (v) {
-      var raw = String(v).trim(), digits = raw.replace(/\D/g, ""), plus = raw.charAt(0) === "+" || raw.slice(0, 2) === "00";
+      var raw = String(v).trim(), digits = raw.replace(/\D/g, ""), plus = raw.charAt(0) === "+" || raw.slice(0, 2) === "00", cc = body.querySelector("#ph-cc") && body.querySelector("#ph-cc").value;
       if (raw.slice(0, 2) === "00") digits = digits.slice(2);
-      if (!plus) return out.innerHTML = card("Phone", '<div class="empty">Start the number with + and the country code, such as +61 for Australia.</div>');
+      if (!plus && cc) { digits = cc + digits.replace(/^0+/, ""); plus = true; }
+      if (!plus) return out.innerHTML = card("Phone", '<div class="empty">Start the number with + and the country code, such as +971 for the UAE, or pick the country from the list.</div>');
       var code = ""; for (var n = 3; n >= 1; n--) if (CC[digits.slice(0, n)]) { code = digits.slice(0, n); break; }
       var rest = digits.slice(code.length), notes = [];
       if (!code) notes.push(["high", "The calling code is not one this tool knows."]);
@@ -172,13 +231,13 @@
       if (/^(\d)\1{6,}$/.test(rest)) notes.push(["medium", "A run of repeated digits, typical of fake numbers."]);
       if (/^(0123456|1234567|9876543)/.test(rest)) notes.push(["medium", "A simple sequence, often a placeholder."]);
       if (["1", "7"].indexOf(code) >= 0) notes.push(["low", "This code is shared by several countries, so the country cannot be named from it."]);
-      out.innerHTML = card("Phone number", kv([["International format", "+" + digits], ["Calling code", code ? "+" + code : "unknown"], ["Country or region", CC[code] || "unknown"], ["Digits after the code", rest.length]]) + (notes.length ? '<h4 style="margin:14px 0 6px">Things to notice</h4>' + notes.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted" style="margin-top:12px">The length and code look plausible.</p>'));
+      out.innerHTML = card("Phone number", kv([["International format", "+" + digits], ["Calling code", code ? "+" + code : "unknown"], ["Country or region", CC[code] || "unknown"], ["Digits after the code", rest.length]]) + (notes.length ? '<h4 style="margin:14px 0 6px">Things to notice</h4>' + notes.map(function (f) { return '<div class="rule"><span class="sev ' + (f[0] === "high" ? "critical" : f[0]) + '">' + f[0] + "</span><span>" + esc(f[1]) + "</span></div>"; }).join("") : '<p class="muted" style="margin-top:12px">The length and code look plausible.</p>')) + phoneLinks(digits);
     });
   };
 
   /* ---- breaches ---- */
   TOOLS.breaches = function (pre, body, out) {
-    body.innerHTML = '<div class="card"><div class="filters"><input id="q" placeholder="Search by name or domain" value="' + esc(pre || "") + '" style="flex:1"><select id="cl"><option value="">Any data type</option></select><select id="so"><option value="d">Newest first</option><option value="n">Most accounts first</option></select></div><p class="muted">The public Have I Been Pwned catalogue of known breaches. It lists breaches of services, not individual people.</p></div>';
+    body.innerHTML = '<div class="card"><div class="filters"><input id="q" placeholder="Search by name or domain" value="' + esc(pre || "") + '" style="flex:1"><select id="cl"><option value="">Any data type</option></select><select id="so"><option value="d">Newest first</option><option value="n">Most accounts first</option></select></div><p class="muted">Known breaches of services, not of individual people.</p></div><p class="muted" style="font-size:12px;margin:8px 0 0">Breach data: <a href="https://haveibeenpwned.com" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>, CC BY 4.0.</p>';
     out.innerHTML = card("Breaches", '<p class="muted">Loading the catalogue…</p>');
     h().breaches().then(function (all) {
       if (!all) return out.innerHTML = card("Breaches", '<p class="muted">The catalogue did not load. Try again in a minute.</p>');
@@ -290,5 +349,5 @@
     f.onsubmit = function (e) { e.preventDefault(); fn(inp.value); };
     if (pre) { inp.value = pre; fn(pre); }
   }
-  G.Osint2 = { u: { fld: fld, area: area, kv: kv, card: card, copyBtn: copyBtn, run: run, download: download, dnsRaw: dnsRaw }, run: function (tool, pre, body, out, ctx) { bind(body.parentNode); bind(out); var f = TOOLS[tool] || (G.Osint3 && G.Osint3.tools[tool]); if (f) f(pre, body, out, ctx); } };
+  G.Osint2 = { md5: md5, publicTraces: publicTraces, phoneLinks: phoneLinks, phoneCountry: function (digits) { for (var n = 3; n >= 1; n--) if (CC[digits.slice(0, n)]) return { code: digits.slice(0, n), country: CC[digits.slice(0, n)] }; return null; }, u: { fld: fld, area: area, kv: kv, card: card, copyBtn: copyBtn, run: run, download: download, dnsRaw: dnsRaw }, run: function (tool, pre, body, out, ctx) { bind(body.parentNode); bind(out); var f = TOOLS[tool] || (G.Osint3 && G.Osint3.tools[tool]); if (f) f(pre, body, out, ctx); } };
 })();

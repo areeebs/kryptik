@@ -865,3 +865,23 @@ body.mini .godark{margin:8px 0 4px;padding:9px 0}
 @keyframes au3{to{transform:translate(28vw,-30vh) scale(1.2)}}
 @keyframes au4{to{transform:translate(-34vw,-26vh) scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.lg-aurora i{animation:none}}
+
+/* threat feed: a few main sources, the rest in a drop down */
+#f-s select.pill{cursor:pointer;font:inherit;color:var(--dim);background:rgba(255,255,255,.02);padding:8px 12px;border:1px solid var(--line2);max-width:260px}
+#f-s select.pill.on{color:#fff;background:var(--y);border-color:var(--y)}
+#f-s select.pill option,#f-s select.pill optgroup{background:#14080d;color:#eee}
+
+/* right to left: the menu sits on the right, so its round collapse button goes on the left edge where it stays on screen */
+html[dir=rtl] .collapse{right:auto;left:-13px;transform:scaleX(-1)}
+html[dir=rtl] body.mini .collapse{transform:scaleX(-1) rotate(180deg)}
+
+/* OSINT start page: one tool per line, name first, then what it does */
+.osint-start .rule{display:block;padding:9px 0}
+.osint-start .rule a{display:inline-block}
+.osint-start .rule b{color:var(--y);font-weight:600}
+.osint-start .rule a:hover b{text-decoration:underline}
+.osint-start .rule .muted{display:block;margin-top:2px;font-size:13px}
+
+/* Find a person form */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.pgrid input,.pgrid select{width:100%}

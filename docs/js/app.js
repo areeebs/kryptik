@@ -167,7 +167,7 @@
     var s1 = $("#lg-step1"), s2 = $("#lg-step2");
     $("#enterk").onclick = function () { s1.hidden = true; s2.hidden = false; $("#login").classList.add("step2"); setTimeout(function () { var n = $("#lg-name"); if (n) n.focus(); }, 60); };
     $("#lg-back").onclick = function () { s2.hidden = true; s1.hidden = false; $("#login").classList.remove("step2"); };
-    var gd = $("#godark"), ld = $("#leavedark"); if (gd) gd.onclick = function () { location.hash = "#/osint/report"; }; if (ld) ld.onclick = function () { location.hash = "#/overview"; };
+    var gd = $("#godark"), ld = $("#leavedark"); if (gd) gd.onclick = function () { location.hash = "#/osint"; }; if (ld) ld.onclick = function () { location.hash = "#/overview"; };
     $("#guest").onclick = function () { enter({ name: "Guest", provider: "guest" }); };
     $("#lg-form").onsubmit = function (e) { e.preventDefault(); var nm = $("#lg-name").value.trim().slice(0, 40); if (nm) enter({ name: nm, provider: "local" }); };
     var note = $("#g-note");
@@ -218,7 +218,7 @@
     cur = v;
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.r === v); });
     var og = v === "osint" && window.Osint ? Osint.groupOf(arg.split("/")[0]) : "";
-    if (window.Ops) { Ops.sync(v === "osint"); if (v === "osint") Ops.mark(arg.split("/")[0] || "report"); }
+    if (window.Ops) { Ops.sync(v === "osint"); if (v === "osint") Ops.mark(arg.split("/")[0] || "start"); }
     $("#side").classList.remove("open");
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     view.onclick = view.onchange = view.oninput = view.onmousemove = view.ondragover = view.ondragleave = view.ondrop = null; // a page never inherits the last page's handlers
@@ -319,6 +319,24 @@
   function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; }
 
   /* ---------- FEED ---------- */
+  /* Topics: a story can be about more than one. Read from the headline and excerpt, so they can be wrong. */
+  var TOPICS = [
+    ["Vulnerabilities", /cve-\d|vulnerabilit|zero[- ]day|0-day|exploit|patch|\brce\b|remote code execution|privilege escalation|security flaw|\bflaw\b|security update|advisory/],
+    ["Malware", /malware|trojan|backdoor|botnet|infostealer|stealer|\bloader\b|\brat\b|spyware|rootkit|\bworm\b|wiper|\bmalicious (app|file|package)|banking trojan|payload/],
+    ["Ransomware", /ransomware|ransom |extortion|leak site|lockbit|akira|qilin|play ransomware|encrypt(s|ed) (files|systems)/],
+    ["Phishing and fraud", /phish|scam|fraud|smishing|vishing|business email compromise|\bbec\b|social engineering|fake (app|site|website|login)|credential (theft|harvest)/],
+    ["Data breaches", /data breach|\bbreach|leaked|\bleak\b|exposed (data|database|records)|stolen data|records (stolen|exposed)|data theft|hacked/],
+    ["State backed attacks", /\bapt\b|state[- ]sponsored|state[- ]backed|nation[- ]state|espionage|china[- ]nexus|russia[- ]linked|north korea|iran(ian)?[- ]|lazarus|cyber ?espionage/],
+    ["Supply chain", /supply chain|\bnpm\b|pypi|\bpackage(s)?\b.*(malicious|compromis)|dependency|open[- ]source (package|library)|github action|software update (hijack|compromis)/]
+  ];
+  function topicsOf(n) {
+    if (n._tp) return n._tp;
+    var t = ((n.t || "") + " " + (n.x || "") + " " + (n.c || []).join(" ")).toLowerCase(), out = [];
+    TOPICS.forEach(function (r) { if (r[1].test(t)) out.push(r[0]); });
+    if ((n.a || []).length && out.indexOf("State backed attacks") < 0 && !out.length) out.push("State backed attacks");
+    return (n._tp = out);
+  }
+  var MAIN_SRC = ["thn", "bleeping", "krebs", "darkreading", "securityweek", "cisa"];
   /* Watchlist: words you care about (an actor, a vendor, a product, a CVE). Stored in this browser only. */
   function wlGet() { try { var a = JSON.parse(localStorage.getItem("kryptik_names") || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string" && x; }).slice(0, 30) : []; } catch (e) { return []; } }
   function wlSet(a) { try { localStorage.setItem("kryptik_names", JSON.stringify(a.slice(0, 30))); } catch (e) { } }
@@ -338,17 +356,21 @@
     $("#wl-tags").onclick = function (e) { var b = e.target.closest("[data-rm]"); if (!b) return; var t = wlGet(); t.splice(+b.getAttribute("data-rm"), 1); wlSet(t); $("#wl").outerHTML = watchCard(); watchBind(); };
   }
   function feed() {
-    var items = D.news.items || [], st = { g: "all", s: "all", q: "", n: 40, co: "", ind: "" };
+    var items = D.news.items || [], st = { g: "all", s: "all", q: "", n: 40, co: "", ind: "", tp: "" };
+    function topicOpts() { var c = {}; items.forEach(function (n) { topicsOf(n).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return TOPICS.filter(function (t) { return c[t[0]]; }).map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[0]) + " (" + c[t[0]] + ")</option>"; }).join(""); }
     function opts(key) { var c = {}; items.forEach(function (n) { (n[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return Object.keys(c).sort(function (x, y) { return c[y] - c[x]; }).map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + " (" + c[x] + ")</option>"; }).join(""); }
     view.innerHTML = '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every hour.</p></div>' + watchCard() +
-      '<div class="filters mt"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
+      '<div class="filters mt"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><select id="f-tp" aria-label="Topic"><option value="">Any topic</option>' + topicOpts() + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
     function draw() {
       var groups = ["all", "News", "Threat intel", "Advisories"];
       $("#f-g").innerHTML = groups.map(function (g) { return '<button class="pill' + (st.g === g ? " on" : "") + '" data-g="' + g + '">' + (g === "all" ? "Everything" : g) + "</button>"; }).join("");
       var srcs = (D.news.sources || []).filter(function (s) { return s.count && (st.g === "all" || s.group === st.g); });
-      $("#f-s").innerHTML = '<button class="pill' + (st.s === "all" ? " on" : "") + '" data-s="all">All sources</button>' + srcs.map(function (s) { return '<button class="pill' + (st.s === s.id ? " on" : "") + '" data-s="' + s.id + '">' + esc(s.name) + " " + s.count + "</button>"; }).join("");
+      var main = srcs.filter(function (x) { return MAIN_SRC.indexOf(x.id) >= 0; }), rest = srcs.filter(function (x) { return MAIN_SRC.indexOf(x.id) < 0; }), inRest = rest.some(function (x) { return x.id === st.s; });
+      var byG = {}; rest.forEach(function (x) { (byG[x.group || "Other"] = byG[x.group || "Other"] || []).push(x); });
+      $("#f-s").innerHTML = '<button class="pill' + (st.s === "all" ? " on" : "") + '" data-s="all">All sources</button>' + main.map(function (x) { return '<button class="pill' + (st.s === x.id ? " on" : "") + '" data-s="' + x.id + '">' + esc(x.name) + " " + x.count + "</button>"; }).join("") +
+        (rest.length ? '<select id="f-more-src" class="pill' + (inRest ? " on" : "") + '" aria-label="More sources"><option value="">More sources (' + rest.length + ")</option>" + Object.keys(byG).map(function (g) { return '<optgroup label="' + esc(g) + '">' + byG[g].map(function (x) { return '<option value="' + x.id + '"' + (st.s === x.id ? " selected" : "") + ">" + esc(x.name) + " (" + x.count + ")</option>"; }).join("") + "</optgroup>"; }).join("") + "</select>" : "");
       var q = st.q.toLowerCase();
-      var list = items.filter(function (n) { var m = IDX.src[n.s] || {}; return (st.g === "all" || m.group === st.g) && (st.s === "all" || n.s === st.s) && (!st.co || (n.co || []).indexOf(st.co) >= 0) && (!st.ind || (n["in"] || []).indexOf(st.ind) >= 0) && (!q || (n.t + " " + n.x + " " + n.c.join(" ")).toLowerCase().indexOf(q) >= 0); });
+      var list = items.filter(function (n) { var m = IDX.src[n.s] || {}; return (st.g === "all" || m.group === st.g) && (st.s === "all" || n.s === st.s) && (!st.co || (n.co || []).indexOf(st.co) >= 0) && (!st.ind || (n["in"] || []).indexOf(st.ind) >= 0) && (!st.tp || topicsOf(n).indexOf(st.tp) >= 0) && (!q || (n.t + " " + n.x + " " + n.c.join(" ")).toLowerCase().indexOf(q) >= 0); });
       $("#f-list").innerHTML = list.slice(0, st.n).map(function (n) { return story(n, { full: true }); }).join("") || '<div class="empty">No stories match. Clear the filter to see everything.</div>';
       $("#f-more").style.display = list.length > st.n ? "" : "none";
     }
@@ -356,6 +378,8 @@
     $("#f-q").oninput = function () { st.q = this.value; st.n = 40; draw(); };
     $("#f-co").onchange = function () { st.co = this.value; st.n = 40; draw(); };
     $("#f-in").onchange = function () { st.ind = this.value; st.n = 40; draw(); };
+    $("#f-tp").onchange = function () { st.tp = this.value; st.n = 40; draw(); };
+    view.onchange = function (e) { if (e.target.id === "f-more-src") { st.s = e.target.value || "all"; st.n = 40; draw(); } };
     $("#f-more").onclick = function () { st.n += 40; draw(); };
     view.onclick = function (e) { var b = e.target.closest("[data-g],[data-s]"); if (!b) return; if (b.dataset.g) { st.g = b.dataset.g; st.s = "all"; } else st.s = b.dataset.s; st.n = 40; draw(); };
   }
@@ -466,12 +490,12 @@
   function iocs() {
     var all = D.iocs, st = { q: "", t: "", b: "", s: "", st: "", min: 0, defang: true, sort: "s", dir: -1, p: 0, nw: false, rp: false }, PER = 50;
     var feeds = {}; D.summary.feeds.forEach(function (f) { feeds[f.id] = f; });
-    view.innerHTML = '<div class="ph"><h1>Indicators <span class="livebadge" id="i-live"><i></i> live</span></h1><p>Scored by how many independent sources agree and how fresh the sighting is. An indicator that drops out of every feed decays and then expires. A listing is something to investigate, not proof of compromise.</p></div>' +
+    view.innerHTML = '<div class="ph"><h1>Indicators <span class="livebadge" id="i-live"><i></i></span></h1><p>Scored by how many independent sources agree and how fresh the sighting is. An indicator that drops out of every feed decays and then expires. A listing is something to investigate, not proof of compromise.</p></div>' +
       '<div class="grid g3"><div class="card"><header><h2>By severity</h2></header>' + C.donut(["critical", "high", "medium"].map(function (b, i) { return { label: b, value: D.summary.by_band[b] || 0, color: ["#ff2e3f", "#ff7ab6", "#ff2e3f"][i] }; }), { size: 150, center: { big: fmt(all.length), small: "indicators" } }) + '</div><div class="card"><header><h2>By source</h2></header>' + C.bars(Object.keys(D.summary.by_source).map(function (s, i) { return { label: (feeds[s] || {}).name || s, value: D.summary.by_source[s], color: PAL[i % 5] }; })) + '</div><div class="card"><header><h2>Take them with you</h2></header><p class="muted" style="margin-bottom:12px">Load these straight into your tools. They refresh with every run.</p><div class="row"><a class="btn" href="exports/sentinel_watchlist_ips.csv">Sentinel watchlist (IPs)</a><a class="btn" href="exports/sentinel_watchlist_urls.csv">Sentinel watchlist (URLs)</a><a class="btn" href="exports/secops_reference_ips.txt">SecOps list (IPs)</a><a class="btn" href="exports/secops_reference_urls.txt">SecOps list (URLs)</a></div></div></div>' +
       '<div class="filters mt"><input type="search" id="i-q" placeholder="Search an IP, domain, URL, hash or report name"><select id="i-t"><option value="">All types</option><option value="ip">IP address</option><option value="cidr">Network range</option><option value="url">URL</option><option value="domain">Domain</option><option value="sha256">File hash</option></select><select id="i-b"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option></select><select id="i-s"><option value="">All sources</option>' + Object.keys(D.summary.by_source).map(function (s) { return '<option value="' + s + '">' + esc((feeds[s] || {}).name || s) + "</option>"; }).join("") + '</select><label>Min score <input type="range" id="i-m" min="0" max="100" value="0"><span id="i-mv">0</span></label><label><input type="checkbox" id="i-n"> New in the last 24 hours</label><label><input type="checkbox" id="i-r"> Linked to a report</label><label><input type="checkbox" id="i-d" checked> Defang URLs</label><button class="btn" id="i-csv">Export filtered CSV</button><span class="muted" id="i-c"></span></div>' +
       '<div class="tbl-wrap"><table><thead><tr><th class="s" data-k="v">Indicator</th><th>Type</th><th class="s" data-k="s">Score</th><th>Severity</th><th>Sources</th><th class="s" data-k="l">Last seen</th></tr></thead><tbody id="i-b2"></tbody></table></div><div class="pager"><button class="btn" id="i-prev">Previous</button><span id="i-pg"></span><button class="btn" id="i-next">Next</button></div>';
     var since24 = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-    $("#i-live").title = "Updated " + ago(D.summary.generated) + ". Rebuilt every hour."; $("#i-live").appendChild(document.createTextNode(" · updated " + ago(D.summary.generated)));
+    $("#i-live").title = "Updated " + ago(D.summary.generated) + ". Rebuilt every hour."; $("#i-live").appendChild(document.createTextNode(" updated " + ago(D.summary.generated)));
     function dfg(v, t) { return st.defang && t === "url" ? v.replace(/^http/i, "hxxp").replace(/\./g, "[.]") : v; }
     function filtered() {
       var q = st.q.toLowerCase();

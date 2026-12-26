@@ -531,6 +531,8 @@ Country and industry are **estimates** and are labelled that way. If a report do
 
 ## 🔎 OSINT toolkit
 
+The toolkit opens on a start page of plain questions (Find a person, Check a website or company, Check an IP address, Check a link, file or text, Check a leak or password, Look up a weakness, Watch your own brand) and each one points to the right tools. **Username search** gives real found or not found answers on eight sites that let a browser ask, then links for the biggest sites and hundreds more, grouped by topic. The topic lists come from the WhatsMyName project, and a weekly check removes dead addresses. **Find a person** is one form for whatever you know (a name, a username, an email, a phone number, a country and a city). It gives real answers where a site allows it, builds local searches on LinkedIn, Facebook, Instagram, X and more, adds sites popular in the chosen country, and lets you filter the results by platform type. **Email checker** looks for a public Gravatar profile and GitHub users who list the address, and **Phone number** says where in the world it is from and where to look for it.
+
 Press **Go dark** to switch the whole platform into a hacker style toolkit with 32 free tools in eight groups. Everything runs in your browser. Tools that call a public service say so before you press the button.
 
 | Group | Tools |
@@ -591,7 +593,7 @@ See [SECURITY.md](SECURITY.md) to report a problem.
 
 | Check | Result |
 |---|---|
-| Python tests (scoring, parsers, rule library, breaches, exports) | 46 passing |
+| Python tests (scoring, parsers, rule library, breaches, exports) | 52 passing |
 | Payload checker rules | 38 rules, all covered by tests |
 | Browser extension test corpus | 146 of 146 malicious samples flagged, 0 false alarms on 35 harmless ones |
 | Pattern speed test (ReDoS) | slowest rule about 10 ms |
@@ -627,11 +629,12 @@ node tests/payload.test.js
 - **Website:** open <https://areeebs.github.io/kryptik/> and press **Enter KRYPTIK**. Press `/` to search anything.
 - **Install as an app:** in Chrome, Edge or Brave use the install icon in the address bar, or the profile menu.
 - **Browser extension:** get **Quick Check** from [the extension page](https://areeebs.github.io/kryptik/extension.html). Right click an IP address or link to check it.
+- **Threat feed filters:** six main news sources sit on top, the other 50 or so are in a **More sources** drop down, and an **Any topic** filter narrows the stream to vulnerabilities, malware, ransomware, phishing and fraud, data breaches, state backed attacks or supply chain. Topics are read from each headline and excerpt, so they can be wrong.
 - **Your watchlist:** on **Threat feed**, add the names you care about (an actor, a vendor, a product, a CVE). KRYPTIK shows the stories that mention them and tells you when a new story or exploited vulnerability does. The list stays in your browser.
 - **Data health:** the **Data health** link at the bottom of the menu shows when each feed and news source last worked.
 - **Your own boards:** open **My feed** to build pages from widgets, or choose the SOC wall and press TV mode for a big screen. It fits any screen size.
 - **Your own rules:** **My coverage** lets you import rules from Sentinel, Defender, Google SecOps or Sigma. They are read in your browser and never uploaded.
-- **Languages:** 11, including Arabic with right to left layout.
+- **Languages:** 11, including Arabic with right to left layout. The menus, page headings, buttons, filters, tool names, country and industry names and the main page descriptions are translated. News stories, rule text and CVE descriptions stay in their original language, because they are other people's writing. Long help notes inside some tools are still English, and your browser's own Translate can handle those.
 
 ### Run it yourself
 
