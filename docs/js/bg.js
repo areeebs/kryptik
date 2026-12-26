@@ -133,7 +133,8 @@
     var x0 = 4; L.forEach(function (c, i) { og.fillText(c, x0, fs * .78); x0 += ws[i] * fs + gap; });
     var d = og.getImageData(0, 0, o.width, o.height).data, pts = [];
     for (var y = 0; y < o.height; y += 1) for (var x = 0; x < o.width; x += 1) if (d[(y * o.width + x) * 4 + 3] > 128) pts.push([x, y]);
-    var N = w < 700 ? 3000 : 7500, ox = (w - o.width) / 2, oy = h * (w < 700 ? .08 : .07), hot = [];
+    var N = w < 700 ? 3000 : 7500, ox = (w - o.width) / 2, oy = Math.max(h * .06, (h - (o.height + (w < 700 ? 190 : 200))) / 2), hot = [];
+    var zz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; var gy0 = 1e9, gy1 = 0, gx0 = 1e9, gx1 = 0; pts.forEach(function (q) { if (q[1] < gy0) gy0 = q[1]; if (q[1] > gy1) gy1 = q[1]; if (q[0] < gx0) gx0 = q[0]; if (q[0] > gx1) gx1 = q[0]; }); window.LG_WB = (oy + gy1) * zz; window.LG_WT = (oy + gy0) * zz; window.LG_WX = ox + gx0; window.LG_WW = gx1 - gx0; document.documentElement.style.setProperty('--wb', (oy + gy1) + 'px');
     for (var k = 0; k < 24; k++) hot.push(pts[(Math.random() * pts.length) | 0]);
     for (var i = 0; i < N; i++) {
       var p = pts[(Math.random() * pts.length) | 0], dmin = 9999, c = COL.r;

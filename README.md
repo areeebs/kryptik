@@ -59,7 +59,7 @@ It is a **static website**. There is no server, no database, no account to pay f
 |:---:|:---:|:---:|:---:|:---:|:---:|
 | **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** |
 
-<sub>Figures from 24 December 2026. They change with every update.</sub>
+<sub>Figures from 26 December 2026. They change with every update.</sub>
 
 </div>
 
@@ -177,7 +177,7 @@ flowchart LR
         S1["News and advisories<br/>57 feeds"]
         S2["CISA KEV and FIRST EPSS"]
         S3["MITRE ATT and CK"]
-        S4["Indicator feeds<br/>11 lists"]
+        S4["Indicator feeds<br/>10 lists"]
         S5["Rule repositories<br/>Sigma, Sentinel, Splunk, Suricata"]
         S6["Have I Been Pwned"]
     end

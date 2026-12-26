@@ -73,6 +73,7 @@
     saveUser(u); drawMe();
     if (instant) $("#login").style.transition = "none";
     document.body.classList.remove("locked"); $("#app").hidden = false;
+    if (!location.hash) { try { history.replaceState(null, "", "#/overview"); } catch (e) { } }
     if (!instant && window.KBG) KBG.burst();
     route();
     if (window.KBG) setTimeout(KBG.rescroll, 50);
@@ -86,9 +87,86 @@
     if (window.KBG) KBG.show(); history.replaceState(null, "", "#/overview");
   }
   function drawMe() { Settings.mount($("#me"), USER, { signOut: doSignOut }); }
+  /* Sign in screen: the wordmark centred with one thin scan beam and a cursor crosshair. No widgets. */
+  var LG_RAF = 0;
+  function loginWidgets() {
+    var root = $("#login"); if (!root) return;
+    root.querySelectorAll("#net,.lg-cap,.lg-tip").forEach(function (n) { n.remove(); }); cancelAnimationFrame(LG_RAF);
+    var cv = document.createElement("canvas"); cv.id = "net"; cv.setAttribute("aria-hidden", "true"); root.insertBefore(cv, root.firstChild);
+    var g = cv.getContext("2d"), W = 0, H = 0, DP = Math.min(2, window.devicePixelRatio || 1), Z = 1, mx = -999, my = -999, sm = [-999, -999], reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, lastKey = "";
+    function size() { W = innerWidth; H = innerHeight; cv.width = W * DP; cv.height = H * DP; Z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; cv.style.width = (W / Z) + "px"; cv.style.height = (H / Z) + "px"; g.setTransform(DP, 0, 0, DP, 0, 0); }
+    size(); addEventListener("resize", size);
+    root.addEventListener("mousemove", function (e) { mx = e.clientX; my = e.clientY; });
+    root.addEventListener("mouseleave", function () { mx = my = -999; });
+    var HH = [], HEXC = "0123456789abcdef", KINDS = [["md5", 32], ["sha1", 40], ["sha256", 64], ["sha256", 64]];
+    function rh(n) { var o = ""; for (var i = 0; i < n; i++) o += HEXC.charAt((Math.random() * 16) | 0); return o; }
+    function newHash(first) { var k = KINDS[(Math.random() * KINDS.length) | 0], long = k[1] > 40; return { s: k[0] + ":" + rh(long ? 40 : k[1]) + (long ? "..." : ""), x: Math.random() * .8, y: Math.random() < .6 ? .03 + Math.random() * .17 : .74 + Math.random() * .1, vx: (Math.random() < .5 ? -1 : 1) * (4 + Math.random() * 8), t0: first ? -Math.random() * 9000 : 0, life: 9000 + Math.random() * 6000, blue: Math.random() < .25 }; }
+    for (var hi = 0; hi < 11; hi++) HH.push(newHash(true));
+    function frame(t) {
+      LG_RAF = requestAnimationFrame(frame);
+      if (!document.body.classList.contains("locked") || document.hidden) return;
+      var key = innerWidth + "x" + innerHeight; if (key !== lastKey) { lastKey = key; size(); }
+      g.clearRect(0, 0, W, H);
+      // moving colour behind everything: slow red, violet and blue light
+      if (!reduce) {
+        var bl = [[255, 46, 63, .30, .21, .3, .8, .9], [120, 70, 255, .26, .24, .7, .6, 1.1], [50, 140, 255, .24, .2, .5, 1.1, .7], [255, 90, 140, .2, .17, .85, .5, 1.3]];
+        for (var bi = 0; bi < bl.length; bi++) {
+          var B = bl[bi], bx2 = W * (B[5] + .28 * Math.sin(t / (9000 * B[7]) + bi * 1.7)), by2 = H * (.45 + .3 * Math.cos(t / (11000 * B[6]) + bi * 2.3)), br = Math.max(W, H) * B[4] * 2.2;
+          var bg2 = g.createRadialGradient(bx2, by2, 0, bx2, by2, br); bg2.addColorStop(0, "rgba(" + B[0] + "," + B[1] + "," + B[2] + "," + B[3] + ")"); bg2.addColorStop(1, "rgba(" + B[0] + "," + B[1] + "," + B[2] + ",0)");
+          g.fillStyle = bg2; g.fillRect(0, 0, W, H);
+        }
+      }
+      // drifting hashes
+      if (!reduce && W > 700) {
+        g.font = "11px monospace"; g.textAlign = "left";
+        for (var hj = 0; hj < HH.length; hj++) {
+          var h = HH[hj]; if (!h.start) h.start = t + h.t0; var age = t - h.start;
+          if (age > h.life) { HH[hj] = newHash(false); HH[hj].start = t; continue; }
+          if (age < 0) continue;
+          var f = Math.sin(age / h.life * Math.PI), hx = h.x * W + h.vx * age / 1000, hy = h.y * H;
+          g.fillStyle = (h.blue ? "rgba(140,185,255," : "rgba(255,120,135,") + (.6 * f).toFixed(3) + ")"; g.fillText(h.s, hx, hy);
+        }
+      }
+      // slow rain of faint code characters behind everything
+      if (!reduce) {
+        var CS = 34, cols = Math.ceil(W / CS), HX = "0123456789ABCDEF"; g.font = "12px monospace"; g.textAlign = "center";
+        for (var ci = 0; ci < cols; ci++) {
+          var sp = 14 + ((ci * 37) % 23) * 1.6, len = 6 + (ci * 13) % 9, off = (ci * 977) % 1000, head = ((t * .001 * sp + off) % (H + len * 16 + 200)) - 60;
+          for (var li = 0; li < len; li++) {
+            var yy = head - li * 16; if (yy < 0 || yy > H) continue;
+            var ch = HX.charAt((ci * 7 + li * 5 + Math.floor(t / 380 + ci)) & 15), fa = (1 - li / len) * (li === 0 ? .9 : .32), blue = (ci % 5) === 0;
+            g.fillStyle = (blue ? "rgba(120,170,255," : "rgba(255,90,110,") + fa.toFixed(3) + ")"; g.fillText(ch, ci * CS + CS / 2, yy);
+          }
+        }
+      }
+      var b = window.LG_WB, tp = window.LG_WT, x0 = window.LG_WX, x1 = x0 + window.LG_WW;
+      if (b) {
+        // ruler under the name
+        var y = b + 22; g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y + .5); g.lineTo(x1, y + .5); g.stroke();
+        g.beginPath(); for (var x = x0; x <= x1; x += (x1 - x0) / 70) { var big = Math.round((x - x0) / ((x1 - x0) / 70)) % 10 === 0; g.moveTo(x + .5, y); g.lineTo(x + .5, y + (big ? 9 : 4)); } g.stroke();
+        // one beam crossing the name every few seconds
+        if (!reduce) {
+          var cyc = 7000, ph = (t % cyc) / cyc, e = ph < .45 ? ph / .45 : 2, bx = x0 + (x1 - x0) * (e < 1 ? (e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2) : 2);
+          if (e < 1) {
+            var gr = g.createLinearGradient(bx - 90, 0, bx + 2, 0); gr.addColorStop(0, "rgba(255,46,63,0)"); gr.addColorStop(1, "rgba(255,80,98,.28)");
+            g.fillStyle = gr; g.fillRect(bx - 90, tp - 10, 92, b - tp + 20);
+            g.fillStyle = "rgba(255,235,238,.9)"; g.fillRect(bx, tp - 18, 1.5, b - tp + 36);
+            g.fillStyle = "rgba(255,70,90,.95)"; g.fillRect(bx - 3, y - 2, 7, 5);
+          }
+        }
+        // crosshair that follows the cursor
+        if (mx > -900) {
+          sm[0] += (mx - sm[0]) * .2; sm[1] += (my - sm[1]) * .2; if (sm[0] < -900) { sm[0] = mx; sm[1] = my; }
+          g.strokeStyle = "rgba(255,255,255,.12)"; g.beginPath(); g.moveTo(sm[0] + .5, 0); g.lineTo(sm[0] + .5, H); g.moveTo(0, sm[1] + .5); g.lineTo(W, sm[1] + .5); g.stroke();
+          g.strokeStyle = "rgba(255,70,90,.8)"; g.strokeRect(sm[0] - 7.5, sm[1] - 7.5, 15, 15);
+        } else { sm[0] = sm[1] = -999; }
+      }
+    }
+    LG_RAF = requestAnimationFrame(frame);
+  }
   function initLogin() {
     var s = D.summary, c = s.counts || {};
-    $("#lg-live").innerHTML = ["<span><b>" + fmt(c.kev || 0) + "</b> exploited vulnerabilities</span>", "<span><b>" + fmt(c.iocs || 0) + "</b> scored indicators</span>", "<span><b>" + fmt(s.news_total || 0) + "</b> stories this fortnight</span>", "<span><b>" + fmt(c.actors || 0) + "</b> threat actors</span>"].join("");
+    try { loginWidgets(); } catch (e) { console.error("loginWidgets", e); }
     var s1 = $("#lg-step1"), s2 = $("#lg-step2");
     $("#enterk").onclick = function () { s1.hidden = true; s2.hidden = false; $("#login").classList.add("step2"); setTimeout(function () { var n = $("#lg-name"); if (n) n.focus(); }, 60); };
     $("#lg-back").onclick = function () { s2.hidden = true; s1.hidden = false; $("#login").classList.remove("step2"); };
@@ -121,7 +199,7 @@
           var cb = $("#g-fb"); cb.hidden = false; cb.innerHTML = '<button class="btn" type="button" id="g-copy">Copy page link</button>';
           $("#g-copy").onclick = function () { var u = location.origin + location.pathname; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { $("#g-copy").textContent = "Link copied. Paste it in Chrome or Safari."; }).catch(function () { $("#g-copy").textContent = u; }); };
         }
-        var gb = $("#g-btn"); gb.hidden = false; gb.onclick = function () { note.textContent = ""; tc.requestAccessToken({ prompt: "select_account" }); };
+        var gb = $("#g-btn"); gb.hidden = false; gb.onclick = function () { note.textContent = ""; tc.requestAccessToken({ prompt: "select_account" }); }; var g1 = $("#g-btn1"); if (g1) { g1.hidden = false; g1.onclick = function () { gb.click(); }; }
         if (!inApp) note.textContent = "Your name and photo are read in your browser. KRYPTIK stores nothing on a server.";
       };
       sc.onerror = function () { note.textContent = "Google sign in could not load. You can still enter as a guest."; };

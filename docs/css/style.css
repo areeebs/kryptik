@@ -820,3 +820,35 @@ input[type=range]{accent-color:var(--y)}
 #navtip{position:fixed;z-index:400;transform:translateY(-50%);background:#14080d;color:var(--ink);border:1px solid var(--line2);border-radius:4px;padding:6px 12px;font:600 13px var(--body);white-space:nowrap;pointer-events:none;box-shadow:0 8px 24px #000a;opacity:0;transition:opacity .12s}
 #navtip.on{opacity:1}
 html[data-theme=light] #navtip{background:#fff;color:#1a0b10;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+
+/* ---- sign in: the wordmark, centred, one scan beam ---- */
+#login{flex-direction:column;align-items:center;justify-content:flex-start;padding:calc(var(--wb,300px) + 112px) 20px 0}
+#login::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 46% 38% at 20% 64%,rgba(255,46,63,.08),transparent 70%),radial-gradient(ellipse 42% 36% at 82% 58%,rgba(63,140,255,.07),transparent 70%)}
+#net{position:fixed;top:0;left:0;z-index:0;pointer-events:none}
+#word{z-index:1}
+#login .lg-card{width:min(340px,100%);margin-top:0;position:relative;z-index:2}
+#login .btn-go,#login .btn-g{height:44px;font-size:15px}
+#login .lg-actions{gap:9px}
+
+#login .lg-foot{position:absolute;left:0;right:0;bottom:4.5vh;z-index:2;text-align:center;padding:0 20px;pointer-events:none}
+#login.step2 .lg-foot{display:none}
+#login .lg-foot p{margin:0}
+#login .lg-foot-a{font:600 17px var(--disp);letter-spacing:.04em;color:rgba(255,255,255,.82)}
+#login .lg-foot-b{margin-top:12px!important;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 26px;font:500 12px var(--disp);letter-spacing:.14em;color:rgba(255,255,255,.42)}
+#login .lg-foot-b span{position:relative}
+#login .lg-foot-b span+span::before{content:"";position:absolute;left:-14px;top:50%;width:3px;height:3px;margin-top:-1.5px;background:var(--r,#ff2e3f);border-radius:50%;opacity:.8}
+#login .lg-foot-c{margin-top:10px!important;font:400 12px var(--body,inherit);color:rgba(255,255,255,.3)}
+@media(max-width:700px){#login .lg-foot{bottom:3vh}#login .lg-foot-a{font-size:14px}#login .lg-foot-b{font-size:10px;gap:6px 18px;letter-spacing:.1em}#login .lg-foot-b span+span::before{left:-10px}}
+@media(max-height:620px){#login .lg-foot-c,#login .lg-foot-b{display:none}}
+
+/* ---- menu: always fit the screen, keep Go dark visible, tighter when collapsed ---- */
+.side #nav{overflow-y:auto;min-height:0;flex:0 1 auto;scrollbar-width:none}
+.side #nav::-webkit-scrollbar{display:none}
+.side .godark,.side .nav3{flex:none}
+body.mini .side{padding-top:14px;padding-bottom:12px}
+body.mini .brand{padding-bottom:10px}
+body.mini .side nav a{padding:8px 0}
+body.mini .side nav a i{font-size:17px}
+body.mini .side nav .navh{display:block;font-size:0;height:1px;margin:6px 16px;padding:0;background:var(--line)}
+body.mini .godark{margin:8px 0 4px;padding:9px 0}
+@media(max-height:760px){body.mini .side nav a{padding:6px 0}body.mini .side nav .navh{margin:4px 16px}}
