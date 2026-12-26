@@ -71,7 +71,7 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 | **Easy to check** | Every score shows what went into it. The "Sources and method" page and this README list the exact rules |
 | **Honest** | A clean result never says "safe". A breach is only called confirmed when the report says so. A missing fact is shown as "not stated", never guessed |
 | **Private** | What you type stays in your browser unless a tool says it will send it somewhere. No analytics and no tracking cookies |
-| **Up to date** | News and alerts every 5 minutes, everything else every hour, and new breaches when you open the page |
+| **Up to date** | News and alerts are checked every 5 minutes and everything else every hour. New breaches are fetched when you open the page and again every 3 minutes while it stays open |
 | **No black boxes** | There is no AI in the product. Every rule is plain code that you can read |
 
 ---
@@ -103,7 +103,7 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 </td>
 <td width="50%" valign="top">
 <img src="docs/assets/screenshots/osint-toolkit.jpg" alt="OSINT toolkit"/>
-<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 33 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, decode a payload and more.</sub></p>
+<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 33 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, find a person or company, decode a payload and more.</sub></p>
 </td>
 </tr>
 </table>
@@ -134,7 +134,7 @@ It is a **static website**. There is no server, no database, nothing to pay for 
 **Hunt library:** starter hunts in KQL and YARA-L, with community rules by technique
 <img src="docs/assets/screenshots/hunt-library.jpg" alt="Hunt library"/>
 
-**My coverage:** import your own rules and see the gaps
+**My coverage:** import your own rules, see the gaps, and get them ranked for your industry, country and systems
 <img src="docs/assets/screenshots/my-coverage.jpg" alt="My coverage"/>
 
 **Integrations:** feeds and exports for your own tools
@@ -330,7 +330,7 @@ Tor exit and guard relays (Tor Project), and the published address ranges of AWS
 
 ### Services the OSINT tools call (only when you press a button)
 
-dns.google (DNS over HTTPS), RIPEstat, crt.sh and Certspotter (certificates), RDAP, Shodan InternetDB, NVD, FIRST EPSS, XposedOrNot, Have I Been Pwned (including the password range check), the Internet Archive and GitHub raw files.
+dns.google (DNS over HTTPS), RIPEstat, crt.sh and Certspotter (certificates), RDAP, Shodan InternetDB, NVD, FIRST EPSS, XposedOrNot, Have I Been Pwned (the breach list and the password range check), the Internet Archive (website history) and GitHub raw files. The person, username and email tools also ask a few sites that allow it from a browser: Gravatar, GitHub, GitLab, Hacker News, Keybase, Mastodon, Bluesky, Lichess and Wikipedia. Everything else in those tools is a search link that opens on the other site, and KRYPTIK never sees what happens there.
 
 ### What "half life" and "expires after" mean
 
@@ -362,16 +362,16 @@ sequenceDiagram
     GH->>PG: deploy the whole site
     B->>PG: every 30 seconds: ask for the newest news and alerts
     PG-->>B: changed? show a toast
-    B->>B: opening Breaches also asks Have I Been Pwned directly
+    B->>B: opening Breaches also asks Have I Been Pwned directly, and again every 3 minutes
 ```
 
 | Data | Refresh | Notes |
 |---|---|---|
 | News stories | every 5 minutes, checked in the page every 30 seconds | 57 sources |
 | New CISA KEV entries, Patch Tuesday | every 5 minutes | appears as a toast |
-| Indicators, exploited vulnerabilities, actors, headline numbers | every hour | many source lists only change daily |
-| Detection rules (16,811) | every hour | taken from the newest version of each repository |
-| Breaches | every hour, plus live when you open the page | brand new ones are marked "not yet analysed" until the next build |
+| Indicators, exploited vulnerabilities, actors, headline numbers | checked every hour | many sources publish only once a day, so a check often finds nothing new |
+| Detection rules (16,811) | checked every hour | taken from the newest version of each repository |
+| Breaches | every hour, plus live when you open the page and every 3 minutes while it stays open | brand new ones are marked "not yet analysed" until the next build |
 | Threat pressure and forecast | recalculated in your browser from the latest data | |
 
 If the outside timer stops, GitHub's own schedule is still in place as a backup, so updates continue, only less often.
@@ -472,7 +472,7 @@ Each story is tagged with the actors, countries and industries it mentions, usin
 
 ## 🛡️ Detection rule library
 
-One searchable library of **open** rules, rebuilt every hour from the newest version of each repository.
+One searchable library of **open** rules, checked every hour against the newest version of each repository.
 
 | Language | Source | Licence | Rules |
 |---|---|---|---:|
@@ -525,13 +525,13 @@ flowchart TD
     OUT --> UI["Filter by status, year, country, industry,<br/>group, method, data and size"]
 ```
 
-Country and industry are **estimates** and are labelled that way. If a report does not say something, the page shows "not stated". Breaches added to Have I Been Pwned since the last build are fetched live and marked "new, not yet analysed".
+Country and industry are **estimates** and are labelled that way. If a report does not say something, the page shows "not stated". Breaches added to Have I Been Pwned since the last build are fetched live when you open the page, and again every 3 minutes while it stays open. They are marked "new, not yet analysed" until the next build. Spam lists, fabricated breaches and retired entries are left out.
 
 ---
 
 ## 🔎 OSINT toolkit
 
-The toolkit opens on a start page of plain questions (Find a person, Check a website or company, Check an IP address, Check a link, file or text, Check a leak or password, Look up a weakness, Watch your own brand) and each one points to the right tools. **Username search** gives real found or not found answers on eight sites that let a browser ask, then links for the biggest sites and hundreds more, grouped by topic. The topic lists come from the WhatsMyName project, and a weekly check removes dead addresses. **Find a person** is one form for whatever you know (a name, a username, an email, a phone number, a country and a city). It gives real answers where a site allows it, builds local searches on LinkedIn, Facebook, Instagram, X and more, adds sites popular in the chosen country, and lets you filter the results by platform type. **Find a company** works from a name or a website: search links on LinkedIn, Facebook, Wikipedia and company registers, quick checks on its website, and a handle check. Every tool that waits shows a moving bar and a seconds counter. **Breach explorer** opens on the newest breaches, with trending and biggest views and a Show more button. **Email checker** looks for a public Gravatar profile and GitHub users who list the address, and **Phone number** says where in the world it is from and where to look for it.
+The toolkit opens on a start page of plain questions (Find a person, Check a website or company, Check an IP address, Check a link, file or text, Check a leak or password, Look up a weakness, Watch your own brand) and each one points to the right tools. **Username search** gives real found or not found answers on eight sites that let a browser ask, then links for the biggest sites and hundreds more, grouped by topic. The topic lists come from the WhatsMyName project, and a weekly check removes dead addresses. **Find a person** is one form for whatever you know (a name, a username, an email, a phone number, a country and a city). A phone number only tells you the country it belongs to. KRYPTIK cannot find a number from a name or an email, because no free public source allows that. It gives real answers where a site allows it, builds local searches on LinkedIn, Facebook, Instagram, X and more, adds sites popular in the chosen country, and lets you filter the results by platform type. **Find a company** works from a name or a website: search links on LinkedIn, Facebook, Wikipedia and company registers, quick checks on its website, and a handle check. Every tool that waits shows a moving bar and a seconds counter. **Breach explorer** opens on the newest breaches, with trending and biggest views and a Show more button. **Email checker** looks for a public Gravatar profile and GitHub users who list the address. **Website history** shows the first copy the Internet Archive ever saved and copies from later years. **Daily watch** rechecks your domains when you open the site, at most every 6 hours. It lives only in your browser, so it cannot send email or alerts when the site is closed.
 
 Press **Go dark** to switch the whole platform into a hacker style toolkit with 33 free tools in eight groups. Everything runs in your browser. Tools that call a public service say so before you press the button.
 
@@ -539,10 +539,10 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 |---|---|
 | **IP and network** | ASN and network, blocklist check, Tor / VPN / cloud check, reverse DNS, CIDR calculator |
 | **Domains** | exposure report, subdomains, certificates, registration, DNS lookup, DNS health, dangling DNS, email security |
-| **People and email** | email checker, email header analyser, username search, phone number |
+| **People and email** | find a person, email checker, email header analyser, username search |
 | **Files and text** | IOC extractor, decoder, payload checker, URL analyser, file hash, defang and refang, secret finder, photo metadata |
 | **Breaches** | breach explorer, password check (k-anonymity) |
-| **Brand and watch** | look alike domains, daily watch |
+| **Brand and watch** | find a company, look alike domains, daily watch |
 | **Research** | CVE lookup, website history |
 | **Search helpers** | search dork builder |
 
@@ -599,7 +599,7 @@ See [SECURITY.md](SECURITY.md) to report a problem.
 | Pattern speed test (ReDoS) | slowest rule about 10 ms |
 | Rule library check | every one of the 16,811 rules was matched to its source file. Six Sentinel files have no query field, so they show the whole file |
 | XSS fuzz | 0 injected elements across every page and tool |
-| Browsers | The site was checked in Chrome and Safari. The extension was tested in Chrome only, and it passes the Firefox lint check. Edge and Brave are expected to work but have not been tried by hand |
+| Browsers | The automated tests run in Chrome. The site has been opened by hand in Safari but not tested there in depth. The extension was tested in Chrome only, and it passes the Firefox lint check. Edge, Brave, Opera and Vivaldi are expected to work but have not been tried |
 
 Run the tests yourself:
 
@@ -634,7 +634,7 @@ node tests/payload.test.js
 - **Data health:** the **Data health** link at the bottom of the menu shows when each feed and news source last worked.
 - **Your own boards:** open **My feed** to build pages from widgets, or choose the SOC wall and press TV mode for a big screen. It fits any screen size.
 - **Your own rules:** **My coverage** lets you import rules from Sentinel, Defender, Google SecOps or Sigma. They are read in your browser and never uploaded. Tell it your industry, country, the systems you run and the vendors you use, and it ranks the gaps for you, shows the actors that fit you and how much of their playbook your rules catch, and points out weak spots in the rules themselves.
-- **Languages:** 11, including Arabic with right to left layout. The menus, page headings, buttons, filters, tool names, country and industry names and the main page descriptions are translated. News stories, rule text and CVE descriptions stay in their original language, because they are other people's writing. Long help notes inside some tools are still English, and your browser's own Translate can handle those.
+- **Languages:** 11, including Arabic with right to left layout. The menus, page headings, buttons, filters, tool names, country and industry names and the main page descriptions are translated. News stories, rule text and CVE descriptions stay in their original language, because they are other people's writing. Long help notes inside some tools, and the newest lines, are still English. Your browser's own Translate can handle those.
 
 ### Run it yourself
 
@@ -676,8 +676,12 @@ scripts/         screenshot and banner generators
 - Breach group, method and confirmation are read from the report text. A report that is vague gives vague results. Country and industry are estimates.
 - Patch steps combine the CISA required action with general hardening. The vendor advisory always wins.
 - KRYPTIK does not label zero days, because no public feed states it reliably.
-- Many source lists only change daily, so "updated hourly" means checked hourly.
-- Not tested on real phones, tablets or TVs, on a real Google sign in, or in Safari, Opera and Vivaldi.
+- News is checked every 5 minutes and everything else every hour. Many sources publish only once a day, so "checked hourly" does not mean "changed hourly".
+- Not tested on real phones, tablets or TVs, or with a real Google sign in. Safari, Opera and Vivaldi have not been tested in depth.
+- A username, person or company search can only give a real found or not found answer on sites that let a browser ask. Everything else opens as a search on the other site, and a missing account shows as not found there.
+- Website history uses the closest saved copy the Internet Archive holds to each date. A site that was rarely saved shows few rows, and no copy does not mean the site never existed.
+- Daily watch works only while you use the site in the same browser. It sends no email or alerts.
+- The interface is translated into 10 languages besides English. Some of the newest lines are still English in those languages until their translations are added.
 
 ---
 
