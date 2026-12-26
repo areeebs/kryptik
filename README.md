@@ -39,25 +39,19 @@
 
 ## 🛰️ Overview
 
-Good threat intelligence is often paid for, or it is a long list of feeds with no explanation. **KRYPTIK** puts the useful parts in one free place, and it shows where every number comes from, how every score is worked out and what it cannot tell you.
+**KRYPTIK is a free threat intelligence site that shows its working.** Most paid platforms hand you a score and ask you to trust it. KRYPTIK shows where every number comes from, how every score is worked out and what it cannot tell you.
 
-It is a **static website**. There is no server, no database, no account to make and nothing to install. A scheduled job on GitHub collects public data, scores it and publishes it as plain files. Your browser does the rest.
+It is a **static website**: no server, no database, no account to make and nothing to install. A scheduled job on GitHub collects public data, scores it and publishes plain files, and your browser does the rest. News is checked every 5 minutes and everything else every hour.
 
-**What you get**
+### What is inside
 
-- 📰 **News** from 57 security vendors, researchers and governments. New stories are checked every 5 minutes.
-- 🎯 **Threat actors:** 176 MITRE ATT&CK groups with reports, tools, techniques, CVEs and news mentions.
-- 🕳️ **Exploited vulnerabilities:** every flaw on the CISA Known Exploited Vulnerabilities list, with the chance it will be exploited, a priority score, a fix plan, the CVSS score, the affected software packages with their fixed versions, and a timeline of what happened and when (fix published, CISA listing, deadline, first story).
-- 🧪 **Indicators:** about 6,000 scored IP addresses, networks, domains and file hashes from 10 public feeds. Each one fades with age.
-- 🏢 **Breached companies:** more than 1,000 reported breaches, newest first, with who did it, how, what was taken and what the company did. New ones appear while you watch.
-- 🛡️ **Detection rules:** a searchable library of more than 16,800 free rules (Sigma, Microsoft Sentinel, Splunk, Suricata).
-- 🧭 **My coverage:** import your own rules, tell it your industry, country and systems, and it ranks what to fix first.
-- 🔎 **OSINT toolkit:** 35 free tools that run in your browser, including find a person, find a company, website history, a package check and a breach explorer.
-- 👁️ **Watchlist and daily watch:** name an actor, vendor or CVE and see when it appears in the news, and recheck your own domains each time you open the site.
-- 📈 **Forecast and threat pressure:** a forecast of exploited vulnerabilities with its test shown, a daily pressure gauge and ransomware totals from Ransomware.live.
-- 🩺 **Data health:** a page that shows when every feed and news source last worked.
-- 🌍 **11 languages**, including Arabic with right to left layout.
-- 🧩 **A free browser extension** that checks an IP address, link or file hash when you right click it.
+| Area | What you can do |
+|---|---|
+| **Know the threat** | Read one stream from 57 security sources. Browse 176 threat actors with their tools, techniques and CVEs. Check the 1,867 flaws CISA says are exploited, each with a priority score, a fix plan, its CVSS score, the software packages it affects and a dated timeline. Open 1,000+ reported breaches, newest first, and see ransomware totals. |
+| **Detect** | Search 16,800+ free detection rules. Use starter hunts for KQL and YARA-L. Import your own rules and see which attacker techniques they miss, ranked for your industry, country and systems. Look up about 6,000 scored indicators that fade with age. |
+| **Investigate** | Go dark for 35 OSINT tools that run in your browser: find a person or company, check an IP, a domain, an email, a link, a file or a software package, decode a payload, or see what a website used to look like. |
+| **Make it yours** | Watch the names you care about, recheck your own domains each time you open the site, build your own boards, and read it in 11 languages, including Arabic with right to left layout. A free browser extension checks anything you right click. |
+| **Trust it** | A data health page shows when every feed last worked, and each page names its sources. |
 
 <div align="center">
 
@@ -65,19 +59,18 @@ It is a **static website**. There is no server, no database, no account to make 
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** | **35** |
 
-<sub>Figures from 26 December 2026. They change with every update.</sub>
+<sub>Figures from 27 December 2026. They change with every update.</sub>
 
 </div>
 
-**Our rules**
+### What it promises
 
-| Rule | What it means |
+| Promise | In practice |
 |---|---|
-| **Free for everyone** | No paywall, no limits, no sign up needed. MIT licence. It runs on free GitHub services. |
-| **Easy to check** | Every score shows what went into it. This README and the "Sources and method" page list the exact rules. |
-| **Honest** | A clean result never says "safe". A breach is only called confirmed when the report says so. A missing fact shows as "not stated", never a guess. |
+| **Free for everyone** | No paywall, no limits and no sign up needed. MIT licence. It runs on free GitHub services. |
+| **Checkable** | Every score lists its inputs. This README and the "Sources and method" page give the exact rules. |
+| **Honest** | A clean result never says "safe". A breach is called confirmed only when the report says so. A missing fact shows as "not stated", never a guess. |
 | **Private** | What you type stays in your browser unless a tool says it will send it somewhere. No analytics and no tracking cookies. |
-| **Up to date** | News and alerts are checked every 5 minutes and everything else every hour. Breaches are fetched when you open the page and again every 3 minutes while it stays open. |
 | **No black boxes** | There is no AI in the product. Every rule is plain code that you can read. |
 
 ---
@@ -131,6 +124,9 @@ It is a **static website**. There is no server, no database, no account to make 
 **Vulnerabilities:** ranked by a priority score
 <img src="docs/assets/screenshots/vulnerabilities.jpg" alt="Vulnerabilities"/>
 
+**Exploit timeline:** what happened to one exploited flaw, in date order, with the gaps in days
+<img src="docs/assets/screenshots/exploit-timeline.jpg" alt="Exploit timeline"/>
+
 **Indicators:** scored and aged
 <img src="docs/assets/screenshots/indicators.jpg" alt="Indicators"/>
 
@@ -139,6 +135,12 @@ It is a **static website**. There is no server, no database, no account to make 
 
 **Forecast and risk:** a pressure gauge, a forecast of exploited vulnerabilities and which groups to watch first
 <img src="docs/assets/screenshots/forecast-risk.jpg" alt="Forecast and risk"/>
+
+**Ransomware activity:** totals from Ransomware.live, with the credit shown
+<img src="docs/assets/screenshots/ransomware-activity.jpg" alt="Ransomware activity"/>
+
+**Data health:** when every feed and news source last worked
+<img src="docs/assets/screenshots/data-health.jpg" alt="Data health"/>
 
 **Hunt library:** starter hunts in KQL and YARA-L, with community rules by technique
 <img src="docs/assets/screenshots/hunt-library.jpg" alt="Hunt library"/>
@@ -158,6 +160,12 @@ It is a **static website**. There is no server, no database, no account to make 
 **Find a person:** one form, with real found or not found answers where a site allows it
 <img src="docs/assets/screenshots/person-search.jpg" alt="Find a person"/>
 
+**IP location:** the city an address is registered to, on a map
+<img src="docs/assets/screenshots/ip-location.jpg" alt="IP location"/>
+
+**Package check:** known problems in a software package version
+<img src="docs/assets/screenshots/package-check.jpg" alt="Package check"/>
+
 **Breach explorer:** the newest breaches first, with search, data type and order
 <img src="docs/assets/screenshots/breach-explorer.jpg" alt="Breach explorer"/>
 
@@ -173,7 +181,7 @@ It is a **static website**. There is no server, no database, no account to make 
 </tr>
 </table>
 
-<sub>Screenshots were retaken on 26 December 2026.</sub>
+<sub>Screenshots were retaken on 27 December 2026.</sub>
 
 </details>
 
