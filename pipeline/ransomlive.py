@@ -43,10 +43,18 @@ def tidy(summary: dict, groups: dict, updated: str) -> dict:
     }
 
 
+def placeholder(root: Path):
+    """An empty file, so the page finds nothing to show and makes no failing request."""
+    out = Path(root) / "docs" / "data" / "ransomware.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text('{"source":"Ransomware.live","months":[]}', encoding="utf-8")
+
+
 def run(root: Path) -> dict:
     key = os.environ.get("RANSOMWARE_LIVE_API_KEY", "")
     if not key:
         print("  ransomware.live: no key set, skipped")
+        placeholder(root)
         return {}
     import datetime as dt
     summary = get("/stats/summary?months=6", key)
@@ -54,6 +62,7 @@ def run(root: Path) -> dict:
     data = tidy(summary, groups, dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     if not data["months"]:
         print("  ransomware.live: no data came back, skipped")
+        placeholder(root)
         return {}
     out = Path(root) / "docs" / "data" / "ransomware.json"
     out.parent.mkdir(parents=True, exist_ok=True)

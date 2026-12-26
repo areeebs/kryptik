@@ -473,17 +473,42 @@
     $$("th.s").forEach(function (th) { th.onclick = function () { var k = th.dataset.k; if (st.sort === k) st.dir *= -1; else { st.sort = k; st.dir = k === "id" ? 1 : -1; } draw(); }; });
     if (arg) vulnDrawer(arg);
   }
+
+  /* ---------- exploit timeline: what happened to one flaw, in order, built only from data KRYPTIK already holds ---------- */
+  var PTP = null;
+  function patchData() { return PTP || (PTP = fetch("data/patchtuesday.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; })); }
+  function dayNum(iso) { return Math.floor(Date.parse(String(iso).slice(0, 10) + "T00:00:00Z") / 864e5); }
+  function timelineHtml(k, news, pt) {
+    var ev = [], today = Math.floor(Date.now() / 864e5);
+    if (pt && pt.date) { var hit = (pt.exploited || []).concat(pt.disclosed || []).filter(function (x) { return x.id === k.id; })[0]; if (hit) ev.push({ d: pt.date, t: "Microsoft published a fix", note: "Patch Tuesday, " + (pt.title || pt.release || ""), c: "grn" }); }
+    var firstStory = (news || []).map(function (n) { return String(n.d).slice(0, 10); }).sort()[0];
+    ev.push({ d: String(k.added).slice(0, 10), t: "CISA added it to the exploited list", note: "Proof that attackers were already using it", c: "red" });
+    if (firstStory) ev.push({ d: firstStory, t: "First story KRYPTIK collected that names it", note: "Only the last two weeks of news are kept", c: "blu" });
+    if (k.due) ev.push({ d: String(k.due).slice(0, 10), t: dayNum(k.due) < today ? "CISA's fix deadline passed" : "CISA's fix deadline", note: "The date US agencies had to patch by", c: "yel" });
+    ev = ev.filter(function (e) { return !isNaN(dayNum(e.d)); }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    if (!ev.length) return "";
+    var d0 = dayNum(ev[0].d), span = Math.max(1, dayNum(ev[ev.length - 1].d) - d0), t0 = Math.max(today, dayNum(ev[ev.length - 1].d)), full = Math.max(1, t0 - d0);
+    var patchEv = ev.filter(function (e) { return e.c === "grn"; })[0], kevEv = ev.filter(function (e) { return e.c === "red"; })[0];
+    var facts = [];
+    facts.push(["Since CISA listed it", (today - dayNum(kevEv.d)) + " days"]);
+    if (patchEv) { var g = dayNum(kevEv.d) - dayNum(patchEv.d); facts.push(["Fix to CISA listing", g < 0 ? "listed " + (-g) + " days before the fix" : g + (g === 1 ? " day" : " days")]); }
+    var track = '<div class="xt-track" role="img" aria-label="The dates above on one line"><i class="xt-now" style="left:' + ((today - d0) / full * 100).toFixed(2) + '%" title="Today"></i>' + ev.map(function (e) { return '<b class="xt-dot ' + e.c + '" style="left:' + ((dayNum(e.d) - d0) / full * 100).toFixed(2) + '%" title="' + esc(e.d + " " + e.t) + '"></b>'; }).join("") + '</div><div class="xt-ends"><span>' + esc(ev[0].d) + "</span><span>today</span></div>";
+    var list = ev.map(function (e) { var off = dayNum(e.d) - d0; return '<div class="xt-row"><span class="xt-day">' + (off === 0 ? "day 0" : "day " + off) + '</span><i class="xt-dot ' + e.c + '"></i><div><b>' + esc(e.t) + '</b> <span class="muted">' + esc(e.d) + '</span><div class="muted" style="font-size:12.5px">' + esc(e.note) + "</div></div></div>"; }).join("");
+    return '<div class="xt">' + track + '<div class="xt-facts">' + facts.map(function (f) { return "<div><b>" + esc(f[1]) + "</b><span>" + esc(f[0]) + "</span></div>"; }).join("") + "</div>" + list + '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Built from dates KRYPTIK holds: CISA, Microsoft Patch Tuesday and the news it collects. It does not show when attacks first started, because no free public source states that.</p></div>';
+  }
   function vulnDrawer(id) {
     var k = IDX.kev[id];
     if (!k) { openDrawer("<h2>" + esc(id) + '</h2><p class="muted">This CVE is not on the CISA exploited list, so KRYPTIK has no report for it. Check the <a style="color:var(--y)" target="_blank" rel="noopener" href="https://nvd.nist.gov/vuln/detail/' + esc(id) + '">NVD entry</a>.</p>', "#/vulns/" + id); return; }
     var h = k.hunt ? D.hunts.techniques[k.hunt] : null, rules = k.tech ? rulesFor(k.tech) : null, news = IDX.cveNews[id] || [], acts = IDX.cveActors[id] || [];
     openDrawer('<div class="tags"><span class="prio" style="background:' + prioCol(k.prio) + '" data-tip="Priority score">' + k.prio + "</span>" + (k.ransom ? pill("Used in ransomware", "red") : "") + (k.days != null && k.days <= 7 ? pill("Added this week", "grn") : "") + pill(k.vtype, "blu") + "</div><h2>" + esc(k.id) + '</h2><p><b>' + esc(k.name) + '</b></p><p class="muted">' + esc(k.desc) + "</p>" +
       '<section><h4>Facts</h4><div class="facts"><div class="fact"><span>Affected</span><span>' + esc(k.vendor) + " " + esc(k.product) + '</span></div><div class="fact"><span>Added to CISA list</span><span>' + esc(k.added) + '</span></div><div class="fact"><span>CISA due date</span><span>' + esc(k.due || "none") + '</span></div><div class="fact"><span>Exploit chance (EPSS)</span><span>' + pct(k.epss) + " in the next 30 days, higher than " + (k.pct == null ? "n/a" : Math.round(k.pct * 100) + "%") + ' of all CVEs</span></div><div class="fact"><span>Weakness</span><span>' + esc((k.cwes || []).join(", ") || "not listed") + "</span></div></div></section>" +
+      '<section><h4>Exploit timeline</h4><div id="vx-tl">' + timelineHtml(k, news, null) + '</div></section>' +
       '<section><h4>How to fix it</h4><ol class="steps">' + k.steps.map(function (s) { return "<li><span>" + esc(s) + "</span></li>"; }).join("") + '</ol><div class="row mt">' + ext("https://nvd.nist.gov/vuln/detail/" + k.id, "NVD entry", "btn") + (k.notes ? ext(k.notes, "Vendor advisory", "btn") : "") + ext("https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=" + k.id, "CISA catalog", "btn") + "</div></section>" +
       (h ? '<section><h4>Hunt for exploitation</h4><p class="muted">' + esc(h.note) + "</p>" + code(h.kql, "KQL") + '<a class="btn" href="#/hunts/' + esc(h.id) + '">All languages and community rules</a></section>' : (k.tech ? '<section><h4>Hunt for exploitation</h4><a class="btn" href="#/hunts/' + esc(k.tech) + '">Open ' + esc(k.tech) + " hunts</a></section>" : "")) +
       (rules && (rules.sigma_n + rules.sentinel_n) ? '<section><h4>Community detections for ' + esc(k.tech) + "</h4><p class=\"muted\">" + rules.sigma_n + " Sigma and " + rules.sentinel_n + " Sentinel rules. The first few:</p>" + rules.sigma.slice(0, 3).concat(rules.sentinel.slice(0, 2)).map(ruleRow).join("") + "</section>" : "") +
       (acts.length ? "<section><h4>Threat actors tied to it</h4><div class=\"tags\">" + acts.slice(0, 12).map(function (a) { return pill(a.name, "blu", "#/actors/" + a.id); }).join("") + "</div></section>" : "") +
       (news.length ? "<section><h4>In the news</h4>" + news.slice(0, 5).map(function (n) { return story(n); }).join("") + "</section>" : ""), "#/vulns/" + id);
+    patchData().then(function (pt) { var el = document.getElementById("vx-tl"); if (el && pt) el.innerHTML = timelineHtml(k, news, pt); });
   }
   function ruleRow(r) { return '<a class="rule" target="_blank" rel="noopener noreferrer" href="' + esc(safeUrl(r.u)) + '"><span class="sev ' + esc(r.l) + '">' + esc(r.l) + "</span><b>" + esc(r.t) + "</b><small>" + esc(r.p) + "</small></a>"; }
 

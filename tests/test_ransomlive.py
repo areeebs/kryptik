@@ -25,7 +25,9 @@ class Ransom(unittest.TestCase):
         os.environ.pop("RANSOMWARE_LIVE_API_KEY", None)
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(ransomlive.run(Path(t)), {})
-            self.assertFalse((Path(t) / "docs" / "data" / "ransomware.json").exists())
+            f = Path(t) / "docs" / "data" / "ransomware.json"
+            self.assertTrue(f.exists())
+            self.assertEqual(__import__("json").loads(f.read_text())["months"], [])
 
 
 if __name__ == "__main__":

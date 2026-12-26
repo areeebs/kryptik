@@ -47,7 +47,7 @@ It is a **static website**. There is no server, no database, no account to make 
 
 - 📰 **News** from 57 security vendors, researchers and governments. New stories are checked every 5 minutes.
 - 🎯 **Threat actors:** 176 MITRE ATT&CK groups with reports, tools, techniques, CVEs and news mentions.
-- 🕳️ **Exploited vulnerabilities:** every flaw on the CISA Known Exploited Vulnerabilities list, with the chance it will be exploited, a priority score and a fix plan.
+- 🕳️ **Exploited vulnerabilities:** every flaw on the CISA Known Exploited Vulnerabilities list, with the chance it will be exploited, a priority score, a fix plan and a timeline of what happened and when (fix published, CISA listing, deadline, first story).
 - 🧪 **Indicators:** about 6,000 scored IP addresses, networks, domains and file hashes from 10 public feeds. Each one fades with age.
 - 🏢 **Breached companies:** more than 1,000 reported breaches, newest first, with who did it, how, what was taken and what the company did. New ones appear while you watch.
 - 🛡️ **Detection rules:** a searchable library of more than 16,800 free rules (Sigma, Microsoft Sentinel, Splunk, Suricata).
@@ -524,6 +524,7 @@ scripts/         screenshot and banner generators
 - Ransomware.live totals count victims the groups have listed, which are claims and not always confirmed. KRYPTIK shows only totals, never victim names, and the totals appear only while the project's API key is set.
 - Breach group, method and confirmation are read from the report text. A report that is vague gives vague results. Country and industry are estimates.
 - Patch steps combine the CISA required action with general hardening. The vendor advisory always wins.
+- The exploit timeline uses only dates KRYPTIK holds: CISA, the latest Microsoft Patch Tuesday and about two weeks of collected news. It cannot show when attacks first started, so a missing step means the date is unknown, not that it didn't happen.
 - KRYPTIK does not label zero days, because no public feed states it reliably.
 - News is checked every 5 minutes and everything else every hour. Many sources publish only once a day, so "checked hourly" does not mean "changed hourly".
 - Not tested on real phones, tablets or TVs. Google sign in was tried by hand in Safari on 26 December 2026 and worked. Opera and Vivaldi have not been tested, and Safari only lightly.

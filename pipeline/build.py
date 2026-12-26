@@ -1007,6 +1007,7 @@ def main():
         summary["exports"].update(ransommod.run(ROOT))
     except Exception as e:  # noqa: BLE001
         print(f"  ransomware.live failed: {type(e).__name__}", file=sys.stderr)
+        ransommod.placeholder(ROOT)
     try:
         summary["exports"].update(sigmamod.run(ROOT))
     except Exception as e:  # noqa: BLE001
