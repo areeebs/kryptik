@@ -47,12 +47,12 @@ It is a **static website**. There is no server, no database, no account to make 
 
 - 📰 **News** from 57 security vendors, researchers and governments. New stories are checked every 5 minutes.
 - 🎯 **Threat actors:** 176 MITRE ATT&CK groups with reports, tools, techniques, CVEs and news mentions.
-- 🕳️ **Exploited vulnerabilities:** every flaw on the CISA Known Exploited Vulnerabilities list, with the chance it will be exploited, a priority score, a fix plan and a timeline of what happened and when (fix published, CISA listing, deadline, first story).
+- 🕳️ **Exploited vulnerabilities:** every flaw on the CISA Known Exploited Vulnerabilities list, with the chance it will be exploited, a priority score, a fix plan, the CVSS score, the affected software packages with their fixed versions, and a timeline of what happened and when (fix published, CISA listing, deadline, first story).
 - 🧪 **Indicators:** about 6,000 scored IP addresses, networks, domains and file hashes from 10 public feeds. Each one fades with age.
 - 🏢 **Breached companies:** more than 1,000 reported breaches, newest first, with who did it, how, what was taken and what the company did. New ones appear while you watch.
 - 🛡️ **Detection rules:** a searchable library of more than 16,800 free rules (Sigma, Microsoft Sentinel, Splunk, Suricata).
 - 🧭 **My coverage:** import your own rules, tell it your industry, country and systems, and it ranks what to fix first.
-- 🔎 **OSINT toolkit:** 34 free tools that run in your browser, including find a person, find a company, website history and a breach explorer.
+- 🔎 **OSINT toolkit:** 35 free tools that run in your browser, including find a person, find a company, website history, a package check and a breach explorer.
 - 👁️ **Watchlist and daily watch:** name an actor, vendor or CVE and see when it appears in the news, and recheck your own domains each time you open the site.
 - 📈 **Forecast and threat pressure:** a forecast of exploited vulnerabilities with its test shown, a daily pressure gauge and ransomware totals from Ransomware.live.
 - 🩺 **Data health:** a page that shows when every feed and news source last worked.
@@ -63,7 +63,7 @@ It is a **static website**. There is no server, no database, no account to make 
 
 | 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources | 🔎 OSINT tools |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** | **34** |
+| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** | **35** |
 
 <sub>Figures from 26 December 2026. They change with every update.</sub>
 
@@ -109,7 +109,7 @@ It is a **static website**. There is no server, no database, no account to make 
 </td>
 <td width="50%" valign="top">
 <img src="docs/assets/screenshots/osint-toolkit.jpg" alt="OSINT toolkit"/>
-<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 34 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, find a person or company, decode a payload and more.</sub></p>
+<p align="center"><b>🔎 OSINT toolkit</b><br/><sub>Press "Go dark" for 35 free tools. Check an address against Tor, VPN and cloud lists, look up a domain, find a person or company, decode a payload and more.</sub></p>
 </td>
 </tr>
 </table>
@@ -260,6 +260,8 @@ Headlines and short excerpts only. Every story opens at its publisher.
 | Patch Tuesday | Microsoft Security Response Center |
 | Breaches | Have I Been Pwned (CC BY 4.0) |
 | Detection rules | SigmaHQ, Azure Sentinel, Splunk security content, Emerging Threats Open |
+| CVSS scores, weakness types | NVD (US NIST) |
+| Affected packages | GitHub Advisory Database (CC BY 4.0) and OSV.dev |
 | Ransomware totals | Ransomware.live (free personal API key, totals only, credited on the page) |
 | Username sites | WhatsMyName (CC BY-SA 4.0), checked weekly for dead sites |
 | Tor relays | Tor Project |
@@ -268,7 +270,7 @@ Headlines and short excerpts only. Every story opens at its publisher.
 
 ### Services the OSINT tools call (only when you press a button)
 
-dns.google (DNS over HTTPS), RIPEstat, crt.sh and Certspotter (certificates), RDAP, Shodan InternetDB, NVD, FIRST EPSS, XposedOrNot, Have I Been Pwned (the breach list and the password range check), the Internet Archive (website history) and GitHub raw files. IP location asks ipwho.is. The person, username and email tools also ask a few sites that allow it from a browser: Gravatar, GitHub, GitLab, Hacker News, Keybase, Mastodon, Bluesky, Lichess and Wikipedia. Everything else in those tools is a search link that opens on the other site, and KRYPTIK never sees what happens there.
+dns.google (DNS over HTTPS), RIPEstat, crt.sh and Certspotter (certificates), RDAP, Shodan InternetDB, NVD, FIRST EPSS, XposedOrNot, Have I Been Pwned (the breach list and the password range check), the Internet Archive (website history) and GitHub raw files. IP location asks ipwho.is. Package check asks OSV.dev. The person, username and email tools also ask a few sites that allow it from a browser: Gravatar, GitHub, GitLab, Hacker News, Keybase, Mastodon, Bluesky, Lichess and Wikipedia. Everything else in those tools is a search link that opens on the other site, and KRYPTIK never sees what happens there.
 
 ---
 
@@ -387,7 +389,7 @@ Breaches added to Have I Been Pwned since the last build are fetched live when y
 
 ## 🔎 OSINT toolkit
 
-Press **Go dark** to switch the whole platform into a hacker style toolkit with 34 free tools in eight groups. It opens on a start page of plain questions, and each one points to the right tools. Everything runs in your browser. Tools that call a public service say so before you press the button, and every tool that waits shows a moving bar and a seconds counter.
+Press **Go dark** to switch the whole platform into a hacker style toolkit with 35 free tools in eight groups. It opens on a start page of plain questions, and each one points to the right tools. Everything runs in your browser. Tools that call a public service say so before you press the button, and every tool that waits shows a moving bar and a seconds counter.
 
 | Group | Tools |
 |---|---|
@@ -397,7 +399,7 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 | **Files and text** | IOC extractor, decoder, payload checker, URL analyser, file and text hash, defang and refang, secret finder, photo metadata |
 | **Breaches** | breach explorer, password check (k-anonymity) |
 | **Brand and watch** | find a company, look alike domains, daily watch |
-| **Research** | CVE lookup, website history |
+| **Research** | CVE lookup, package check, website history |
 | **Search helpers** | search dork builder |
 
 **Notes on the people and company tools**
@@ -407,6 +409,7 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 - **Find a company** works from a name or a website: search links on LinkedIn, Facebook, Wikipedia and company registers, quick checks on its website and a handle check.
 - **Email checker** looks for a public Gravatar profile and for GitHub users who list the address.
 - **Breach explorer** opens on the newest breaches, with a trending view, a biggest first view and a Show more button.
+- **Package check** lists the known security problems for a software package version (npm, PyPI, Go, Maven and more) from OSV.dev, with the fixed versions.
 - **Website history** shows the first copy the Internet Archive ever saved, then copies from later years.
 - **IP location** turns an IP address or website into a city, a time zone and the network owner, and opens it on a map. A place name opens straight on a map. The result is a guess from registration data, often a provider's data centre, never a street address.
 - **Daily watch** rechecks your domains when you open the site, at most every 6 hours. If you turn on notifications, your browser shows a pop up when a check finds something, as long as KRYPTIK is open in a tab. The list lives only in your browser, so it cannot send email or alerts when the site is closed.
@@ -448,7 +451,7 @@ Get it from [the extension page](https://areeebs.github.io/kryptik/extension.htm
 | **Content Security Policy** | Scripts only from the site itself (and Google sign in). No inline scripts and no plugins |
 | **Fuzz testing** | A test copy of the site is served with a mock that adds `<img onerror>` and `<b id=PWN>` to every string the site fetches. Every page, drawer, tool and detail view is then checked for injected elements. The result is zero |
 | **Supply chain** | GitHub Actions are pinned to commit hashes and kept current. Dependabot, secret scanning with push protection and private vulnerability reporting are on. The site loads no third party scripts |
-| **Secrets** | The repository holds none. The Ransomware.live key is a GitHub Actions secret. The outside timer's token is limited to the Actions of this one repository and lives only in the timer service |
+| **Secrets** | The repository holds none. The Ransomware.live and NVD keys are GitHub Actions secrets. The outside timer's token is limited to the Actions of this one repository and lives only in the timer service |
 | **Privacy** | No analytics and no tracking cookies. Settings stay in your browser. Tools that send a value to a public service say so first. See the [privacy page](https://areeebs.github.io/kryptik/privacy.html) |
 | **No AI attack surface** | There is no AI, language model or prompt anywhere in the product, so there is nothing to prompt inject. Text from feeds and reports is treated as untrusted data everywhere |
 

@@ -36,6 +36,7 @@ import digest as digestmod
 import patchtuesday as patchmod
 import netintel as netmod
 import ransomlive as ransommod
+import vulninfo as vulnmod
 import sigma as sigmamod
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -877,6 +878,16 @@ def main():
             print("  breaches: reusing the last deploy")
         except Exception as e2:  # noqa: BLE001
             print(f"  could not reuse old breaches: {e2}", file=sys.stderr)
+
+    print("Adding scores and affected packages to exploited vulnerabilities")
+    try:
+        summary["exports"].update(vulnmod.run(ROOT, kev, state, now))
+        try:
+            STATE_PATH.write_text(json.dumps(state), encoding="utf-8")
+        except OSError:
+            pass
+    except Exception as e:  # noqa: BLE001
+        print(f"  vulninfo failed: {type(e).__name__}: {e}", file=sys.stderr)
 
     print("Checking username profile addresses")
     try:  # opening about 690 sites takes about a minute, so this is redone about once a week and reused in between

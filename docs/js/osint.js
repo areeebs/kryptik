@@ -10,9 +10,10 @@
     s = String(s || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[\/?#].*$/, "").replace(/:\d+$/, "").replace(/^www\./, "").replace(/\.$/, "");
     return /^([a-z0-9-]{1,63}\.)+[a-z]{2,}$/.test(s) ? s : "";
   }
-  function timed(url, ms) {
-    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 15000);
-    return fetch(url, { signal: ctl.signal }).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  function timed(url, ms, opts) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 15000), o = { signal: ctl.signal };
+    if (opts) Object.keys(opts).forEach(function (k) { o[k] = opts[k]; });
+    return fetch(url, o).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
   }
   function dns(name, type) {
     return timed("https://dns.google/resolve?name=" + encodeURIComponent(name) + "&type=" + type, 9000).then(function (r) { return r.json(); }).then(function (j) { return (j.Answer || []).filter(function (a) { return a.type === ({ A: 1, AAAA: 28, MX: 15, NS: 2, TXT: 16, CAA: 257 })[type]; }).map(function (a) { return String(a.data).replace(/^"|"$/g, "").replace(/" "/g, ""); }); }).catch(function () { return null; });
@@ -211,7 +212,7 @@
     ["extract", "IOC extractor", "files"], ["decode", "Decoder", "files"], ["payload", "Payload checker", "files"], ["urlx", "URL analyzer", "files"], ["hash", "File and text hash", "files"], ["defang", "Defang and refang", "files"], ["secrets", "Secret finder", "files"], ["exif", "Photo metadata", "files"],
     ["breaches", "Breach explorer", "breach"], ["pwd", "Password check", "breach"],
     ["company", "Find a company", "brand"], ["brand", "Brand watch", "brand"], ["watch", "Daily watch", "brand"],
-    ["cve", "CVE lookup", "research"], ["wayback", "Website history", "research"],
+    ["cve", "CVE lookup", "research"], ["pkg", "Package check", "research"], ["wayback", "Website history", "research"],
     ["dorks", "Search dork builder", "search"]
   ];
   var OLD = ["report", "brand", "secrets", "watch"];
@@ -223,7 +224,7 @@
     ["Check an IP address", "Who owns it, where it is, and whether it is on a blocklist.", [["locate", "IP location", "Which city it is registered to, shown on a map"], ["asn", "ASN and network", "The owner and the network it belongs to"], ["netcheck", "Tor, VPN and cloud check", "Is it a Tor exit, a VPN or a cloud server"], ["dnsbl", "Blocklist check", "Is it on spam blocklists"], ["rdns", "Reverse DNS", "The name it announces"], ["cidr", "CIDR calculator", "Work out the range of a network block"]]],
     ["Check a link, file or text", "Paste something suspicious and see what is inside.", [["urlx", "URL analyzer", "Take a link apart without visiting it"], ["payload", "Payload checker", "Unpack encoded scripts and flag known malicious patterns"], ["hash", "File and text hash", "Get the SHA fingerprint of a file or text"], ["extract", "IOC extractor", "Pull addresses, links and hashes out of a report"], ["secrets", "Secret finder", "Find passwords and keys left in text"], ["decode", "Decoder", "Base64, URL, hex and more"], ["headers", "Email headers", "Read where a suspicious email really came from"], ["defang", "Defang and refang", "Make a link safe to share, or clickable again"], ["exif", "Photo metadata", "See the hidden details inside a photo, such as where it was taken"]]],
     ["Check a leak or password", "Has something been exposed in a breach?", [["breaches", "Breach explorer", "Search known breaches by company"], ["pwd", "Password check", "Has this password leaked, without sending it anywhere"], ["email", "Email checker", "Which breaches include this address"]]],
-    ["Look up a weakness", "Find out how serious a vulnerability is and whether it is being used.", [["cve", "CVE lookup", "Severity, exploit chance and whether CISA says it is exploited"]]],
+    ["Look up a weakness", "Find out how serious a vulnerability is and whether it is being used.", [["cve", "CVE lookup", "Severity, exploit chance and whether CISA says it is exploited"], ["pkg", "Package check", "Known security problems in a software package version"]]],
     ["Watch your own brand", "Keep an eye on a domain you own.", [["brand", "Brand watch", "Look alike domains that could be used against you"], ["watch", "Daily watch", "Rechecks your domains every time you open KRYPTIK"], ["dorks", "Search dork builder", "Searches that find your own exposed files"], ["wayback", "Website history", "What a site looked like in the past"]]]
   ];
   function startPage(ctx) {

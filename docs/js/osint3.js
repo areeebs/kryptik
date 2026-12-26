@@ -48,6 +48,40 @@
       }).catch(function () { out.innerHTML = u.card("Location", '<div class="empty">No location came back. The name may have no address, or the free location service is busy. Try again in a minute.</div>'); });
     });
   };
+  /* ---------- Package check: known vulnerabilities in a software package version, from OSV.dev ---------- */
+  var ECO = ["npm", "PyPI", "Go", "Maven", "crates.io", "NuGet", "RubyGems", "Packagist", "Pub", "Hex", "Debian", "Alpine"];
+  function fixedIn(v, pkg, eco) {
+    var out = [];
+    (v.affected || []).forEach(function (a) {
+      if (!a.package || a.package.ecosystem !== eco || String(a.package.name).toLowerCase() !== String(pkg).toLowerCase()) return;
+      (a.ranges || []).forEach(function (r) { (r.events || []).forEach(function (e) { if (e.fixed && out.indexOf(e.fixed) < 0) out.push(e.fixed); }); });
+    });
+    return out.slice(0, 4);
+  }
+  T.pkg = function (pre, body, out) {
+    var u = U();
+    body.innerHTML = '<div class="card"><form id="pkf" class="sub" autocomplete="off"><label class="sr" for="pke">Ecosystem</label><select id="pke">' + ECO.map(function (e) { return "<option>" + esc(e) + "</option>"; }).join("") + '</select><label class="sr" for="pkn">Package name</label><input id="pkn" placeholder="Package name, like lodash" required><label class="sr" for="pkv">Version</label><input id="pkv" placeholder="Version, like 4.17.15"><button class="btn pri" type="submit">Check package</button></form><p class="muted" style="margin:8px 0 0">Lists the known security problems for a software package, from the free OSV.dev database. Leave the version empty to see every known problem. Only the package name and version are sent to OSV.dev.</p></div>';
+    var f = body.querySelector("#pkf");
+    function go() {
+      var eco = body.querySelector("#pke").value, name = body.querySelector("#pkn").value.trim(), ver = body.querySelector("#pkv").value.trim();
+      if (!name || name.length > 214) return out.innerHTML = u.card("Package check", '<div class="empty">Enter a package name.</div>');
+      out.innerHTML = u.card("Package check", '<p class="muted">Asking OSV.dev…</p>');
+      var q = { package: { name: name, ecosystem: eco } }; if (ver) q.version = ver;
+      H().timed("https://api.osv.dev/v1/query", 20000, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(q) }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        var vs = (j && j.vulns) || [];
+        if (!vs.length) return out.innerHTML = u.card("No known problems found", '<p class="muted">OSV.dev lists nothing for ' + esc(name) + (ver ? " " + esc(ver) : "") + " in " + esc(eco) + ". That does not make it safe: a new flaw may not be listed yet, and the name or version may be spelled differently there.</p>");
+        vs.sort(function (a, b) { return String(b.published || "") < String(a.published || "") ? -1 : 1; });
+        out.innerHTML = u.card(vs.length + " known " + (vs.length === 1 ? "problem" : "problems") + " for " + name + (ver ? " " + ver : ""), vs.slice(0, 40).map(function (v) {
+          var cves = (v.aliases || []).filter(function (a) { return /^CVE-/.test(a); }), fx = fixedIn(v, name, eco);
+          return '<div class="rule"><b>' + esc(v.id) + '</b><span style="flex:1;min-width:0">' + esc(String(v.summary || "").slice(0, 200) || "No summary") +
+            '<br><span class="muted" style="font-size:12.5px">' + (v.published ? "published " + esc(String(v.published).slice(0, 10)) : "") + (fx.length ? ", fixed in " + esc(fx.join(", ")) : ", no fixed version listed") + "</span></span>" +
+            '<span style="display:flex;gap:8px;flex-wrap:wrap">' + cves.slice(0, 2).map(function (c) { return '<a class="btn" href="#/vulns/' + esc(c) + '">' + esc(c) + "</a>"; }).join("") + '<a class="btn" target="_blank" rel="noopener noreferrer" href="https://osv.dev/vulnerability/' + encodeURIComponent(v.id) + '">OSV.dev</a></span></div>';
+        }).join("") + (vs.length > 40 ? '<p class="muted">Showing the newest 40 of ' + vs.length + ".</p>" : "") + '<p class="muted" style="margin-top:10px;font-size:12.5px">Data: <a href="https://osv.dev/" target="_blank" rel="noopener noreferrer">OSV.dev</a>. Each record links to its original source and keeps that source\'s licence.</p>');
+      }).catch(function () { out.innerHTML = u.card("Package check", '<div class="empty">OSV.dev did not answer. Check the ecosystem and the name, or try again in a minute.</div>'); });
+    }
+    f.onsubmit = function (e) { e.preventDefault(); go(); };
+    if (pre) { var m = String(pre).split(/[\s@]+/); if (m.length >= 1) body.querySelector("#pkn").value = m[0]; if (m[1]) body.querySelector("#pkv").value = m[1]; go(); }
+  };
   T.asn = function (pre, body, out) {
     var u = U();
     body.innerHTML = u.fld("t", "IP address or AS number", "8.8.8.8 or AS15169", "Look up network", "Uses RIPEstat. Shows who owns the network, the address range it sits in, and the abuse contact for reporting.");

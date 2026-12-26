@@ -47,8 +47,8 @@
     27017: ["MongoDB", "Database. Open instances have been wiped for ransom.", ["T1190", "T1530"], ["mongodb"]]
   };
   var CHECKS = {
-    ip: function (v) { return [["VirusTotal", "https://www.virustotal.com/gui/ip-address/" + v], ["AbuseIPDB", "https://www.abuseipdb.com/check/" + v], ["Shodan", "https://www.shodan.io/host/" + v], ["GreyNoise", "https://viz.greynoise.io/ip/" + v], ["Censys", "https://search.censys.io/hosts/" + v], ["urlscan", "https://urlscan.io/ip/" + v], ["Talos", "https://talosintelligence.com/reputation_center/lookup?search=" + v]]; },
-    domain: function (v) { return [["VirusTotal", "https://www.virustotal.com/gui/domain/" + v], ["urlscan", "https://urlscan.io/domain/" + v], ["Shodan", "https://www.shodan.io/domain/" + v], ["Talos", "https://talosintelligence.com/reputation_center/lookup?search=" + v], ["crt.sh certificates", "https://crt.sh/?q=" + v]]; }
+    ip: function (v) { return [["VirusTotal", "https://www.virustotal.com/gui/ip-address/" + v], ["AbuseIPDB", "https://www.abuseipdb.com/check/" + v], ["Shodan", "https://www.shodan.io/host/" + v], ["GreyNoise", "https://viz.greynoise.io/ip/" + v], ["Censys", "https://search.censys.io/hosts/" + v], ["urlscan", "https://urlscan.io/ip/" + v], ["AlienVault OTX", "https://otx.alienvault.com/indicator/ip/" + v], ["SniffCat", "https://sniffcat.com/report/" + v], ["Talos", "https://talosintelligence.com/reputation_center/lookup?search=" + v]]; },
+    domain: function (v) { return [["VirusTotal", "https://www.virustotal.com/gui/domain/" + v], ["urlscan", "https://urlscan.io/domain/" + v], ["Shodan", "https://www.shodan.io/domain/" + v], ["Talos", "https://talosintelligence.com/reputation_center/lookup?search=" + v], ["URLhaus", "https://urlhaus.abuse.ch/host/" + v + "/"], ["AlienVault OTX", "https://otx.alienvault.com/indicator/domain/" + v], ["crt.sh certificates", "https://crt.sh/?q=" + v]]; }
   };
 
   /* ---------- parsing the query ---------- */
