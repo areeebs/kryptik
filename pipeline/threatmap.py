@@ -300,7 +300,7 @@ def ransom_counts(root: Path, now: dt.datetime) -> dict:
         old = {}
     if old and old.get("pulled") and (now - dt.datetime.fromisoformat(old["pulled"])).total_seconds() < 20 * 3600:
         return old
-    key = os.environ.get("RANSOMWARE_LIVE_API_KEY", "")
+    key = "".join(os.environ.get("RANSOMWARE_LIVE_API_KEY", "").split())
     if not key:
         print("  threat map: no ransomware.live key, using the last counts")
         return old
@@ -431,7 +431,7 @@ def radar_ddos(root: Path, now: dt.datetime) -> dict:
         old = {}
     if old.get("pulled") and (now - dt.datetime.fromisoformat(old["pulled"])).total_seconds() < 20 * 3600:
         return old
-    token = os.environ.get("CLOUDFLARE_RADAR_TOKEN", "")
+    token = "".join(os.environ.get("CLOUDFLARE_RADAR_TOKEN", "").split())  # a pasted secret can carry a line break
     if not token:
         print("  threat map: no Cloudflare token, DDoS layer uses the last copy")
         return old
