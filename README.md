@@ -412,7 +412,7 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 
 **Notes on the people and company tools**
 
-- **Username search** gives real found or not found answers on eight sites that let a browser ask. It then links to the biggest sites and hundreds more, grouped by topic. The topic lists come from the WhatsMyName project, and a weekly check removes dead addresses.
+- **Username search** gives real answers on twelve sites that let a browser ask, and lists only the accounts that exist. It then links to the biggest sites and hundreds more, grouped by topic. The topic lists come from the WhatsMyName project, and a weekly check removes dead addresses.
 - **Find a person** is one form for whatever you know: a name, a username, an email, a phone number, a country and a city. It gives real answers where a site allows it, builds local searches on LinkedIn, Facebook, Instagram, X and more, adds sites popular in the chosen country and lets you filter by platform type. A phone number only tells you its country. KRYPTIK cannot find a number from a name or an email, because no free public source allows that.
 - **Find a company** works from a name or a website: search links on LinkedIn, Facebook, Wikipedia and company registers, quick checks on its website and a handle check.
 - **Email checker** looks for a public Gravatar profile and for GitHub users who list the address.

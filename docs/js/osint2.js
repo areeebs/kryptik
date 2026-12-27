@@ -355,5 +355,5 @@
     f.onsubmit = function (e) { e.preventDefault(); fn(inp.value); };
     if (pre) { inp.value = pre; fn(pre); }
   }
-  G.Osint2 = { md5: md5, publicTraces: publicTraces, phoneLinks: phoneLinks, phoneCountry: function (digits) { for (var n = 3; n >= 1; n--) if (CC[digits.slice(0, n)]) return { code: digits.slice(0, n), country: CC[digits.slice(0, n)] }; return null; }, u: { fld: fld, area: area, kv: kv, card: card, copyBtn: copyBtn, run: run, download: download, dnsRaw: dnsRaw }, run: function (tool, pre, body, out, ctx) { bind(body.parentNode); bind(out); var f = TOOLS[tool] || (G.Osint3 && G.Osint3.tools[tool]); if (f) f(pre, body, out, ctx); } };
+  G.Osint2 = { md5: md5, publicTraces: publicTraces, phoneLinks: phoneLinks, phoneCountry: function (digits) { for (var n = 3; n >= 1; n--) if (CC[digits.slice(0, n)]) return { code: digits.slice(0, n), country: CC[digits.slice(0, n)] }; return null; }, u: { fld: fld, area: area, kv: kv, card: card, copyBtn: copyBtn, run: run, download: download, dnsRaw: dnsRaw }, run: function (tool, pre, body, out, ctx) { bind(body.parentNode); bind(out); var own = function (o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; }; var f = own(TOOLS, tool) || (G.Osint3 && own(G.Osint3.tools, tool)); if (typeof f === "function") f(pre, body, out, ctx); } };
 })();

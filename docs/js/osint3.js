@@ -345,7 +345,11 @@
     ["Mastodon (mastodon.social)", function (u) { return H().timed("https://mastodon.social/api/v1/accounts/lookup?acct=" + u, 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://mastodon.social/@"],
     ["Bluesky", function (u) { return H().timed("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + u + ".bsky.social", 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 400 ? "none" : "unknown"; }); }, "https://bsky.app/profile/", ".bsky.social"],
     ["Lichess", function (u) { return H().timed("https://lichess.org/api/user/" + u, 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://lichess.org/@/"],
-    ["Wikipedia", function (u) { return getJson("https://en.wikipedia.org/w/api.php?action=query&list=users&ususers=" + u + "&format=json&origin=*", 9000).then(function (j) { var x = j && j.query && j.query.users && j.query.users[0]; return x && x.userid ? "found" : "none"; }); }, "https://en.wikipedia.org/wiki/User:"]
+    ["Wikipedia", function (u) { return getJson("https://en.wikipedia.org/w/api.php?action=query&list=users&ususers=" + u + "&format=json&origin=*", 9000).then(function (j) { var x = j && j.query && j.query.users && j.query.users[0]; return x && x.userid ? "found" : "none"; }); }, "https://en.wikipedia.org/wiki/User:"],
+    ["DEV Community", function (u) { return H().timed("https://dev.to/api/users/by_username?url=" + u, 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://dev.to/"],
+    ["Hugging Face", function (u) { return H().timed("https://huggingface.co/api/users/" + u + "/overview", 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://huggingface.co/"],
+    ["Gravatar", function (u) { return H().timed("https://en.gravatar.com/" + u + ".json", 9000).then(function (r) { return r.status === 200 ? "found" : r.status === 404 ? "none" : "unknown"; }); }, "https://gravatar.com/"],
+    ["Codeforces", function (u) { return getJson("https://codeforces.com/api/user.info?handles=" + u, 9000).then(function (j) { return j && j.status === "OK" ? "found" : j && j.status === "FAILED" ? "none" : "unknown"; }); }, "https://codeforces.com/profile/"]
   ];
   /* Sites that are popular in one country but not elsewhere. A username or a name is turned into a link on each. */
   var REGION = {
@@ -375,11 +379,14 @@
   }
   // Ask the sites that answer a browser directly. Fills the given element with one row per site.
   function runLive(box, enc) {
-    box.innerHTML = LIVE_CHECKS.map(function (c, i) { return '<div class="rule" data-l="' + i + '"><b>' + esc(c[0]) + '</b><span class="muted">checking…</span></div>'; }).join("");
-    LIVE_CHECKS.forEach(function (c, i) {
+    var total = LIVE_CHECKS.length, done = 0, found = 0, unknown = 0;
+    box.innerHTML = '<p class="muted" data-sum style="margin:0 0 6px">Checking ' + total + ' sites…</p><div data-rows></div>';
+    var sum = box.querySelector("[data-sum]"), rows = box.querySelector("[data-rows]");
+    LIVE_CHECKS.forEach(function (c) {
       c[1](enc).catch(function () { return "unknown"; }).then(function (st) {
-        var el = box.querySelector('[data-l="' + i + '"]'); if (!el) return; var link = c[2] + enc + (c[3] || "");
-        el.innerHTML = '<b>' + esc(c[0]) + "</b>" + (st === "found" ? '<span class="pill grn">found</span><a class="btn" href="' + esc(window.safeUrl(link)) + '" target="_blank" rel="noopener noreferrer">Open profile</a>' : st === "none" ? '<span class="pill">no account</span>' : '<span class="pill">could not check</span>');
+        done++; if (st === "found") found++; else if (st !== "none") unknown++;
+        if (st === "found") { var link = c[2] + enc + (c[3] || ""); rows.insertAdjacentHTML("beforeend", '<div class="rule"><b>' + esc(c[0]) + '</b><span class="pill grn">found</span><a class="btn" href="' + esc(window.safeUrl(link)) + '" target="_blank" rel="noopener noreferrer">Open profile</a></div>'); }
+        sum.textContent = done < total ? "Checking " + total + " sites… " + done + " answered" : (found ? "Found on " + found + " of " + total + " sites checked." : "No account found on the " + total + " sites checked.") + (unknown ? " " + unknown + " could not be checked." : "");
       });
     });
   }
@@ -388,7 +395,7 @@
   function labelOf(d) { var p = d.split("."); if (p.length > 2 && /^(co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2])) return p[p.length - 3]; return p[p.length - 2] || p[0]; }
   T.username = function (pre, body, out) {
     var u = U();
-    body.innerHTML = u.fld("t", "Username", "johndoe", "Find profiles", "Looks for this username in three ways. First, eight sites that let your browser ask directly, so you get a real found or not found. Then the biggest sites, with a link to open each profile. Then hundreds more by topic. A site that is not in the first group cannot be checked from a browser, so a link there may say the user does not exist. Only look up your own handle or one you have a right to investigate.");
+    body.innerHTML = u.fld("t", "Username", "johndoe", "Find profiles", "Looks for this username in three ways. First, twelve sites that let your browser ask directly, so you get a real answer. Only the accounts that exist are listed. Then the biggest sites, with a link to open each profile. Then hundreds more by topic. A site that is not in the first group cannot be checked from a browser, so a link there may say the user does not exist. Only look up your own handle or one you have a right to investigate.");
     var usub = body.querySelector("form.sub"), ubtn = usub && usub.querySelector("button");
     if (usub && ubtn) { var usel = document.createElement("select"); usel.id = "uc"; usel.setAttribute("aria-label", "Country, to add sites popular there"); usel.innerHTML = countryOptions(); usub.insertBefore(usel, ubtn); }
     u.run(body, pre, function (v) {
