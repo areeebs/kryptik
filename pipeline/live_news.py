@@ -33,7 +33,7 @@ def main():
     out = ROOT / "live"
     out.mkdir(exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
-    (out / "news.json").write_text(json.dumps({"generated": now, "sources": status, "items": items}, separators=(",", ":")), encoding="utf-8")
+    (out / "news.json").write_text(json.dumps({"generated": now, "sources": status, "items": [{k: v for k, v in n.items() if k != "xl"} for n in items]}, separators=(",", ":")), encoding="utf-8")
     print(f"{len(items)} stories, {sum(1 for s in status if s['ok'])}/{len(status)} sources")
 
 

@@ -20,6 +20,19 @@ var ISO = { US: 840, GB: 826, DE: 276, CA: 124, BR: 76, FR: 250, IT: 380, IN: 35
 Object.keys(ISO).forEach(function (k) { A2[ISO[k]] = k; });
 function a2of(id) { return A2[id] || ""; }
 var TECH = { ransom: ["Ransomware, data encrypted for impact", "T1486"], supplier: ["Supply chain or third-party compromise", "T1195"], ddos: ["Network denial of service", "T1498"], skim: ["Web skimming, malicious script on checkout", "T1059.007"], phish: ["Phishing", "T1566"], ai: ["AI-agent assisted intrusion", ""], filing: ["Breach notice filed with a regulator", ""] };
+var GUIDE = {
+  ai: ["Patch known flaws fast, because automated tools find them quickly. Limit what is exposed to the internet and what any AI agent or service account can reach.", "Many fast, varied probes from one source, or automated login attempts, in your logs."],
+  ransom: ["Patch internet-facing systems, require multi-factor sign-in on remote access, and keep backups offline and tested.", "Mass file renames, deleted shadow copies, and new admin accounts."],
+  supplier: ["List the suppliers that hold your data or have access, ask whether they were affected, and rotate any shared passwords or keys.", "Unusual use of supplier logins, API keys, or software updates."],
+  ddos: ["Use a DDoS protection service and rate limits, and know your provider's emergency contact.", "A sudden traffic spike, or many requests from a few networks."],
+  skim: ["Restrict third-party scripts on checkout pages with a Content Security Policy and integrity checks.", "Compare the scripts on your checkout page with a known good copy."],
+  phish: ["Use sign-in methods that resist phishing, such as passkeys or security keys, and report suspicious email.", "New mailbox rules, and sign-ins from unusual places."],
+  filing: ["Check whether you use the named company as a supplier, and read the notice for the data types and dates.", "Watch for fraud attempts using the data types listed in the notice."]
+};
+function guide(ks, i) { var o = [], seen = {}; (ks || []).forEach(function (k) { if (GUIDE[k] && !seen[k]) { seen[k] = 1; o.push(GUIDE[k][i]); } }); return o.slice(0, 2).join(" "); }
+var SECN = { "energy and utilities": "Energy and utilities", "financial services": "Financial services", "government and defense": "Government", "professional services": "Professional services", "retail and e-commerce": "Retail and e-commerce", "transportation": "Transportation and logistics" };
+function canonKeys(o) { var n = {}; Object.keys(o || {}).forEach(function (k) { var c = SECN[k.toLowerCase().replace(/&/g, "and")] || k; n[c] = (n[c] || 0) + o[k]; }); return n; }
+function canonRw(rw) { rw.sec90 = canonKeys(rw.sec90); Object.keys(rw.pc || {}).forEach(function (a) { rw.pc[a].sec = canonKeys(rw.pc[a].sec); }); }
 var EMPTY_RW = { c7: {}, c30: {}, c90: {}, c180: {}, n7: 0, n30: 0, n90: 0, n180: 0, sec90: {}, grp90: {}, pc: {}, daily: [], empty: true };
 function buildKX(tm) {
   NAME[9999] = "Country not stated";
@@ -28,7 +41,7 @@ function buildKX(tm) {
   var CHIP = { Governments: "Government", "Security firms": "Security firm", News: "Press" };
   (tm.reports || []).forEach(function (r) {
     var cc = r.cc && r.cc[0] ? ISO[r.cc[0]] || 9999 : 9999, d = new Date(r.d), ds = isNaN(d) ? "" : d.getDate() + " " + MN[d.getMonth()] + " " + d.getFullYear();
-    var rec = { id: r.id, cc: cc, org: r.t, ind: r.ind || "Other", date: ds, d2: ds, kinds: r.k || [], st: r.st, ai: r.ai ? ["ai", "The source says AI tools were used"] : null, scale: "", what: r.x || "", how: "", tech: (r.k || []).filter(function (k) { return TECH[k]; }).map(function (k) { return TECH[k]; }), taken: "", dur: "", who: "", resp: "", claim: r.st[0] === "cl" ? "The headline calls this a claim. It has not been confirmed." : "", src: r.s, urls: [["Read it at " + r.s, r.u]], by: [r.by] };
+    var rec = { id: r.id, cc: cc, org: r.t, ind: r.ind || "Other", date: ds, d2: ds, kinds: r.k || [], st: r.st, ai: r.ai ? ["ai", "The source says AI tools were used"] : null, scale: "", what: r.x || "", map: 1, al: r.al || [], cves: r.c || [], tools: r.tl || [], acts: r.act || [], iso: r.d || "", kindsRaw: r.k || [], prev: guide(r.k, 0), det: guide(r.k, 1), how: "", tech: (r.k || []).filter(function (k) { return TECH[k]; }).map(function (k) { return TECH[k]; }), taken: "", dur: "", who: "", resp: "", claim: r.st[0] === "cl" ? "The headline calls this a claim. It has not been confirmed." : "", src: r.s, urls: [["Read it at " + r.s, r.u]], by: [r.by] };
     RA.push(rec); R.push(rec);
     if (r.ai) { D.push({ id: "d-" + r.id, t: r.t, who: r.s, d: ds, s: (r.x || "").slice(0, 180), chips: [CHIP[r.by] || "Press", cc !== 9999 ? NAME[cc] || "" : "Country not stated"].filter(Boolean), recId: r.id }); DM["d-" + r.id] = { cc: cc === 9999 ? 0 : cc, ind: rec.ind, by: [r.by === "News" ? "News" : r.by] }; }
   });
@@ -207,6 +220,23 @@ function tlHtml(r) { return r.tline ? '<div class="sx"><i>Timeline</i><ol class=
 function newsLink(q, label) { return '<a href="https://news.google.com/search?q=' + encodeURIComponent(q) + '" target="_blank" rel="noopener noreferrer">' + (label || "Search the news for this") + "</a>"; }
 function aLink(u, label) { return /^https?:\/\//.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + "</a>" : ""; }
 function srcLinks(r) { var us = (r.urls || []).map(function (u) { return aLink(u[1], u[0]); }); us.push(newsLink(r.org + " cyber attack 2026")); return '<div class="sx srcl"><i>Check it yourself</i><ul class="l">' + us.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" + ((r.urls || []).length ? "" : '<p class="ms">No direct link is saved for this report yet. The live version stores the link to every source.</p>') + "</div>"; }
+function techLink(t) { var m = /^T(\d+)(?:\.(\d+))?$/.exec(t[1] || ""); return m ? aLink("https://attack.mitre.org/techniques/T" + m[1] + (m[2] ? "/" + m[2] : "") + "/", t[1] + " on MITRE ATT&CK") : ""; }
+var BYW = { Governments: "an official government or agency source", "Security firms": "a security company", News: "a news outlet", "Gang leak sites": "a criminal group's own site", "Hacktivist claims": "a hacktivist claim" };
+function mapExtra(r) {
+  var h = "", ago = r.iso ? Math.max(0, Math.round((Date.now() - new Date(r.iso)) / 864e5)) : null;
+  h += sec("Reported by", esc(r.src) + ", " + esc(BYW[(r.by || [])[0]] || "a news outlet") + (ago !== null ? ". Published " + (ago === 0 ? "today" : ago + " day" + (ago > 1 ? "s" : "") + " ago") + "." : "."));
+  if ((r.al || []).length) h += sec("Also reported by", esc(r.al.join(", ")));
+  var m = [];
+  (r.cves || []).forEach(function (c) { m.push("<li>" + aLink("https://nvd.nist.gov/vuln/detail/" + c, c) + " (flaw named in the report)</li>"); });
+  (r.acts || []).forEach(function (a) { m.push("<li>" + esc(a) + " (group named in the report)</li>"); });
+  (r.tools || []).forEach(function (t) { m.push("<li>" + esc(t) + " (AI attack tool named in the report)</li>"); });
+  (r.tech || []).forEach(function (t) { var l = techLink(t); if (l) m.push("<li>" + l + "</li>"); });
+  if (m.length) h += '<div class="sx"><i>Named in the report</i><ul class="l">' + m.join("") + "</ul></div>";
+  var rel = K.RA.filter(function (o) { return o.id !== r.id && o.cc === r.cc && r.cc !== 9999 && o.kinds.some(function (k) { return r.kindsRaw.indexOf(k) >= 0; }); }).slice(0, 4);
+  if (rel.length) h += '<div class="sx"><i>Other recent reports, same country and kind</i><div class="cgrid">' + recList(rel) + "</div></div>";
+  if (r.prev || r.det) h += '<p class="ms">The prevent and detect steps are general advice for this kind of attack. They are not taken from this incident.</p>';
+  return h;
+}
 function recHtml(r, back) {
   var miss = []; [["how", "how they got in"], ["taken", "what was taken"], ["who", "who found it"], ["resp", "what they did"], ["dur", "how long"]].forEach(function (f) { if (missing(r[f[0]])) miss.push(f[1]); });
   var tech = (r.tech || []).map(function (t) { return '<span class="tq">' + esc(t[0]) + (t[1] ? " <b>" + esc(t[1]) + "</b>" : "") + "</span>"; }).join("");
@@ -216,7 +246,7 @@ function recHtml(r, back) {
     sec("What happened", esc(r.what)) + tlHtml(r) + (missing(r.how) ? "" : sec("How they got in", esc(r.how))) + (missing(r.taken) ? "" : sec("What was taken", esc(r.taken))) + (missing(r.dur) ? "" : sec("How long", esc(r.dur))) + (missing(r.who) ? "" : sec("Found by", esc(r.who))) + (missing(r.resp) ? "" : sec("What they did", esc(r.resp))) +
     (r.claim ? '<div class="clm"><b>Claim, not verified</b>' + esc(r.claim) + "</div>" : "") +
     (r.ioc ? sec("Indicators", '<span class="mono2">' + esc(r.ioc) + "</span>") : "") + (r.prev ? sec("How to prevent", esc(r.prev)) : "") + (r.det ? sec("How to detect", esc(r.det)) : "") +
-    (miss.length ? '<p class="ms">Not yet reported: ' + miss.join(", ") + ".</p>" : "") + sec("Sources", '<span class="mut">' + esc(r.src) + "</span>") + srcLinks(r);
+    (miss.length && !r.map ? '<p class="ms">Not yet reported: ' + miss.join(", ") + ".</p>" : "") + (r.map ? mapExtra(r) : "") + sec("Sources", '<span class="mut">' + esc(r.src) + "</span>") + srcLinks(r);
 }
 function arcHtml(a, back) { back = null;
   var f = a.u ? "Origin not reported" : NAME[a.f] + " (" + a.actor + ")";
@@ -617,7 +647,7 @@ document.addEventListener("click", function (ev) {
 });
 $("#dlg").addEventListener("close", function () { HIST = []; });
 Promise.all([fetch("assets/world-50m.json").then(function (r) { return r.json(); }), fetch("data/threatmap.json", { cache: "no-cache" }).then(function (r) { return r.json(); }), fetch("data/kev.json").then(function (r) { return r.json(); })]).then(function (r) {
-  var tm = r[1]; GEO = decode(r[0], "countries"); DATA.au = []; DATA.kev = r[2]; DATA.rw = tm.ransom && tm.ransom.c90 ? tm.ransom : EMPTY_RW; if (!DATA.rw.daily || !DATA.rw.daily.length) DATA.rw.daily = new Array(60).fill(0);
+  var tm = r[1]; GEO = decode(r[0], "countries"); DATA.au = []; DATA.kev = r[2]; DATA.rw = tm.ransom && tm.ransom.c90 ? tm.ransom : EMPTY_RW; canonRw(DATA.rw); if (!DATA.rw.daily || !DATA.rw.daily.length) DATA.rw.daily = new Array(60).fill(0);
   DATA.feo = tm.feodo || []; DATA.ddos = tm.ddos || {}; DATA.hibp = tm.hibp || []; DATA.adv = tm.advisories || []; DATA.epss = (tm.epss || []).map(function (x) { return { cve: x.cve, epss: +x.epss }; }); DATA.cve = {}; (tm.epss || []).forEach(function (x) { DATA.cve[x.cve] = x; });
   GEN = String(tm.generated || "").slice(0, 16).replace("T", " ") + " UTC";
   var vc = {}; DATA.kev.forEach(function (k) { vc[k.vendor] = (vc[k.vendor] || 0) + 1; }); DATA.vendors = Object.keys(vc).filter(function (v) { return vc[v] >= 25; }).sort(function (a, b) { return vc[b] - vc[a]; });

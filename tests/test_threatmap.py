@@ -53,6 +53,16 @@ class Origins(unittest.TestCase):
         self.assertEqual((r["act"], r["ao"]), (["Kimsuky"], "KP"))
 
 
+class Dedupe(unittest.TestCase):
+    def test_same_story_keeps_agency(self):
+        a = {"id": "a", "t": "Redis confirms stolen credentials were used", "s": "News A", "by": "News", "st": ["ok", "x"], "d": "2026-12-01T00:00:00"}
+        b = {"id": "b", "t": "Redis Confirms stolen credentials were used!", "s": "CISA", "by": "Governments", "st": ["ok", "x"], "d": "2026-12-02T00:00:00"}
+        out = tm.dedupe({"a": a, "b": b})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(list(out.values())[0]["s"], "CISA")
+        self.assertEqual(list(out.values())[0]["al"], ["News A"])
+
+
 class History(unittest.TestCase):
     def test_old_reports_are_dropped_and_new_replace_same_id(self):
         now = dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc)

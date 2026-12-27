@@ -816,7 +816,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         print(f"  news failed: {e}", file=sys.stderr)
     if news_items:
-        write_json(OUT / "news.json", {"generated": now.isoformat(), "sources": news_status, "items": news_items})
+        write_json(OUT / "news.json", {"generated": now.isoformat(), "sources": news_status, "items": [{k: v for k, v in n.items() if k != "xl"} for n in news_items]})
     else:
         old = read_json(OUT / "news.json", {})
         news_items, news_status = old.get("items", []), old.get("sources", [])

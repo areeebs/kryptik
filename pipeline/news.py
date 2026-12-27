@@ -252,7 +252,7 @@ def collect(actors, now=None, sources=None, max_age_days=None, per_source=None, 
                     "id": hashlib.sha1(key.encode()).hexdigest()[:10], "s": src["id"],
                     "t": clean_text(p["title"], 200), "u": p["link"],
                     "d": p["date"].replace(microsecond=0).isoformat(),
-                    "x": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 210)), "c": cves, "a": actors_found[:3], "co": tag_geo_sector(p["title"] + ". " + p["summary"])[0], "in": tag_geo_sector(p["title"] + ". " + p["summary"])[1],
+                    "x": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 210)), "xl": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 650)), "c": cves, "a": actors_found[:3], "co": tag_geo_sector(p["title"] + ". " + p["summary"])[0], "in": tag_geo_sector(p["title"] + ". " + p["summary"])[1],
                 })
                 kept += 1
             entry.update(ok=True, count=kept)

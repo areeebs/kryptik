@@ -224,8 +224,26 @@ def classify(item: dict, srcs: dict | None = None, actors: dict | None = None):
         st = ["rp", "Reported by the press"]
     ind = (item.get("in") or [None])[0] or infer_industry(title)
     return {"id": hashlib.sha1(url.split("#")[0].rstrip("/").encode()).hexdigest()[:10], "t": title[:220], "u": url, "s": name,
-            "by": GROUP_BY.get(group, "News"), "d": str(item.get("d", ""))[:19], "cc": cos, "ind": ind, "k": kinds, "st": st, "ai": ai, "x": re.sub(r"\s+", " ", str(item.get("x", "")))[:300],
+            "by": GROUP_BY.get(group, "News"), "d": str(item.get("d", ""))[:19], "cc": cos, "ind": ind, "k": kinds, "st": st, "ai": ai, "x": re.sub(r"\s+", " ", str(item.get("xl") or item.get("x", "")))[:620], "c": [str(c) for c in (item.get("c") or [])][:6], "tl": sorted({m.group(0) for m in AI_TOOLS.finditer(text)})[:3],
             "act": [actors[a][0] for a in (item.get("a") or []) if actors and a in actors][:2], "ao": next((actors[a][1] for a in (item.get("a") or []) if actors and a in actors and actors[a][1]), "")}
+
+
+def title_key(t: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(t).lower()).strip()[:60]
+
+
+def dedupe(store: dict) -> dict:
+    """One report per story. The same headline from several outlets keeps the best source: an agency first, then a confirmed report, then the earliest. The others are listed as also reported by."""
+    groups: dict = {}
+    for r in store.values():
+        groups.setdefault(title_key(r["t"]), []).append(r)
+    out = {}
+    for rs in groups.values():
+        rs.sort(key=lambda r: (r.get("by") != "Governments", (r.get("st") or ["", ""])[0] == "cl", str(r.get("d", ""))))
+        best = dict(rs[0])
+        best["al"] = [x["s"] for x in rs[1:] if x["s"] != best["s"]][:3]
+        out[best["id"]] = best
+    return out
 
 
 def merge_history(old: dict, new_reports: list, now: dt.datetime) -> dict:
@@ -254,7 +272,8 @@ def aggregate_ransom(victims: list, now: dt.datetime) -> dict:
         out["n%d" % days] = len(sel)
         out["c%d" % days] = dict(Counter((v.get("country") or "??") for v in sel).most_common(90))
     sel90 = [v for t, v in rows if (now - t).days < 90]
-    clean = lambda s: "Not stated" if str(s or "").lower() in ("", "not found", "unknown") else str(s)
+    canon = {"energy and utilities": "Energy and utilities", "financial services": "Financial services", "government and defense": "Government", "professional services": "Professional services", "retail and e-commerce": "Retail and e-commerce", "transportation": "Transportation and logistics"}
+    clean = lambda s: "Not stated" if str(s or "").lower() in ("", "not found", "unknown") else canon.get(str(s).lower().replace("&", "and"), str(s))
     out["sec90"] = dict(Counter(clean(v.get("activity")) for v in sel90).most_common(14))
     grp = lambda v: str(v.get("group") or v.get("group_name") or "")
     out["grp90"] = dict(Counter(grp(v) for v in sel90).most_common(12))
@@ -510,9 +529,9 @@ def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, no
     from feeds_extra import EXTRA
     srcs = dict(srcs or {}); srcs.update({x["id"]: (x["name"], x["group"]) for x in EXTRA})
     fresh = [r for r in (classify(i, srcs, actors) for i in list(news_items) + older + extra) if r] + ca_ag() + sec_filings(now)
-    store = merge_history(old, fresh, now)
+    store = dedupe(merge_history(old, fresh, now))
     for r in store.values():
-        r.setdefault("x", ""); r.setdefault("act", []); r.setdefault("ao", "")
+        r.setdefault("x", ""); r.setdefault("act", []); r.setdefault("ao", ""); r.setdefault("c", []); r.setdefault("tl", [])
         if r.get("ind") in (None, "", "Not named"):
             r["ind"] = infer_industry(r["t"].split(" filed ")[0] if " filed " in r["t"] else r["t"])
         if r.get("s") in ("California Attorney General", "U.S. Securities and Exchange Commission") and "filing" not in r["k"]:
