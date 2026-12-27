@@ -170,3 +170,15 @@ html.embed .mtop,html.embed .vig,html.embed #bg{display:none}html.embed body{bac
 .bar .fl select{width:auto;min-width:128px;max-width:230px}
 .bar .filters{gap:10px}
 @media(min-width:1500px){.bar{justify-content:space-between}.bar .filters{margin-left:auto}}
+
+@media(prefers-reduced-motion:no-preference){
+#view>*{animation:mfade .24s ease both}
+@keyframes mfade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+dialog[open]{animation:mpop .2s ease both}
+@keyframes mpop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+dialog::backdrop{animation:mbd .2s ease both}
+@keyframes mbd{from{opacity:0}to{opacity:1}}
+.pill,.mtabs button,.fl select,.dk,.ev,.cc,.sg{transition:background-color .18s,border-color .18s,color .18s,transform .18s,box-shadow .18s}
+.dk:hover,.ev:hover,.cc:hover{transform:translateY(-1px)}
+html{scroll-behavior:smooth}
+}

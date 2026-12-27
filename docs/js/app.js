@@ -216,7 +216,7 @@
     if (v === "osint" && /^rules(\/|$)/.test(arg)) { location.replace("#/rules" + arg.slice(5).replace(/^(?!\/|$)/, "/")); return; }
     if (!Object.prototype.hasOwnProperty.call(VIEWS, v)) v = "overview";
     var fn = VIEWS[v];
-    cur = v;
+    cur = v; if (window.KBG && KBG.pause) KBG.pause(v === "map"); /* the map covers the background, so stop animating it */
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.r === v); });
     var og = v === "osint" && window.Osint ? Osint.groupOf(arg.split("/")[0]) : "";
     if (window.Ops) { Ops.sync(v === "osint"); if (v === "osint") Ops.mark(arg.split("/")[0] || "start"); }
@@ -728,7 +728,7 @@
   }
 
   var VIEWS = {
-    map: function () { view.innerHTML = '<iframe class="mapframe" src="map.html?embed=1" title="Live threat map" loading="eager"></iframe>'; },
+    map: function () { view.innerHTML = '<iframe class="mapframe" src="map.html?embed=1" title="Live threat map" loading="eager"></iframe>'; var fr = view.querySelector(".mapframe"); fr.onload = function () { fr.classList.add("ready"); }; },
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about, health: health,
     osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
     breaches: function (arg) { Breaches.render({ D: D, view: view, arg: arg }); },

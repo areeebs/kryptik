@@ -4,7 +4,7 @@ else if (window.top === window) { location.replace("./#/map"); } /* the map live
 "use strict";
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-var RM = matchMedia("(prefers-reduced-motion: reduce)").matches, DPR = Math.min(2, window.devicePixelRatio || 1);
+var RM = matchMedia("(prefers-reduced-motion: reduce)").matches, DPR = Math.min(1.5, window.devicePixelRatio || 1);
 var K = null;
 
 /* ---------- geometry: Natural Earth (public domain) through world-atlas, Miller projection, no libraries ---------- */
@@ -112,7 +112,7 @@ function attacker(ctx, x, y, now, i, big) {
   var t = RM ? 0 : now, bob = RM ? 0 : Math.sin(t / 750 + i * 1.7) * 2.5, pulse = RM ? 0.6 : 0.5 + 0.5 * Math.sin(t / 520 + i), s0 = big ? 1.2 : 1, blink = !RM && ((t + i * 900) % 3200) < 140, lx = RM ? 0 : Math.sin(t / 900 + i) * 0.9;
   ctx.save(); ctx.translate(x, y + bob); ctx.scale(s0, s0);
   ctx.strokeStyle = "rgba(255,98,74," + (0.5 * (1 - pulse)).toFixed(2) + ")"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0, 0, 17 + pulse * 9, 0, 7); ctx.stroke();
-  ctx.shadowColor = "rgba(255,90,70," + (0.25 + 0.3 * pulse).toFixed(2) + ")"; ctx.shadowBlur = 14; rr(ctx, -15, -15, 30, 30, 9); ctx.fillStyle = "#150709"; ctx.fill(); ctx.shadowBlur = 0;
+  rr(ctx, -15, -15, 30, 30, 9); ctx.fillStyle = "#150709"; ctx.fill();
   ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(255,98,74," + (0.6 + 0.4 * pulse).toFixed(2) + ")"; ctx.stroke();
   rr(ctx, -10.5, -10.5, 21, 21, 6); ctx.fillStyle = "#ff5a3c"; ctx.fill();
   ctx.fillStyle = "#150709"; ctx.beginPath(); ctx.moveTo(-5.8, 6.5); ctx.lineTo(-5.8, -1); ctx.arc(0, -1, 5.8, Math.PI, 0); ctx.lineTo(5.8, 6.5); ctx.lineTo(2.9, 4.4); ctx.lineTo(0, 6.5); ctx.lineTo(-2.9, 4.4); ctx.closePath(); ctx.fill();
@@ -140,9 +140,9 @@ function Map2(canvas, o) {
   canvas.addEventListener("mouseleave", function () { self.mx = null; if (RM) self.draw(); $("#tip").hidden = true; if (self.hov) { self.hov = 0; self.draw(); } });
   canvas.addEventListener("wheel", function (ev) { if (!(ev.ctrlKey || ev.metaKey)) return; ev.preventDefault(); var r = canvas.getBoundingClientRect(); self.zoomAt(ev.clientX - r.left, ev.clientY - r.top, ev.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
   this.ro = new ResizeObserver(function () { self.resize(); self.fit(); if (self.focusB) self.focus(self.focusB); else self.draw(); }); this.ro.observe(canvas);
-  if (!RM) (function loop() { if (!self.alive) return; self.draw(); requestAnimationFrame(loop); })(); else this.draw();
+  if (!RM) (function loop(ts) { if (!self.alive) return; if (!document.hidden && (!self.lf || ts - self.lf > 30)) { self.lf = ts; self.draw(); } requestAnimationFrame(loop); })(0); else this.draw();
 }
-Map2.prototype.resize = function () { var r = this.c.getBoundingClientRect(); this.W = r.width; this.H = r.height; this.c.width = r.width * DPR; this.c.height = r.height * DPR; };
+Map2.prototype.resize = function () { var r = this.c.getBoundingClientRect(); this.W = r.width; this.H = r.height; this.c.width = r.width * DPR; this.c.height = r.height * DPR; this._sig = null; };
 Map2.prototype.fit = function () { var w = XMAX * 2, h = YBOT - YTOP; this.base = Math.min((this.W - 30) / w, (this.H - 20) / h); this.k = 1; this.tx = this.W / 2; this.ty = this.H / 2 - (YTOP + YBOT) / 2 * this.base; };
 Map2.prototype.zoomAt = function (mx, my, f) { var nk = Math.max(1, Math.min(14, this.k * f)); f = nk / this.k; this.tx = mx - (mx - this.tx) * f; this.ty = my - (my - this.ty) * f; this.k = nk; this.draw(); };
 Map2.prototype.focus = function (b) {
@@ -161,9 +161,10 @@ Map2.prototype.hitArc = function (ev) {
 Map2.prototype.hitDot = function (ev) { var d = this.o.dots; if (!d) return 0; var r = this.c.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, self = this, hit = 0; d.forEach(function (id) { var pt = CT[id]; if (!pt) return; var p = self.xy(pt[0], pt[1]); if (Math.hypot(p[0] - x, p[1] - y) < 13) hit = +id; }); return hit; };
 var DP = null, LAND = null;
 function dotPat(ctx) { if (!DP) { var c = document.createElement("canvas"); c.width = c.height = 7; var x = c.getContext("2d"); x.fillStyle = "rgba(255,96,108,.34)"; x.beginPath(); x.arc(3.5, 3.5, 0.95, 0, 7); x.fill(); DP = ctx.createPattern(c, "repeat"); } return DP; }
-Map2.prototype.draw = function () {
-  var ctx = this.ctx, o = this.o, s = this.base * this.k, now = performance.now() - this.t0, k = this.k, counts = o.counts || {}, mx = 1, sc = this;
-  Object.keys(counts).forEach(function (id) { mx = Math.max(mx, counts[id]); }); var lmax = Math.log(1 + mx);
+Map2.prototype.paintStatic = function (s, counts, lmax) {
+  var o = this.o, k = this.k; if (!this._off) this._off = document.createElement("canvas");
+  if (this._off.width !== this.c.width || this._off.height !== this.c.height) { this._off.width = this.c.width; this._off.height = this.c.height; }
+  var ctx = this._off.getContext("2d");
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, this.W, this.H);
   ctx.save(); ctx.setTransform(s * DPR, 0, 0, s * DPR, this.tx * DPR, this.ty * DPR); ctx.fillStyle = "rgba(14,5,9,.7)"; ctx.fill(OUTLINE); ctx.lineWidth = 1 / s; ctx.strokeStyle = "rgba(255,46,63,.07)"; ctx.stroke(GRAT); ctx.save(); ctx.clip(OUTLINE);
   for (var i = 0; i < GEO.length; i++) {
@@ -176,11 +177,18 @@ Map2.prototype.draw = function () {
   if (!LAND) { LAND = new Path2D(); GEO.forEach(function (g) { if (g.id !== 10) LAND.addPath(g.path); }); }
   var dp = dotPat(ctx); try { dp.setTransform(new DOMMatrix([1 / s, 0, 0, 1 / s, 0, 0])); } catch (e) { } ctx.fillStyle = dp; ctx.fill(LAND);
   ctx.restore(); ctx.restore();
+};
+Map2.prototype.draw = function () {
+  var ctx = this.ctx, o = this.o, s = this.base * this.k, now = performance.now() - this.t0, k = this.k, counts = o.counts || {}, mx = 1, sc = this;
+  Object.keys(counts).forEach(function (id) { mx = Math.max(mx, counts[id]); }); var lmax = Math.log(1 + mx);
+  var sig = [s.toFixed(4), this.tx.toFixed(1), this.ty.toFixed(1), this.W, this.H, this.sel, this.hov, o.counts ? 1 : 0, Object.keys(counts).length, Object.keys(counts).reduce(function (q, id) { return q + counts[id]; }, 0)].join("|");
+  if (sig !== this._sig || !this._off) { this._sig = sig; this.paintStatic(s, counts, lmax); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, this.c.width, this.c.height); ctx.drawImage(this._off, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   this.hud(ctx, now, s);
   (o.arcs || []).forEach(function (a, i) {
     var f = sc.org(a), p = sc.xy(f[0], f[1]), q = sc.xy(CT[a.t][0], CT[a.t][1]), mx2 = (p[0] + q[0]) / 2, my2 = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy), cx = mx2 - dy * 0.28, cy = my2 + dx * 0.28 - d * 0.1, on = a === sc.arcSel || a === sc.arcHov, dim = sc.arcSel && !on;
     var col = a.u ? "#e9d8dc" : a.st === "cl" ? "#ffb347" : "#ff2e3f";
-    ctx.save(); ctx.lineWidth = on ? 3.2 : 1.6; ctx.strokeStyle = col; ctx.globalAlpha = dim ? 0.22 : a.u ? 0.75 : 0.95; ctx.setLineDash(a.u ? [2, 5] : a.st === "cl" ? [7, 5] : []); ctx.lineDashOffset = -now / 40; ctx.shadowColor = col; ctx.shadowBlur = a.u ? 4 : 9;
+    ctx.save(); ctx.lineWidth = on ? 3.2 : 1.6; ctx.strokeStyle = col; ctx.globalAlpha = dim ? 0.22 : a.u ? 0.75 : 0.95; ctx.setLineDash(a.u ? [2, 5] : a.st === "cl" ? [7, 5] : []); ctx.lineDashOffset = -now / 40; ctx.shadowColor = col; ctx.shadowBlur = on ? 9 : 0;
     ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(cx, cy, q[0], q[1]); ctx.stroke(); ctx.setLineDash([]);
     var tt = RM ? 1 : ((now / 2600 + i * 0.23) % 1), bx = (1 - tt) * (1 - tt) * p[0] + 2 * (1 - tt) * tt * cx + tt * tt * q[0], by = (1 - tt) * (1 - tt) * p[1] + 2 * (1 - tt) * tt * cy + tt * tt * q[1];
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, by, 2.6, 0, 7); ctx.fill();
@@ -188,7 +196,7 @@ Map2.prototype.draw = function () {
     if (a.u) { ctx.globalAlpha = dim ? 0.3 : 1; attacker(ctx, p[0], p[1], now, i, on); }
     a._h = [p, q, cx, cy]; ctx.restore();
   });
-  (o.dots || []).forEach(function (id) { var pt = CT[id]; if (!pt) return; var p = sc.xy(pt[0], pt[1]), ph = RM ? 0.5 : ((now / 1800 + id % 7 * 0.13) % 1); ctx.save(); ctx.strokeStyle = "rgba(255,46,63," + (1 - ph).toFixed(2) + ")"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p[0], p[1], 4 + ph * 20, 0, 7); ctx.stroke(); ctx.fillStyle = "#ff2e3f"; ctx.shadowColor = "#ff2e3f"; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, 7); ctx.fill(); ctx.restore(); });
+  (o.dots || []).forEach(function (id) { var pt = CT[id]; if (!pt) return; var p = sc.xy(pt[0], pt[1]), ph = RM ? 0.5 : ((now / 1800 + id % 7 * 0.13) % 1); ctx.save(); ctx.strokeStyle = "rgba(255,46,63," + (1 - ph).toFixed(2) + ")"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p[0], p[1], 4 + ph * 20, 0, 7); ctx.stroke(); ctx.fillStyle = "#ff2e3f"; ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, 7); ctx.fill(); ctx.restore(); });
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "700 " + Math.round(11 + k * 0.7) + "px 'Barlow Condensed',sans-serif"; try { ctx.letterSpacing = "1.5px"; } catch (e) { }
   var ids = Object.keys(counts).map(Number).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, k < 1.6 ? 8 : k < 3 ? 20 : 40);
   (o.arcs || []).forEach(function (a) { [a.f, a.t].forEach(function (x) { if (x && ids.indexOf(x) < 0) ids.push(x); }); });

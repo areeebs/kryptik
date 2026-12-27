@@ -170,7 +170,7 @@
   var raf;
   function loop(t) {
     raf = requestAnimationFrame(loop);
-    if (document.hidden) return;
+    if (document.hidden || window.__bgPause) return;
     field(t);
     if (wordOn) drawWord(t);
   }
@@ -180,6 +180,7 @@
   onScroll(); loop(0);
 
   window.KBG = {
+    pause: function (on) { window.__bgPause = !!on; },
     burst: function () {
       blast = 90;
       for (var i = 0; i < WP.length; i++) { var p = WP[i], a = Math.atan2(p.y - innerHeight * .3, p.x - innerWidth / 2), s = 6 + Math.random() * 14; p.vx += Math.cos(a) * s; p.vy += Math.sin(a) * s; }
