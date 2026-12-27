@@ -539,15 +539,15 @@ def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, no
     hist_path.parent.mkdir(parents=True, exist_ok=True)
     hist_path.write_text(json.dumps(store, separators=(",", ":")))
     out = {"generated": now.isoformat(timespec="seconds"), "reports": sorted(store.values(), key=lambda r: r["d"], reverse=True),
-           "ransom": ransom_counts(root, now), "feodo": feodo(), "hibp": hibp(now), "ddos": radar_ddos(root, now),
+           "ransom": ransom_counts(root, now), "ddos": radar_ddos(root, now),
            "advisories": [{"t": str(i.get("t", ""))[:160], "u": i["u"], "s": (srcs or {}).get(i.get("s"), ("", ""))[0], "d": str(i.get("d", ""))[:10]} for i in sorted(news_items, key=lambda i: str(i.get("d", "")), reverse=True)
                           if (srcs or {}).get(i.get("s"), ("", ""))[1] == "Advisories" and str(i.get("u", "")).startswith("https://") and str(i.get("d", ""))[:10] >= (now - dt.timedelta(days=7)).date().isoformat()][:12], "epss": epss_top(kev_ids, root),
            "sources": [{"n": "Ransomware.live", "u": "https://www.ransomware.live/", "every": "daily, counts only"}, {"n": "CISA Known Exploited Vulnerabilities", "u": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "every": "hourly"},
-                       {"n": "FIRST EPSS", "u": "https://www.first.org/epss", "every": "hourly, scores are daily"}, {"n": "abuse.ch Feodo Tracker", "u": "https://feodotracker.abuse.ch/", "every": "hourly"},
-                       {"n": "California Attorney General breach list", "u": "https://oag.ca.gov/privacy/databreach/list", "every": "hourly"}, {"n": "Have I Been Pwned (CC BY 4.0)", "u": "https://haveibeenpwned.com/", "every": "hourly"},
+                       {"n": "FIRST EPSS", "u": "https://www.first.org/epss", "every": "hourly, scores are daily"},
+                       {"n": "California Attorney General breach list", "u": "https://oag.ca.gov/privacy/databreach/list", "every": "hourly"},
                        {"n": "Cloudflare Radar (CC BY-NC 4.0)", "u": "https://radar.cloudflare.com/", "every": "daily"}, {"n": "SEC 8-K Item 1.05 filings", "u": "https://www.sec.gov/edgar/search/", "every": "hourly"}]}
     p = root / "docs" / "data" / "threatmap.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
-    print("  threat map: %d reports (%d new), %d ransomware windows, %d C2 servers, %d flaws" % (len(store), len(fresh), len(out["ransom"].get("c90", {})), len(out["feodo"]), len(out["epss"])))
+    print("  threat map: %d reports (%d new), %d ransomware windows, %d flaws" % (len(store), len(fresh), len(out["ransom"].get("c90", {})), len(out["epss"])))
     return {"threatmap": "data/threatmap.json"}

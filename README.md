@@ -92,7 +92,7 @@ It is a **static website**: no server, no database, no account to make and nothi
 | **Cyber war** | Lines from the attacker's home country (from MITRE ATT&CK) to the target. Attacks with no known origin are drawn from an icon instead of guessing. |
 | **Early warning** | A threat level from KRYPTIK's own written rule, the exploited flaws most likely to be used next (FIRST EPSS), and a to-do list. It does not predict who will be hit, because that was tested and is not reliable. |
 
-**Where the reports come from.** 106 news and advisory feeds (60 on the main feed plus 46 more for the map, many of them Australian and regional), California Attorney General breach notices, SEC 8-K Item 1.05 filings, Have I Been Pwned, the abuse.ch Feodo Tracker, CISA, FIRST EPSS, NVD, Cloudflare Radar (DDoS by target country) and Ransomware.live (claim counts only). The first build reads back 90 days of feed pages.
+**Where the reports come from.** 106 news and advisory feeds (60 on the main feed plus 46 more for the map, many of them Australian and regional), California Attorney General breach notices, SEC 8-K Item 1.05 filings, CISA, FIRST EPSS, NVD, Cloudflare Radar (DDoS by target country) and Ransomware.live (claim counts only). The first build reads back 90 days of feed pages.
 
 **How it stays honest.**
 - A report with no source link is dropped.
@@ -303,7 +303,6 @@ Headlines and short excerpts only. Every story opens at its publisher.
 | Ransomware totals | Ransomware.live (free API key, counts only, credited on the page) |
 | Live map reports | 46 extra news feeds, California Attorney General breach list, SEC EDGAR 8-K Item 1.05 filings |
 | DDoS by country | Cloudflare Radar (CC BY-NC 4.0, non commercial) |
-| Botnet servers | abuse.ch Feodo Tracker (CC0) |
 | Username sites | WhatsMyName (CC BY-SA 4.0), checked weekly for dead sites |
 | Tor relays | Tor Project |
 | Cloud ranges | AWS, Google Cloud, Cloudflare, Oracle, DigitalOcean, Fastly, Apple iCloud Private Relay |

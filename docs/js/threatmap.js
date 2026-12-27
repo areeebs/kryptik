@@ -71,10 +71,10 @@ function barRows(o, n, total, pf, sq) {
 }
 function barRowsOld(o, n, total) { var ks = top(o, n), m = o[ks[0]] || 1; return ks.map(function (k) { return '<div class="br2"><span>' + esc(k) + '</span><span class="tr"><i style="width:' + (o[k] / m * 100) + '%"></i></span><span>' + (total ? Math.round(o[k] / total * 100) + "%" : fmt(o[k])) + "</span></div>"; }).join("") || '<p class="ms">Nothing matches the filters.</p>'; }
 var NAME = { 36: "Australia", 840: "United States", 376: "Israel", 364: "Iran", 804: "Ukraine", 643: "Russia", 702: "Singapore", 196: "Cyprus", 156: "China", 408: "North Korea", 400: "Jordan", 414: "Kuwait", 276: "Germany", 826: "United Kingdom", 356: "India", 76: "Brazil", 392: "Japan", 642: "Romania", 112: "Belarus", 428: "Latvia", 440: "Lithuania", 608: "Philippines", 124: "Canada", 250: "France", 380: "Italy", 410: "South Korea" };
-var LAYERS = [["all", "All reports"], ["ai", "AI-agent attacks"], ["ransom", "Ransomware"], ["supplier", "Supplier breaches"], ["ddos", "DDoS"], ["fraud", "Fraud, skimming and phishing"], ["filing", "Regulator filings"], ["mal", "Malware servers"]];
+var LAYERS = [["all", "All reports"], ["ai", "AI-agent attacks"], ["ransom", "Ransomware"], ["supplier", "Supplier breaches"], ["ddos", "DDoS"], ["fraud", "Fraud, skimming and phishing"], ["filing", "Regulator filings"]];
 var DATA = {}, cur = "map", layer = "all", selC = null, rec = null, indF = "All", flowSel = null, M = null, flowView = "flow";
 var F = { map: { time: "90", by: "Everyone", st: "Confirmed and claimed", region: "World" }, war: { time: "all", by: "Everyone", st: "Confirmed and claimed", region: "World" } };
-var EW = { country: "All", region: "World", ind: "All", tech: "All", app: "All", kind: "All" }, AF = { cc: "All", ind: "All", by: "All", q: "" };
+var EW = { country: "All", region: "World", ind: "All", tech: "All", app: "All", kind: "All" }, AF = { cc: "All", ind: "All", by: "All", q: "", n: 36 };
 var NOW = new Date(), MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 var REG = { "World": null, "Asia-Pacific": [60, -50, 180, 60], "Middle East": [24, 10, 66, 44], "Europe": [-14, 34, 46, 72], "Americas": [-135, -56, -30, 70], "Africa": [-20, -36, 52, 38] };
 function parseD(s) { s = String(s || ""); var y = /20\d\d/.exec(s), yr = y ? +y[0] : 2026, m = /(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.exec(s), mo = /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.exec(s); if (m) return new Date(yr, MON[m[2]], +m[1]); if (mo) return new Date(yr, MON[mo[1]], 15); if (yr !== 2026) return new Date(yr, 0, 1); return null; }
@@ -426,7 +426,8 @@ function nm0(cc) { return cc ? NAME[cc] : "Global or several"; }
 function aiList() { return K.D.filter(function (c) { var m = K.DM[c.id] || { cc: 0, ind: "Several", by: [] }; return (AF.cc === "All" || nm0(m.cc) === AF.cc) && (AF.ind === "All" || m.ind === AF.ind) && (AF.by === "All" || m.by.indexOf(AF.by) >= 0) && (!AF.q || (c.t + " " + c.s + " " + c.who).toLowerCase().indexOf(AF.q.toLowerCase()) >= 0); }); }
 function deckHtml() {
   var l = aiList(); if (!l.length) return '<p class="ms">No cards match. Clear a filter or the search box.</p>';
-  return l.map(function (c) { return '<button class="dk" data-deck="' + c.id + '"><span class="dw">' + esc(c.who) + " . " + esc(c.d) + "</span><b>" + esc(c.t) + "</b><p>" + esc(c.s) + "</p><span>" + c.chips.map(function (x) { return '<span class="c ' + (/Victim|Vendor|Government|Confirmed/.test(x) ? "ai" : "na") + '">' + esc(x) + "</span>"; }).join("") + "</span></button>"; }).join("");
+  var more = l.length > AF.n ? '<button class="pill" data-more="1" style="cursor:pointer;color:var(--ink);grid-column:1/-1;justify-self:center">Show ' + Math.min(36, l.length - AF.n) + " more (" + (l.length - AF.n) + " left)</button>" : "";
+  return l.slice(0, AF.n).map(function (c) { return '<button class="dk" data-deck="' + c.id + '"><span class="dw">' + esc(c.who) + " . " + esc(c.d) + "</span><b>" + esc(c.t) + "</b><p>" + esc(c.s) + "</p><span>" + c.chips.map(function (x) { return '<span class="c ' + (/Victim|Vendor|Government|Confirmed/.test(x) ? "ai" : "na") + '">' + esc(x) + "</span>"; }).join("") + "</span></button>"; }).join("") + more;
 }
 function aiView() {
   var inds = ["All"], ccs = ["All"], bys = ["All", "Governments", "Security firms", "News"]; K.D.forEach(function (c) { var m = K.DM[c.id]; if (inds.indexOf(m.ind) < 0) inds.push(m.ind); if (ccs.indexOf(nm0(m.cc)) < 0) ccs.push(nm0(m.cc)); });
@@ -616,9 +617,9 @@ document.addEventListener("change", function (ev) {
   var s = ev.target.closest("[data-f]"), e = ev.target.closest("[data-e]"), a = ev.target.closest("[data-a]");
   if (s) { fcur()[s.dataset.f] = s.value; rec = null; render(); }
   if (e) { EW[e.dataset.e] = e.value; render(); }
-  if (a) { AF[a.dataset.a] = a.value; render(); }
+  if (a) { AF[a.dataset.a] = a.value; AF.n = 36; render(); }
 });
-document.addEventListener("input", function (ev) { var q = ev.target.closest("[data-aq]"); if (q) { AF.q = q.value; $("#deckbox").innerHTML = deckHtml(); } });
+document.addEventListener("input", function (ev) { var q = ev.target.closest("[data-aq]"); if (q) { AF.q = q.value; AF.n = 36; $("#deckbox").innerHTML = deckHtml(); } });
 document.addEventListener("click", function (ev) {
   var T = ev.target; function c(q) { return T.closest(q); }
   var t = c("[data-t]"), ly = c("[data-layer]"), rc = c("[data-rec]"), bk = c("[data-back]"), ind = c("[data-ind]"), dk = c("[data-deck]"), ar = c("[data-arc]"), fn = c(".fn"), fl = c(".fl2"), fv = c("[data-fv]"), cn = c(".cn"), cch = c(".cch"), cv = c("[data-cve]"), kv = c("[data-kev]"), cc = c("[data-cc]"), pp = c("[data-pop]"), ew = c("[data-ew]"), pb = c("[data-pback]"), auf = c("[data-auf]"), chv = c("canvas.ch"), dopen = $("#dlg").open;
@@ -635,6 +636,7 @@ document.addEventListener("click", function (ev) {
   if (bk) { if (cur === "map") { selC = null; if (M) { M.sel = 0; M.draw(); } } else { rec = null; if (M) M.arcSel = null; flowSel = null; circSel = null; if ($("#flow")) drawConnect(); } paintDock(); return; }
   if (rc) { var r = recById(rc.dataset.rec); if (!r) return; openPop(recHtml(r), dopen); return; }
   if (ind) { indF = ind.dataset.ind; paintDock(); return; }
+  if (ev.target.closest("[data-more]")) { AF.n += 36; $("#deckbox").innerHTML = deckHtml(); return; }
   if (dk) { openDeck(dk.dataset.deck); return; }
   if (ar) { var a = K.A.filter(function (x) { return x.id === ar.dataset.arc; })[0]; if (M) M.arcSel = a; openPop(arcHtml(a), dopen); return; }
   if (fv) { flowView = fv.dataset.fv; flowSel = null; circSel = null; rec = null; render(); return; }
@@ -648,7 +650,7 @@ document.addEventListener("click", function (ev) {
 $("#dlg").addEventListener("close", function () { HIST = []; });
 Promise.all([fetch("assets/world-50m.json").then(function (r) { return r.json(); }), fetch("data/threatmap.json", { cache: "no-cache" }).then(function (r) { return r.json(); }), fetch("data/kev.json").then(function (r) { return r.json(); })]).then(function (r) {
   var tm = r[1]; GEO = decode(r[0], "countries"); DATA.au = []; DATA.kev = r[2]; DATA.rw = tm.ransom && tm.ransom.c90 ? tm.ransom : EMPTY_RW; canonRw(DATA.rw); if (!DATA.rw.daily || !DATA.rw.daily.length) DATA.rw.daily = new Array(60).fill(0);
-  DATA.feo = tm.feodo || []; DATA.ddos = tm.ddos || {}; DATA.hibp = tm.hibp || []; DATA.adv = tm.advisories || []; DATA.epss = (tm.epss || []).map(function (x) { return { cve: x.cve, epss: +x.epss }; }); DATA.cve = {}; (tm.epss || []).forEach(function (x) { DATA.cve[x.cve] = x; });
+  DATA.feo = []; DATA.ddos = tm.ddos || {}; DATA.hibp = []; DATA.adv = tm.advisories || []; DATA.epss = (tm.epss || []).map(function (x) { return { cve: x.cve, epss: +x.epss }; }); DATA.cve = {}; (tm.epss || []).forEach(function (x) { DATA.cve[x.cve] = x; });
   GEN = String(tm.generated || "").slice(0, 16).replace("T", " ") + " UTC";
   var vc = {}; DATA.kev.forEach(function (k) { vc[k.vendor] = (vc[k.vendor] || 0) + 1; }); DATA.vendors = Object.keys(vc).filter(function (v) { return vc[v] >= 25; }).sort(function (a, b) { return vc[b] - vc[a]; });
   GEO.forEach(function (g) {
