@@ -224,7 +224,7 @@
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     view.onclick = view.onchange = view.oninput = view.onmousemove = view.ondragover = view.ondragleave = view.ondrop = null; // a page never inherits the last page's handlers
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", breaches: "Breached companies", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method", health: "Data health" }[v] || "Live threat intelligence");
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", breaches: "Breached companies", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", map: "Live threat map", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method", health: "Data health" }[v] || "Live threat intelligence");
   }
   /* Collapsed menu: the icons alone say little, so hovering or focusing one names it. */
   (function () {
@@ -727,6 +727,7 @@
   }
 
   var VIEWS = {
+    map: function () { view.innerHTML = '<iframe class="mapframe" src="map.html?embed=1" title="Live threat map" loading="eager"></iframe>'; },
     overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about, health: health,
     osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
     breaches: function (arg) { Breaches.render({ D: D, view: view, arg: arg }); },

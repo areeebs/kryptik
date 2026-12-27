@@ -1,3 +1,5 @@
+if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("embed");
+else if (window.top === window) { location.replace("./#/map"); } /* the map lives inside the platform */
 (function () {
 "use strict";
 var $ = function (s, r) { return (r || document).querySelector(s); };

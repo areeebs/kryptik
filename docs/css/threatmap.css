@@ -160,3 +160,6 @@ dialog{width:min(980px,94vw)}
 table.t td a{color:#7db3ff}
 .mfoot{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim);line-height:1.7}.mfoot a{color:#7db3ff;text-decoration:underline;text-underline-offset:2px}
 .prototype{margin-left:auto;font-size:12.5px;color:var(--dim);border:1px solid var(--line2);padding:3px 12px;border-radius:999px}.prototype:hover{color:var(--ink);border-color:var(--y)}
+
+.mbrand{padding:0}.mbrand .logo{width:34px;height:34px}.mbrand .wm{font-size:22px}
+html.embed .mtop,html.embed .ph,html.embed .vig,html.embed #bg{display:none}html.embed body{background:transparent}html.embed #main{padding-top:6px}
