@@ -163,3 +163,10 @@ table.t td a{color:#7db3ff}
 
 .mbrand{padding:0}.mbrand .logo{width:34px;height:34px}.mbrand .wm{font-size:22px}
 html.embed .mtop,html.embed .vig,html.embed #bg{display:none}html.embed body{background:transparent}html.embed #main{padding-top:6px}
+
+.bar{justify-content:flex-start;align-items:flex-end}
+.bar .filters{flex:0 1 auto;margin:0;justify-content:flex-start}
+.bar .fl{flex:0 0 auto;align-items:flex-start}.bar .fl>span{text-align:left}
+.bar .fl select{width:auto;min-width:128px;max-width:230px}
+.bar .filters{gap:10px}
+@media(min-width:1500px){.bar{justify-content:space-between}.bar .filters{margin-left:auto}}
