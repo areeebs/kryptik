@@ -408,7 +408,7 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 | **Breaches** | breach explorer, password check (k-anonymity) |
 | **Brand and watch** | find a company, look alike domains, daily watch |
 | **Research** | CVE lookup, package check, website history |
-| **Search helpers** | search dork builder |
+| **Search helpers** | search dork builder, with about 70 ready-made searches in 13 groups |
 
 **Notes on the people and company tools**
 
@@ -416,7 +416,7 @@ Press **Go dark** to switch the whole platform into a hacker style toolkit with 
 - **Find a person** is one form for whatever you know: a name, a username, an email, a phone number, a country and a city. It gives real answers where a site allows it, builds local searches on LinkedIn, Facebook, Instagram, X and more, adds sites popular in the chosen country and lets you filter by platform type. A phone number only tells you its country. KRYPTIK cannot find a number from a name or an email, because no free public source allows that.
 - **Find a company** works from a name or a website: search links on LinkedIn, Facebook, Wikipedia and company registers, quick checks on its website and a handle check.
 - **Email checker** looks for a public Gravatar profile and for GitHub users who list the address.
-- **Breach explorer** opens on the newest breaches, with a trending view, a biggest first view and a Show more button.
+- **Breach explorer** opens on the newest breaches, with a trending view, a biggest first view and a Show more button. Ten cards across the top (new this month, 100 million or more, passwords, phone numbers, home addresses, payment data, health data, government IDs, dates of birth, IP addresses) open a plain explanation and the largest matching breaches when clicked.
 - **Package check** lists the known security problems for a software package version (npm, PyPI, Go, Maven and more) from OSV.dev, with the fixed versions.
 - **Website history** shows the first copy the Internet Archive ever saved, then copies from later years.
 - **IP location** turns an IP address or website into a city, a time zone and the network owner, and opens it on a map. A place name opens straight on a map. The result is a guess from registration data, often a provider's data centre, never a street address.

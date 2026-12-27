@@ -909,3 +909,5 @@ html[dir=rtl] body.mini .collapse{transform:scaleX(-1) rotate(180deg)}
 .xt-row{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
 .xt-day{min-width:56px;font:600 12px ui-monospace,Menlo,monospace;color:var(--dim);padding-top:2px}
 .xt-row .xt-dot{margin-top:3px}
+
+.bz-k{font:inherit;color:inherit;width:100%}.bz-k:hover{border-color:var(--y);transform:translateY(-2px)}.bz-k.on{border-color:var(--y);background:color-mix(in srgb,var(--y) 14%,var(--p1))}.bz-k:focus-visible{outline:2px solid var(--y);outline-offset:2px}

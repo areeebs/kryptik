@@ -243,17 +243,36 @@
       if (!all) return out.innerHTML = card("Breaches", '<p class="muted">The catalogue did not load. Try again in a minute.</p>');
       var cls = {}; all.forEach(function (b) { (b.DataClasses || []).forEach(function (c) { cls[c] = (cls[c] || 0) + 1; }); });
       body.querySelector("#cl").innerHTML = '<option value="">Any data type</option>' + Object.keys(cls).sort(function (a, b) { return cls[b] - cls[a]; }).slice(0, 40).map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("");
-      var shown = 12;
+      var shown = 12, act = "", NOW0 = Date.now();
+      var clean = all.filter(function (b) { return !b.IsFabricated && !b.IsSpamList && !b.IsRetired; });
+      var has = function (re) { return function (b) { return (b.DataClasses || []).some(function (c) { return re.test(c); }); }; };
+      var CARDS = [
+        ["new", "New this month", function (b) { return NOW0 - (Date.parse(b.AddedDate || b.BreachDate) || 0) < 30 * 864e5; }, "Breaches added to the public catalogue in the last 30 days. These are the ones attackers may still be using."],
+        ["big", "100 million or more", function (b) { return b.PwnCount >= 1e8; }, "The very large breaches. A person with an old email address is likely to be in at least one of them."],
+        ["pw", "Passwords", has(/^passwords$/i), "Passwords were part of the leak. Change reused passwords and turn on two step sign in."],
+        ["ph", "Phone numbers", has(/phone numbers/i), "Phone numbers leaked. They are used for scam calls, text scams and SIM swap attempts."],
+        ["ad", "Home addresses", has(/physical addresses/i), "Where people live was exposed. Useful to scammers and a safety risk for some people."],
+        ["fin", "Payment and bank data", has(/credit card|bank account|payment|financial|salary|net worth/i), "Card, bank or payment details were exposed. Watch statements and ask the bank to replace the card."],
+        ["hl", "Health data", has(/medical|health|prescription|drug|disease|biometric/i), "Health or biometric records leaked. This cannot be changed like a password, so the harm lasts."],
+        ["gov", "Government IDs", has(/government|passport|national|social security|driver|tax/i), "ID numbers leaked. Used for identity theft and opening accounts in someone else's name."],
+        ["dob", "Dates of birth", has(/dates of birth/i), "Birth dates leaked. Combined with a name and address they help impersonate someone."],
+        ["ip", "IP addresses", has(/ip addresses/i), "Network addresses leaked. They show roughly where a person connects from."]
+      ];
+      var cardsBox = document.createElement("div"); cardsBox.className = "kpis mt"; cardsBox.id = "bz-cards"; body.appendChild(cardsBox);
+      cardsBox.innerHTML = CARDS.map(function (c) { var m = clean.filter(c[2]); return '<button type="button" class="kpi bz-k" data-k="' + c[0] + '" aria-pressed="false" style="text-align:left;cursor:pointer"><b>' + m.length.toLocaleString() + "</b><span>" + esc(c[1]) + '</span><span class="muted" style="font-size:12px">' + (m.reduce(function (s, b) { return s + b.PwnCount; }, 0) / 1e9).toFixed(1) + " billion accounts</span></button>"; }).join("");
+      cardsBox.onclick = function (e) { var k = e.target.closest("[data-k]"); if (!k) return; act = act === k.getAttribute("data-k") ? "" : k.getAttribute("data-k"); [].forEach.call(cardsBox.querySelectorAll("[data-k]"), function (x) { var on = x.getAttribute("data-k") === act; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); }); draw(); if (act && out.scrollIntoView) out.scrollIntoView({ behavior: "smooth", block: "start" }); };
       function draw(reset) {
         if (reset !== false) shown = 12;
+        var actC = CARDS.filter(function (x) { return x[0] === act; })[0];
         var q = body.querySelector("#q").value.toLowerCase().trim(), c = body.querySelector("#cl").value, so = body.querySelector("#so").value, now = Date.now();
-        var l = all.filter(function (b) { return !b.IsFabricated && !b.IsSpamList && !b.IsRetired && (!q || (b.Name + " " + b.Title + " " + b.Domain).toLowerCase().indexOf(q) >= 0) && (!c || (b.DataClasses || []).indexOf(c) >= 0); });
+        var l = all.filter(function (b) { return !b.IsFabricated && !b.IsSpamList && !b.IsRetired && (!q || (b.Name + " " + b.Title + " " + b.Domain).toLowerCase().indexOf(q) >= 0) && (!c || (b.DataClasses || []).indexOf(c) >= 0) && (!actC || actC[2](b)); });
         var added = function (b) { return Date.parse(b.AddedDate || b.BreachDate) || 0; };
         var trend = function (b) { return b.PwnCount * Math.exp(-((now - added(b)) / 864e5) / 60); };
         l.sort(function (a, b) { return so === "n" ? b.PwnCount - a.PwnCount : so === "t" ? trend(b) - trend(a) : added(b) - added(a); });
-        var tot = l.reduce(function (s, b) { return s + b.PwnCount; }, 0), filtered = !!(q || c);
+        var tot = l.reduce(function (s, b) { return s + b.PwnCount; }, 0), filtered = !!(q || c || actC);
         var head = filtered ? l.length + " breaches match, " + tot.toLocaleString() + " accounts" : (so === "n" ? "The biggest breaches" : so === "t" ? "Trending: recent and large breaches" : "The newest breaches");
-        out.innerHTML = card(head, '<p class="muted" style="margin:0 0 8px">Showing ' + Math.min(shown, l.length) + " of " + l.length.toLocaleString() + ". Search, pick a data type or change the order to find others.</p>" + l.slice(0, shown).map(function (b) {
+        var big3 = actC ? l.slice().sort(function (a, b) { return b.PwnCount - a.PwnCount; }).slice(0, 3).map(function (b) { return esc(b.Title) + " (" + b.PwnCount.toLocaleString() + ")"; }).join(", ") : "";
+        out.innerHTML = card(head, (actC ? '<div class="rule" style="display:block;border-left:3px solid var(--y);padding-left:12px"><b>' + esc(actC[1]) + "</b><p style=\"margin:4px 0\">" + esc(actC[3]) + '</p><p class="muted" style="margin:0">' + l.length.toLocaleString() + " breaches, " + tot.toLocaleString() + " accounts." + (big3 ? " Largest: " + big3 + "." : "") + "</p></div>" : "") + '<p class="muted" style="margin:8px 0 8px">Showing ' + Math.min(shown, l.length) + " of " + l.length.toLocaleString() + ". Search, pick a data type or change the order to find others.</p>" + l.slice(0, shown).map(function (b) {
           var d = new DOMParser().parseFromString(String(b.Description || ""), "text/html").body; var t = (d.textContent || "").slice(0, 400), fresh = now - added(b) < 14 * 864e5;
           return '<details class="rule" style="display:block"><summary style="cursor:pointer">' + (fresh ? '<span class="pill grn">new</span> ' : "") + '<b>' + esc(b.Title) + '</b> <span class="muted">' + esc(b.Domain || "") + " " + esc(fmtDate(b.BreachDate)) + ", " + b.PwnCount.toLocaleString() + ' accounts</span></summary><p class="muted" style="margin-top:8px">' + esc(t) + '</p><div class="tags">' + (b.DataClasses || []).map(function (x) { return '<span class="pill">' + esc(x) + "</span>"; }).join("") + "</div></details>";
         }).join("") + (l.length > shown ? '<p style="margin-top:12px"><button class="btn" data-more type="button">Show ' + Math.min(25, l.length - shown) + " more</button></p>" : ""));
@@ -339,13 +358,107 @@
 
   /* ---- search helpers ---- */
   TOOLS.dorks = function (pre, body, out) {
-    body.innerHTML = fld("t", "Domain or company name", "yourcompany.com", "Build searches", "Builds ready-made searches that find your own exposed files, logins and leaked code. Only search for domains you own or may assess. Each link opens in a new tab.");
+    body.innerHTML = fld("t", "Domain or company name", "yourcompany.com", "Build searches", "Builds ready-made searches that find your own exposed files, logins, keys, cloud storage and leaked code, grouped by what they find. Only search for domains you own or may assess. Each link opens in a new tab.");
     run(body, pre, function (v) {
-      var d = h().cleanDomain(v) || String(v).trim(); if (!d) return; var q = encodeURIComponent, g = function (s) { return "https://www.google.com/search?q=" + q(s); };
-      var G1 = [["Exposed documents", "site:" + d + " (filetype:pdf OR filetype:docx OR filetype:xlsx OR filetype:pptx)"], ["Configuration and backups", "site:" + d + " (ext:env OR ext:cfg OR ext:conf OR ext:bak OR ext:sql OR ext:log)"], ["Login and admin pages", "site:" + d + " (inurl:login OR inurl:admin OR inurl:signin OR inurl:portal)"], ["Open directory listings", "site:" + d + ' intitle:"index of"'], ["Passwords in files", "site:" + d + ' (filetype:txt OR filetype:log OR filetype:env) "password"'], ["Subdomains", "site:*." + d + " -www"], ["Exposed repositories", "site:" + d + " inurl:.git"], ["Error messages", "site:" + d + ' ("sql syntax" OR "stack trace" OR "fatal error")'], ["Pastes mentioning the domain", '"' + d + '" (site:pastebin.com OR site:ghostbin.com OR site:paste.ee)'], ["Employee emails", '"@' + d + '" -site:' + d]];
-      var O = [["GitHub code: passwords", "https://github.com/search?type=code&q=" + q('"' + d + '" password')], ["GitHub code: API keys", "https://github.com/search?type=code&q=" + q('"' + d + '" (api_key OR secret OR token)')], ["GitHub code: config", "https://github.com/search?type=code&q=" + q('"' + d + '" filename:.env')], ["Shodan: certificate names", "https://www.shodan.io/search?query=" + q('ssl:"' + d + '"')], ["Shodan: hostname", "https://www.shodan.io/search?query=" + q("hostname:" + d)], ["Censys hosts", "https://search.censys.io/search?resource=hosts&q=" + q(d)], ["Certificate logs (crt.sh)", "https://crt.sh/?q=" + q("%." + d)], ["Wayback Machine", "https://web.archive.org/web/*/" + d + "/*"], ["urlscan history", "https://urlscan.io/search/#domain:" + d], ["VirusTotal domain", "https://www.virustotal.com/gui/domain/" + d], ["Bing: the domain", "https://www.bing.com/search?q=" + q(d)], ["DuckDuckGo: the domain", "https://duckduckgo.com/?q=" + q(d)]];
-      var row = function (a) { return '<div class="rule"><b>' + esc(a[0]) + '</b><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(a[1]) + '">Open</a></div>'; };
-      out.innerHTML = card("Google searches", G1.map(function (a) { return row([a[0], g(a[1])]); }).join("") + '<p class="muted" style="margin-top:8px">Google may ask you to confirm you are not a robot.</p>') + card("Other sources", O.map(row).join(""));
+      var d = h().cleanDomain(v) || String(v).trim(); if (!d) return; var q = encodeURIComponent, g = function (s) { return "https://www.google.com/search?q=" + q(s); }, qd = '"' + d + '"';
+      /* [group, what it finds, [[name, google query]...]] */
+      var GOOGLE = [
+        ["Documents and data", "Files that were meant to stay inside", [
+          ["Office documents", "site:" + d + " (filetype:pdf OR filetype:docx OR filetype:xlsx OR filetype:pptx OR filetype:csv)"],
+          ["Marked confidential or internal", "site:" + d + ' ("confidential" OR "internal use only" OR "not for distribution" OR "do not share") (filetype:pdf OR filetype:docx OR filetype:xlsx)'],
+          ["Spreadsheets with logins or emails", "site:" + d + ' (filetype:xls OR filetype:xlsx OR filetype:csv) ("username" OR "password" OR "email")'],
+          ["Database exports", "site:" + d + " (ext:sql OR ext:db OR ext:dbf OR ext:mdb OR ext:sqlite)"],
+          ["Backups and old copies", "site:" + d + " (ext:bak OR ext:old OR ext:backup OR ext:zip OR ext:tar OR ext:gz OR ext:7z OR ext:rar)"],
+          ["Log files", "site:" + d + " (ext:log OR filetype:log)"],
+          ["Open directory listings", "site:" + d + ' intitle:"index of"'],
+          ["Invoices and contracts", "site:" + d + ' (intext:"invoice" OR intext:"contract" OR intext:"purchase order") (filetype:pdf OR filetype:xlsx)']]],
+        ["Passwords and secrets", "Credentials and keys left in public files", [
+          ["Passwords in files", "site:" + d + ' (filetype:txt OR filetype:log OR filetype:env OR filetype:cfg) "password"'],
+          ["Environment files", "site:" + d + " (ext:env OR inurl:.env)"],
+          ["Configuration files", "site:" + d + " (ext:cfg OR ext:conf OR ext:ini OR ext:yml OR ext:yaml OR ext:xml OR ext:properties) (intext:password OR intext:secret OR intext:token)"],
+          ["Private keys", "site:" + d + ' (ext:pem OR ext:ppk OR ext:key OR "BEGIN RSA PRIVATE KEY" OR "BEGIN OPENSSH PRIVATE KEY")'],
+          ["API keys and tokens in pages", "site:" + d + ' ("api_key" OR "apikey" OR "access_token" OR "client_secret" OR "secret_key")'],
+          ["VPN and cloud credential files", "site:" + d + " (ext:ovpn OR inurl:credentials OR inurl:.aws OR inurl:.docker)"],
+          ["WordPress configuration", "site:" + d + " (inurl:wp-config OR inurl:wp-config.php.bak)"]]],
+        ["Login pages and admin panels", "Doors that should not face the internet", [
+          ["Login and sign in pages", "site:" + d + " (inurl:login OR inurl:signin OR inurl:portal OR inurl:account)"],
+          ["Admin panels", "site:" + d + " (inurl:admin OR inurl:administrator OR inurl:dashboard OR inurl:cpanel OR inurl:manage)"],
+          ["Remote access and VPN", "site:" + d + ' (inurl:vpn OR inurl:remote OR inurl:citrix OR inurl:rdweb OR intitle:"Outlook Web App")'],
+          ["Database tools", "site:" + d + " (inurl:phpmyadmin OR inurl:adminer OR intitle:phpMyAdmin)"],
+          ["Monitoring and build tools", "site:" + d + ' (intitle:"Grafana" OR intitle:"Kibana" OR intitle:"Jenkins" OR intitle:"Zabbix" OR intitle:"Prometheus" OR intitle:"SonarQube")'],
+          ["Webmail", "site:" + d + " (inurl:webmail OR inurl:mail OR inurl:owa OR inurl:roundcube)"]]],
+        ["Development and test sites", "Unfinished copies of the real site", [
+          ["Dev, test and staging", "site:" + d + " (inurl:dev OR inurl:staging OR inurl:test OR inurl:uat OR inurl:qa OR inurl:beta OR inurl:sandbox)"],
+          ["Subdomains", "site:*." + d + " -www"],
+          ["Exposed version control", "site:" + d + " (inurl:.git OR inurl:.svn OR inurl:.hg)"],
+          ["PHP info and debug pages", "site:" + d + ' (intitle:phpinfo "PHP Version" OR inurl:debug OR inurl:phpinfo.php)'],
+          ["Error messages", "site:" + d + ' ("sql syntax" OR "stack trace" OR "fatal error" OR "Warning: mysql" OR "Traceback (most recent call last)")'],
+          ["Setup and install pages", "site:" + d + " (inurl:install OR inurl:setup OR inurl:installer) intext:install"]]],
+        ["APIs", "Documentation and endpoints open to anyone", [
+          ["API documentation", "site:" + d + ' (inurl:swagger OR inurl:api-docs OR inurl:openapi OR intitle:"Swagger UI")'],
+          ["GraphQL", "site:" + d + " (inurl:graphql OR inurl:graphiql)"],
+          ["Versioned API paths", "site:" + d + ' (inurl:"/api/v1" OR inurl:"/api/v2" OR inurl:"/rest/")'],
+          ["Public Postman workspaces", "site:postman.com " + qd]]],
+        ["Cloud storage", "Buckets and databases named after the company", [
+          ["Amazon S3", "site:s3.amazonaws.com " + qd],
+          ["Azure Blob storage", "site:blob.core.windows.net " + qd],
+          ["Google Cloud Storage", "site:storage.googleapis.com " + qd],
+          ["DigitalOcean Spaces", "site:digitaloceanspaces.com " + qd],
+          ["Firebase databases", "site:firebaseio.com " + qd]]],
+        ["Other websites that mention you", "Staff and partners sometimes share more than they should", [
+          ["Pastes", qd + " (site:pastebin.com OR site:paste.ee OR site:justpaste.it OR site:rentry.co OR site:ghostbin.com)"],
+          ["Trello boards", "site:trello.com " + qd],
+          ["Shared Google Docs and Drive", "(site:docs.google.com OR site:drive.google.com) " + qd],
+          ["Public Jira and Confluence", "(site:atlassian.net OR site:jira.com) " + qd],
+          ["Code on other hosts", "(site:gitlab.com OR site:bitbucket.org OR site:gist.github.com OR site:codepen.io OR site:replit.com) " + qd],
+          ["Shared slides and documents", "(site:slideshare.net OR site:scribd.com OR site:issuu.com) " + qd],
+          ["Employee email addresses", '"@' + d + '" -site:' + d]]]
+      ];
+      var OTHER = [
+        ["Code search", "Public code that names the company", [
+          ["GitHub: passwords", "https://github.com/search?type=code&q=" + q(qd + " password")],
+          ["GitHub: API keys and tokens", "https://github.com/search?type=code&q=" + q(qd + " (api_key OR secret OR token)")],
+          ["GitHub: environment files", "https://github.com/search?type=code&q=" + q(qd + " filename:.env")],
+          ["GitHub: cloud keys", "https://github.com/search?type=code&q=" + q(qd + " (AWS_SECRET_ACCESS_KEY OR AKIA)")],
+          ["GitHub: private keys", "https://github.com/search?type=code&q=" + q(qd + ' "BEGIN RSA PRIVATE KEY"')],
+          ["GitHub: database connection strings", "https://github.com/search?type=code&q=" + q(qd + " (jdbc: OR mongodb:// OR postgres://)")],
+          ["GitHub: mail passwords", "https://github.com/search?type=code&q=" + q(qd + " smtp password")],
+          ["Sourcegraph", "https://sourcegraph.com/search?q=" + q("context:global " + d)],
+          ["grep.app", "https://grep.app/search?q=" + q(d)],
+          ["PublicWWW, pages with this in the code", "https://publicwww.com/websites/" + q(qd) + "/"]]],
+        ["Internet scanners", "What is reachable from outside", [
+          ["Shodan: certificate names", "https://www.shodan.io/search?query=" + q('ssl:"' + d + '"')],
+          ["Shodan: hostname", "https://www.shodan.io/search?query=" + q("hostname:" + d)],
+          ["Censys hosts", "https://search.censys.io/search?resource=hosts&q=" + q(d)],
+          ["FOFA", "https://en.fofa.info/result?qbase64=" + btoa('domain="' + d + '"')],
+          ["ZoomEye", "https://www.zoomeye.ai/searchResult?q=" + q('site:"' + d + '"')],
+          ["LeakIX, reported leaks", "https://leakix.net/search?scope=leak&q=" + q('"' + d + '"')]]],
+        ["Cloud buckets and leaked data", "Indexes of open storage and leaked files", [
+          ["GrayhatWarfare, open buckets", "https://buckets.grayhatwarfare.com/results/" + q(d)],
+          ["Intelligence X", "https://intelx.io/?s=" + q(d)]]],
+        ["History and certificates", "Old pages and every name ever issued a certificate", [
+          ["Certificate logs (crt.sh)", "https://crt.sh/?q=" + q("%." + d)],
+          ["Wayback Machine", "https://web.archive.org/web/*/" + d + "/*"],
+          ["urlscan history", "https://urlscan.io/search/#domain:" + d],
+          ["VirusTotal domain", "https://www.virustotal.com/gui/domain/" + d]]],
+        ["Site health and technology", "What it runs and how well it is set up", [
+          ["BuiltWith, technology used", "https://builtwith.com/" + d],
+          ["Security headers", "https://securityheaders.com/?q=" + q(d) + "&followRedirects=on"],
+          ["SSL Labs report", "https://www.ssllabs.com/ssltest/analyze.html?d=" + q(d)],
+          ["Mozilla Observatory", "https://developer.mozilla.org/en-US/observatory/analyze?host=" + q(d)]]],
+        ["Other search engines", "Different engines show different pages", [
+          ["Bing: the domain", "https://www.bing.com/search?q=" + q(d)],
+          ["DuckDuckGo: the domain", "https://duckduckgo.com/?q=" + q(d)],
+          ["Yandex: the domain", "https://yandex.com/search/?text=" + q(d)]]]
+      ];
+      var btn = function (u) { return '<a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(u) + '">Open</a>'; };
+      var grp = function (gr, mk, open) { return '<details class="card mt"' + (open ? " open" : "") + '><summary style="cursor:pointer"><b>' + esc(gr[0]) + '</b> <span class="muted">' + gr[2].length + " searches. " + esc(gr[1]) + "</span></summary>" + gr[2].map(mk).join("") + "</details>"; };
+      var rowG = function (a) { return '<div class="rule"><b>' + esc(a[0]) + '</b><span style="display:flex;gap:8px">' + copyBtn(a[1], "Copy") + btn(g(a[1])) + "</span></div>"; };
+      var rowO = function (a) { return '<div class="rule"><b>' + esc(a[0]) + "</b>" + btn(a[1]) + "</div>"; };
+      var nG = GOOGLE.reduce(function (n, x) { return n + x[2].length; }, 0), nO = OTHER.reduce(function (n, x) { return n + x[2].length; }, 0);
+      out.innerHTML = '<p class="muted mt">' + (nG + nO) + " ready-made searches for " + esc(d) + ". Open a group to see them. Google may ask you to confirm you are not a robot.</p>" +
+        '<h3 class="mt" style="margin:14px 0 0">Google searches <span class="muted" style="font-weight:400">' + nG + "</span></h3>" + GOOGLE.map(function (x, i) { return grp(x, rowG, i === 0); }).join("") +
+        '<h3 class="mt" style="margin:18px 0 0">Other sources <span class="muted" style="font-weight:400">' + nO + "</span></h3>" + OTHER.map(function (x, i) { return grp(x, rowO, i === 0); }).join("");
     });
   };
 
