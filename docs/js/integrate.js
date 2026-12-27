@@ -45,7 +45,7 @@
       '<div class="card"><header><h2>Scheduled pull, Python</h2><button class="btn" data-copy="' + esc(script) + '" type="button">Copy</button></header><pre class="code"><code>' + esc(script) + "</code></pre></div></div>" +
       '<p class="muted mt">Need TAXII? KRYPTIK is a static site and cannot run a TAXII server. Tools that accept a STIX file or URL can use kryptik.stix.json directly.</p>';
     ctx.view.onclick = function (e) {
-      var pv = e.target.closest("[data-prev]"); if (pv) { var f = document.getElementById("mailprev"); if (f) f.src = base() + "exports/" + pv.getAttribute("data-prev"); [].forEach.call(ctx.view.querySelectorAll("[data-prev]"), function (b) { b.classList.toggle("on", b === pv); }); return; }
+      var pv = e.target.closest("[data-prev]"); if (pv) { var f = document.getElementById("mailprev"); var pf = pv.getAttribute("data-prev"); if (f && /^[\w.-]+$/.test(pf)) f.src = base() + "exports/" + pf; [].forEach.call(ctx.view.querySelectorAll("[data-prev]"), function (b) { b.classList.toggle("on", b === pv); }); return; }
       var t = e.target.closest("[data-copy]"); if (!t) return;
       var v = t.getAttribute("data-copy"), old = t.textContent;
       function done() { t.textContent = "Copied"; setTimeout(function () { t.textContent = old; }, 1400); }

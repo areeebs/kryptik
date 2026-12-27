@@ -214,7 +214,8 @@
     var h = (location.hash || "#/overview").replace(/^#\//, "").split("/"), v = h[0] || "overview", arg = decodeURIComponent(h.slice(1).join("/"));
     closeDrawer(true);
     if (v === "osint" && /^rules(\/|$)/.test(arg)) { location.replace("#/rules" + arg.slice(5).replace(/^(?!\/|$)/, "/")); return; }
-    var fn = Object.prototype.hasOwnProperty.call(VIEWS, v) ? VIEWS[v] : VIEWS.overview;
+    if (!Object.prototype.hasOwnProperty.call(VIEWS, v)) v = "overview";
+    var fn = VIEWS[v];
     cur = v;
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.r === v); });
     var og = v === "osint" && window.Osint ? Osint.groupOf(arg.split("/")[0]) : "";
