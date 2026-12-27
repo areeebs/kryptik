@@ -584,7 +584,9 @@ scripts/         screenshot and banner generators
 
 ## ☕ Support
 
-KRYPTIK is free and stays free. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/J4A02D8VW7). It is never needed to use anything here.
+KRYPTIK is free and stays free. If it saves you time, you can support it on Ko-fi. It is never needed to use anything here.
+
+<a href="https://ko-fi.com/J4A02D8VW7"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support KRYPTIK on Ko-fi"/></a>
 
 ---
 
