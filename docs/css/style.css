@@ -833,6 +833,7 @@ html[data-theme=light] #navtip{background:#fff;color:#1a0b10;box-shadow:0 8px 24
 #login .lg-foot{position:absolute;left:0;right:0;bottom:4.5vh;z-index:2;text-align:center;padding:0 20px;pointer-events:none}
 #login.step2 .lg-foot{display:none}
 #login .lg-foot p{margin:0}
+#login .lg-kofi{pointer-events:auto;color:inherit;text-decoration:underline;text-underline-offset:3px;margin-left:8px}
 #login .lg-foot-a{font:600 17px var(--disp);letter-spacing:.04em;color:rgba(255,255,255,.82)}
 #login .lg-foot-b{margin-top:12px!important;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 26px;font:500 12px var(--disp);letter-spacing:.14em;color:rgba(255,255,255,.42)}
 #login .lg-foot-b span{position:relative}

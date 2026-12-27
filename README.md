@@ -24,6 +24,7 @@
 **[Open the live dashboard](https://areeebs.github.io/kryptik/)**
 
 [Overview](#-overview) •
+[Live threat map](#-live-threat-map) •
 [Tour](#-tour) •
 [How it works](#-how-it-works) •
 [Data sources](#-data-sources) •
@@ -51,7 +52,8 @@ It is a **static website**: no server, no database, no account to make and nothi
 
 | Area | What you can do |
 |---|---|
-| **Know the threat** | Read one stream from 57 security sources. Browse 176 threat actors with their tools, techniques and CVEs. Check the 1,867 flaws CISA says are exploited, each with a priority score, a fix plan, its CVSS score, the software packages it affects and a dated timeline. Open 1,000+ reported breaches, newest first, and see ransomware totals. |
+| **See it live** | A world map of reported incidents from the last 90 days: AI agent attacks, ransomware claims, supplier breaches, DDoS, fraud and regulator filings. Every report links to its source. |
+| **Know the threat** | Read one stream from 60 security sources. Browse 176 threat actors with their tools, techniques and CVEs. Check the 1,867 flaws CISA says are exploited, each with a priority score, a fix plan, its CVSS score, the software packages it affects and a dated timeline. Open 1,000+ reported breaches, newest first, and see ransomware totals. |
 | **Detect** | Search 16,800+ free detection rules. Use starter hunts for KQL and YARA-L. Import your own rules and see which attacker techniques they miss, ranked for your industry, country and systems. Look up about 6,000 scored indicators that fade with age. |
 | **Investigate** | Go dark for 35 OSINT tools that run in your browser: find a person or company, check an IP, a domain, an email, a link, a file or a software package, decode a payload, or see what a website used to look like. |
 | **Make it yours** | Watch the names you care about, recheck your own domains each time you open the site, build your own boards, and read it in 11 languages, including Arabic with right to left layout. A free browser extension checks anything you right click. |
@@ -59,9 +61,9 @@ It is a **static website**: no server, no database, no account to make and nothi
 
 <div align="center">
 
-| 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources | 🔎 OSINT tools |
-|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **57** | **35** |
+| 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources | 🗺️ Map feeds | 🔎 OSINT tools |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **60** | **106** | **35** |
 
 <sub>Figures from 27 December 2026. They change with every update.</sub>
 
@@ -76,6 +78,28 @@ It is a **static website**: no server, no database, no account to make and nothi
 | **Honest** | A clean result never says "safe". A breach is called confirmed only when the report says so. A missing fact shows as "not stated", never a guess. |
 | **Private** | What you type stays in your browser unless a tool says it will send it somewhere. No analytics and no tracking cookies. |
 | **No black boxes** | There is no AI in the product. Every rule is plain code that you can read. |
+
+---
+
+## 🗺️ Live threat map
+
+**[Open the map](https://areeebs.github.io/kryptik/map.html).** A flat world map built from public reports. Click a country for its reports, or a layer to see only one kind of attack.
+
+| Part | What it shows |
+|---|---|
+| **Map** | Reports by country for the last 30, 60 or 90 days. Layers: all reports, AI agent attacks, ransomware, supplier breaches, DDoS, fraud and phishing, regulator filings. Filters for who reported it, how sure the report is, and region. |
+| **AI agent attacks** | Reports where attackers used AI agents or AI attack tools, with the story and a link. Marketing and defence products are filtered out. |
+| **Cyber war** | Lines from the attacker's home country (from MITRE ATT&CK) to the target. Attacks with no known origin are drawn from an icon instead of guessing. |
+| **Early warning** | A threat level from KRYPTIK's own written rule, the exploited flaws most likely to be used next (FIRST EPSS), and a to-do list. It does not predict who will be hit, because that was tested and is not reliable. |
+
+**Where the reports come from.** 106 news and advisory feeds (60 on the main feed plus 46 more for the map, many of them Australian and regional), California Attorney General breach notices, SEC 8-K Item 1.05 filings, Have I Been Pwned, the abuse.ch Feodo Tracker, CISA, FIRST EPSS, NVD, Cloudflare Radar (DDoS by target country) and Ransomware.live (claim counts only). The first build reads back 90 days of feed pages.
+
+**How it stays honest.**
+- A report with no source link is dropped.
+- The label comes from who published it: *Published by an agency*, *Filed with a regulator*, *Confirmed by the victim, as reported*, *Claim, not confirmed* or *Reported by a security firm or the press*. A criminal's claim is never shown as fact.
+- No victim names from Ransomware.live. Only counts, credited on the page.
+- A report with no country is kept and shown as "Country not stated", not guessed.
+- Everything a feed says is escaped before it reaches the page, and the page has no inline scripts.
 
 ---
 
@@ -116,7 +140,7 @@ It is a **static website**: no server, no database, no account to make and nothi
 
 <br/>
 
-**Threat feed:** one stream from 57 sources, with filters and a watchlist
+**Threat feed:** one stream from 60 sources, with filters and a watchlist
 <img src="docs/assets/screenshots/threat-feed.jpg" alt="Threat feed"/>
 
 **Threat actors**
@@ -210,7 +234,7 @@ KRYPTIK has three parts: a **pipeline** that runs on GitHub, **static files** th
 
 | Data | Refresh | Notes |
 |---|---|---|
-| News stories | checked every 5 minutes. The page asks for the newest every 30 seconds | 57 sources |
+| News stories | checked every 5 minutes. The page asks for the newest every 30 seconds | 60 sources |
 | New CISA KEV entries, Patch Tuesday | every 5 minutes | shown as a toast |
 | Indicators, exploited vulnerabilities, actors, headline numbers | checked every hour | many sources publish only once a day, so a check often finds nothing new |
 | Detection rules | checked every hour | taken from the newest version of each repository |
@@ -221,8 +245,9 @@ KRYPTIK has three parts: a **pipeline** that runs on GitHub, **static files** th
 
 | Module | Job |
 |---|---|
+| `threatmap.py`, `feeds_extra.py` | The live threat map: classifies reports, backfills 90 days, merges history, adds filings, EPSS, Radar and ransom counts |
 | `build.py` | Indicator feeds, scoring, CISA KEV and EPSS, MITRE ATT&CK, exports, STIX, summary |
-| `news.py`, `live_news.py` | 57 news sources, actor, country and industry tagging, the five minute refresh |
+| `news.py`, `live_news.py` | 60 news sources, actor, country and industry tagging, the five minute refresh |
 | `live_alerts.py` | New CISA KEV entries and Microsoft Patch Tuesday, every five minutes |
 | `rulelib.py`, `community.py`, `sigma.py` | The detection rule library and the technique index |
 | `breaches.py` | Breach analysis: group, method, confirmation, response, country, industry |
@@ -252,12 +277,13 @@ Everything KRYPTIK shows comes from public sources. Each one keeps its own licen
 | GreenSnow blocklist | Brute force and scanning sources | 0.40 | Free for use, see GreenSnow terms |
 | blocklist.de | Reported attack sources (corroboration only) | 0.35 | Free for use, see blocklist.de terms |
 
-### News and advisories (57)
+### News and advisories (60)
 
 | Group | Sources |
 |---|---|
 | **News** (18) | The Hacker News, BleepingComputer, Krebs on Security, Dark Reading, SecurityWeek, Hacker News, The Record, Help Net Security, Cybersecurity Dive, Infosecurity Magazine, CSO Online, Security Affairs, GBHackers, HackRead, Schneier on Security, Graham Cluley, The Register Security, WIRED Security |
 | **Threat intel** (31) | Google Threat Intelligence, Microsoft Threat Intelligence, Microsoft Defender, Microsoft Sentinel, Unit 42, Cisco Talos, SentinelOne Labs, Securelist, Check Point Research, WeLiveSecurity, The DFIR Report, Red Canary, SANS ISC, CrowdStrike, Rapid7, Huntress, Proofpoint, Malwarebytes Labs, Google Project Zero, Wiz Research, Qualys, Arctic Wolf, Fortinet Threat Research, ReversingLabs, GitHub Security, JFrog Security Research, Socket, Snyk, Cloudflare Security, Tenable, Palo Alto Networks Blog |
+| **Australia** (3) | iTnews, Australian Cyber Security Magazine, The Mandarin |
 | **Advisories** (8) | CISA advisories, Zero Day Initiative advisories, UK NCSC, CERT-EU advisories, CISA ICS advisories, CERT/CC vulnerability notes, Canadian Cyber Centre, JPCERT/CC |
 
 Headlines and short excerpts only. Every story opens at its publisher.
@@ -274,7 +300,10 @@ Headlines and short excerpts only. Every story opens at its publisher.
 | Detection rules | SigmaHQ, Azure Sentinel, Splunk security content, Emerging Threats Open |
 | CVSS scores, weakness types | NVD (US NIST) |
 | Affected packages | GitHub Advisory Database (CC BY 4.0) and OSV.dev |
-| Ransomware totals | Ransomware.live (free personal API key, totals only, credited on the page) |
+| Ransomware totals | Ransomware.live (free API key, counts only, credited on the page) |
+| Live map reports | 46 extra news feeds, California Attorney General breach list, SEC EDGAR 8-K Item 1.05 filings |
+| DDoS by country | Cloudflare Radar (CC BY-NC 4.0, non commercial) |
+| Botnet servers | abuse.ch Feodo Tracker (CC0) |
 | Username sites | WhatsMyName (CC BY-SA 4.0), checked weekly for dead sites |
 | Tor relays | Tor Project |
 | Cloud ranges | AWS, Google Cloud, Cloudflare, Oracle, DigitalOcean, Fastly, Apple iCloud Private Relay |
@@ -432,7 +461,7 @@ The **payload checker** peels Base64, PowerShell `-enc`, URL, hex and character 
 
 ## 🧩 Browser extension
 
-**Quick Check** is a free Manifest V3 extension for Chrome and other Chromium browsers (Edge, Brave, Opera, Vivaldi) and for Firefox. The Firefox version has been submitted to Mozilla and is waiting for review. In the other browsers you can load the `extension/` folder as an unpacked extension, and Firefox 140 or newer can load it as a temporary add-on.
+**Quick Check** is a free Manifest V3 extension for Chrome and other Chromium browsers (Edge, Brave, Opera, Vivaldi) and for Firefox. The Firefox version is on [Mozilla Add-ons](https://addons.mozilla.org/addon/kryptik-quick-check/). In the other browsers you can load the `extension/` folder as an unpacked extension, and Firefox 140 or newer can load it as a temporary add-on.
 
 Right click a link or some selected text and choose **Check with KRYPTIK**, or open the popup and paste an IP address, domain, URL, email, CVE or file hash. It answers in a few seconds from free public sources.
 
@@ -463,7 +492,7 @@ Get it from [the extension page](https://areeebs.github.io/kryptik/extension.htm
 | **Content Security Policy** | Scripts only from the site itself (and Google sign in). No inline scripts and no plugins |
 | **Fuzz testing** | A test copy of the site is served with a mock that adds `<img onerror>` and `<b id=PWN>` to every string the site fetches. Every page, drawer, tool and detail view is then checked for injected elements. The result is zero |
 | **Supply chain** | GitHub Actions are pinned to commit hashes and kept current. Dependabot, secret scanning with push protection and private vulnerability reporting are on. The site loads no third party scripts |
-| **Secrets** | The repository holds none. The Ransomware.live and NVD keys are GitHub Actions secrets. The outside timer's token is limited to the Actions of this one repository and lives only in the timer service |
+| **Secrets** | The repository holds none. The Ransomware.live, NVD, Cloudflare and abuse.ch keys are GitHub Actions secrets. The outside timer's token is limited to the Actions of this one repository and lives only in the timer service |
 | **Privacy** | No analytics and no tracking cookies. Settings stay in your browser. Tools that send a value to a public service say so first. See the [privacy page](https://areeebs.github.io/kryptik/privacy.html) |
 | **No AI attack surface** | There is no AI, language model or prompt anywhere in the product, so there is nothing to prompt inject. Text from feeds and reports is treated as untrusted data everywhere |
 
@@ -475,7 +504,7 @@ See [SECURITY.md](SECURITY.md) to report a problem.
 
 | Check | Result |
 |---|---|
-| Python tests (scoring, parsers, rule library, breaches, usernames, exports) | 52 passing |
+| Python tests (scoring, parsers, rule library, breaches, usernames, exports, threat map) | 68 passing |
 | Payload checker rules | 38 rules, all covered by tests |
 | Browser extension test corpus | 146 of 146 malicious samples flagged, 0 false alarms on 35 harmless ones |
 | Pattern speed test (ReDoS) | slowest rule about 10 ms |
@@ -520,7 +549,7 @@ The pipeline needs only Python 3 and `git`.
 
 ```
 docs/            the website (served by Pages): index.html, js/, css/, data/ (built in CI)
-pipeline/        the Python build: feeds, scoring, news, rules, breaches
+pipeline/        the Python build: feeds, scoring, news, rules, breaches, threat map
 extension/       the Quick Check browser extension
 tests/           Python and Node tests
 scripts/         screenshot and banner generators
@@ -534,6 +563,9 @@ scripts/         screenshot and banner generators
 ## ⚠️ Honest limits
 
 - A listed indicator is a lead, not proof of compromise.
+- The threat map shows what is reported, not everything that happens. Many attacks are never made public, and many feeds cover only some countries, so a quiet country may just be a quiet news cycle. Counts are of reports, not of attacks.
+- Report labels, countries, industries and the AI agent flag are read from headlines and summaries by fixed rules. They can be wrong, and every report links to its source so you can check.
+- Attack lines on the map use a group's home country from MITRE's wording. A group's home is not always where an attack came from.
 - Starter hunts have not been run against a live tenant. Table and field names differ between environments.
 - Actor industries and origin come from MITRE's wording and are not independently verified.
 - Ransomware.live totals count victims the groups have listed, which are claims and not always confirmed. KRYPTIK shows only totals, never victim names, and the totals appear only while the project's API key is set.
@@ -547,6 +579,12 @@ scripts/         screenshot and banner generators
 - Website history uses the closest saved copy the Internet Archive holds to each date. A site that was rarely saved shows few rows, and no copy does not mean the site never existed.
 - Daily watch works only while KRYPTIK is open in the same browser. Its notifications are browser pop ups. It sends no email, and nothing happens when the site is closed.
 - The interface is translated into 10 languages besides English. Some of the newest lines are still English in those languages until their translations are added.
+
+---
+
+## ☕ Support
+
+KRYPTIK is free and stays free. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/J4A02D8VW7). It is never needed to use anything here.
 
 ---
 
