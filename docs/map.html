@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Live threat map | KRYPTIK</title>
+<meta name="description" content="Reported cyber incidents by country, ransomware claims, AI-agent attacks, attack lines and early warnings. Every entry links to its source. Free and open source.">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/threatmap.css?v=__V__">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="vig"></div>
+<header class="mtop">
+  <a class="mbrand" href="./"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><path d="M24 3 42 10v13c0 11-7.5 19-18 22C13.5 42 6 34 6 23V10z" fill="none" stroke="#ff2e3f" stroke-width="3"/><path d="M17 15v18M17 24l11-9M17 24l11 9" stroke="#ff2e3f" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg><span>KRYPTIK</span></a>
+  <span class="mcrumb">Live threat map</span>
+  <a class="prototype" href="./">Back to KRYPTIK</a>
+</header>
+<main id="main">
+  <div class="ph">
+    <h1>Live threat map</h1>
+    <p>Reported cyber incidents by country: who is behind them, how they got in, and how it all connects. Every entry says who reports it, whether it is confirmed, and links to its source. KRYPTIK itself uses no AI.</p>
+  </div>
+  <div class="bar">
+    <div class="mtabs" role="tablist" id="tabs"></div>
+    <div class="filters" id="filters"></div>
+  </div>
+  <div id="view"><p class="ms">Loading the map.</p></div>
+  <footer class="mfoot"><p>Sources: <a href="https://www.ransomware.live/" rel="noopener noreferrer">Source: Ransomware.live</a> (claim counts only, no victim names) . <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer">CISA</a> . <a href="https://www.first.org/epss" rel="noopener noreferrer">FIRST EPSS</a> . <a href="https://nvd.nist.gov/" rel="noopener noreferrer">NVD</a> . <a href="https://feodotracker.abuse.ch/" rel="noopener noreferrer">abuse.ch Feodo Tracker</a> . <a href="https://oag.ca.gov/privacy/databreach/list" rel="noopener noreferrer">California Attorney General</a> . <a href="https://www.sec.gov/edgar/search/" rel="noopener noreferrer">SEC EDGAR</a> . <a href="https://haveibeenpwned.com/" rel="noopener noreferrer">Have I Been Pwned</a> (CC BY 4.0) . <a href="https://attack.mitre.org/" rel="noopener noreferrer">MITRE ATT&amp;CK</a> . Map shapes: Natural Earth (public domain) via world-atlas (ISC). Reports from public news and advisory feeds, each linked to its source. Claims by criminals are labelled as claims.</p></footer>
+</main>
+<div class="tip" id="tip" hidden></div>
+<dialog id="dlg"><button class="x" data-close="1" aria-label="Close">&times;</button><div id="dlgbody"></div></dialog>
+<script src="js/threatmap.js?v=__V__"></script>
+</body>
+</html>

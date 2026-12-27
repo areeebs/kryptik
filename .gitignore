@@ -10,3 +10,8 @@ docs/kryptik-quick-check.zip
 extension/dist/
 docs/kryptik-quick-check.zip.sha256
 data/state.json
+data/threatmap_history.json
+data/threatmap_ransom.json
+.local/
+data/threatmap_backfill.json
+data/threatmap_radar.json

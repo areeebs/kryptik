@@ -38,12 +38,19 @@ jobs:
           mkdir -p data
           git show origin/data:history.json > data/history.json 2>/dev/null || echo '{}' > data/history.json
           git show origin/data:state.json > data/state.json 2>/dev/null || echo '{}' > data/state.json
+          git show origin/data:threatmap_history.json > data/threatmap_history.json 2>/dev/null || echo '{}' > data/threatmap_history.json
+          git show origin/data:threatmap_ransom.json > data/threatmap_ransom.json 2>/dev/null || echo '{}' > data/threatmap_ransom.json
+          git show origin/data:threatmap_radar.json > data/threatmap_radar.json 2>/dev/null || echo '{}' > data/threatmap_radar.json
+          git show origin/data:threatmap_backfill.json > data/threatmap_backfill.json 2>/dev/null || rm -f data/threatmap_backfill.json
 
       - name: Pull feeds and build data
         env:
           RANSOMWARE_LIVE_API_KEY: ${{ secrets.RANSOMWARE_LIVE_API_KEY }}
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          PROJECT_CONTACT_EMAIL: ${{ vars.PROJECT_CONTACT_EMAIL }}
+          CLOUDFLARE_RADAR_TOKEN: ${{ secrets.CLOUDFLARE_RADAR_TOKEN }}
+          ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
         run: python pipeline/build.py
 
       - name: Send the daily email
@@ -62,11 +69,16 @@ jobs:
           rm -rf /tmp/hist && mkdir /tmp/hist
           cp data/history.json /tmp/hist/history.json
           cp data/state.json /tmp/hist/state.json
+          cp data/threatmap_history.json /tmp/hist/threatmap_history.json
+          cp data/threatmap_ransom.json /tmp/hist/threatmap_ransom.json
+          cp data/threatmap_radar.json /tmp/hist/threatmap_radar.json
+          if [ -f data/threatmap_backfill.json ]; then cp data/threatmap_backfill.json /tmp/hist/threatmap_backfill.json; fi
           cd /tmp/hist
           git init -q -b data
           git config user.name "kryptik[bot]"
           git config user.email "kryptik@users.noreply.github.com"
-          git add history.json state.json
+          git add history.json state.json threatmap_history.json threatmap_ransom.json threatmap_radar.json
+          if [ -f threatmap_backfill.json ]; then git add threatmap_backfill.json; fi
           git commit -q -m "Indicator history $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
 
@@ -77,7 +89,7 @@ jobs:
           (cd docs && sha256sum kryptik-quick-check.zip > kryptik-quick-check.zip.sha256)
 
       - name: Stamp asset versions so browsers never mix old and new files
-        run: sed -i "s/__V__/${GITHUB_RUN_ID}/g" docs/index.html
+        run: sed -i "s/__V__/${GITHUB_RUN_ID}/g" docs/index.html docs/map.html
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

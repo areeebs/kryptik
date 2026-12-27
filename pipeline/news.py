@@ -6,6 +6,7 @@ points back to the publisher.
 from __future__ import annotations
 
 import datetime as dt
+import time
 import email.utils
 import hashlib
 import html
@@ -76,6 +77,9 @@ SOURCES = [
     {"id": "icsadv", "name": "CISA ICS advisories", "group": "Advisories", "url": "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml"},
     {"id": "certcc", "name": "CERT/CC vulnerability notes", "group": "Advisories", "url": "https://www.kb.cert.org/vuls/atomfeed/"},
     {"id": "cccs", "name": "Canadian Cyber Centre", "group": "Advisories", "url": "https://www.cyber.gc.ca/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en"},
+    {"id": "itnews", "name": "iTnews (Australia)", "group": "News", "url": "https://www.itnews.com.au/RSS/rss.ashx", "filter": True},
+    {"id": "acsm", "name": "Australian Cyber Security Magazine", "group": "News", "url": "https://australiancybersecuritymagazine.com.au/feed/"},
+    {"id": "mandarin", "name": "The Mandarin (Australia)", "group": "News", "url": "https://www.themandarin.com.au/feed/", "filter": True},
     {"id": "jpcert", "name": "JPCERT/CC", "group": "Advisories", "url": "https://www.jpcert.or.jp/english/rss/jpcert-en.rdf"},
 ]
 
@@ -210,20 +214,25 @@ def tag_geo_sector(text):
     return co[:4], ind[:3]
 
 
-def collect(actors, now=None):
+def collect(actors, now=None, sources=None, max_age_days=None, per_source=None, deadline=None, fetch_timeout=60):
     now = now or dt.datetime.now(dt.timezone.utc)
-    cutoff = now - dt.timedelta(days=MAX_AGE_DAYS)
+    cutoff = now - dt.timedelta(days=max_age_days or MAX_AGE_DAYS)
+    per_source = per_source or PER_SOURCE
     matcher, lookup = build_actor_matcher(actors)
     out, status, seen = [], [], set()
-    for src in SOURCES:
+    for src in (sources or SOURCES):
         entry = {"id": src["id"], "name": src["name"], "group": src["group"], "url": src["url"], "ok": False, "count": 0}
         try:
-            parsed = parse_feed(fetch_bytes(src["url"]))
+            if deadline and time.monotonic() > deadline:
+                entry["error"] = "time budget used"
+                status.append(entry)
+                continue
+            parsed = parse_feed(fetch_bytes(src["url"], fetch_timeout))
             parsed = [p for p in parsed if p["date"] and p["date"] <= now + dt.timedelta(hours=6)]
             parsed.sort(key=lambda p: p["date"], reverse=True)
             kept = 0
             for p in parsed:
-                if p["date"] < cutoff or kept >= PER_SOURCE:
+                if p["date"] < cutoff or kept >= per_source:
                     continue
                 text = f'{p["title"]} {p["summary"]}'
                 if src.get("filter") and not SECURITY_WORDS.search(text):

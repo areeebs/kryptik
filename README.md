@@ -10,6 +10,10 @@
 <img src="https://img.shields.io/badge/GitHub%20Pages-hosting-222222?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Pages"/>
 <img src="https://img.shields.io/badge/MITRE-ATT%26CK-B22222?style=for-the-badge" alt="MITRE ATT&CK"/>
 
+<br/><br/>
+
+<a href="https://ko-fi.com/J4A02D8VW7"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support KRYPTIK on Ko-fi"/></a>
+
 <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT"/>
 <img src="https://img.shields.io/badge/Server-none-ff2e3f?style=flat-square" alt="No server"/>
 <img src="https://img.shields.io/badge/Cost-free%20for%20everyone-ff2e3f?style=flat-square" alt="Free"/>
