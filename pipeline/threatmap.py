@@ -439,7 +439,13 @@ def radar_ddos(root: Path, now: dt.datetime) -> dict:
     try:
         for rng in ("7d", "28d", "12w", "24w"):
             for layer in ("layer7", "layer3"):
-                raw = json.loads(http("https://api.cloudflare.com/client/v4/radar/attacks/%s/top/locations/target?dateRange=%s&limit=60&format=json" % (layer, rng), 30, 2_000_000, {"Authorization": "Bearer " + token}))
+                body = http("https://api.cloudflare.com/client/v4/radar/attacks/%s/top/locations/target?dateRange=%s&limit=60&format=json" % (layer, rng), 30, 2_000_000, {"Authorization": "Bearer " + token})
+                try:
+                    raw = json.loads(body)
+                except ValueError:
+                    raise RuntimeError("not JSON: " + body[:80].decode("utf-8", "ignore").replace(token, "[token]"))
+                if not raw.get("success", True):
+                    raise RuntimeError("Cloudflare said: " + json.dumps(raw.get("errors"))[:160].replace(token, "[token]"))
                 res = raw.get("result") or {}
                 rows = next((v for k, v in res.items() if k.startswith("top_") and isinstance(v, list)), [])
                 for r in rows:
@@ -455,7 +461,7 @@ def radar_ddos(root: Path, now: dt.datetime) -> dict:
         print("  threat map: Cloudflare Radar refreshed (%d countries in 28 days)" % len(out["w"].get("28d", {})))
         return out
     except Exception as e:
-        print("  threat map: Cloudflare Radar not refreshed (%s)" % type(e).__name__)
+        print("  threat map: Cloudflare Radar not refreshed (%s: %s)" % (type(e).__name__, str(e)[:200].replace(token, "[token]")))
         return old
 
 
@@ -472,24 +478,25 @@ def hibp(now: dt.datetime) -> list:
              "data": [str(x)[:40] for x in (r.get("DataClasses") or [])[:5]], "u": "https://haveibeenpwned.com/PwnedWebsites#" + str(r.get("Name", ""))} for r in rows]
 
 
-def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, now: dt.datetime | None = None) -> dict:
+def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, now: dt.datetime | None = None, actors_list: list | None = None) -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
     hist_path = root / "data" / "threatmap_history.json"
     try:
         old = json.loads(hist_path.read_text())
     except (OSError, ValueError):
         old = {}
-    try:
-        actors = actor_origins(json.loads((root / "docs" / "data" / "actors.json").read_text()))
-    except (OSError, ValueError):
-        actors = {}
+    if actors_list is None:
+        try:
+            actors_list = json.loads((root / "docs" / "data" / "actors.json").read_text())
+        except (OSError, ValueError):
+            actors_list = []
+    actors = actor_origins(actors_list)
     marker = root / "data" / "threatmap_backfill.json"
     older = []
     if not marker.exists() or os.environ.get("THREATMAP_BACKFILL") == "1":
         try:
             import news
-            alist = json.loads((root / "docs" / "data" / "actors.json").read_text())
-            older = backfill(root, alist, news.SOURCES)
+            older = backfill(root, actors_list, news.SOURCES)
             if len(older) > 200:
                 marker.write_text(json.dumps({"done": now.isoformat(), "items": len(older)}))
         except Exception as e:
@@ -497,7 +504,7 @@ def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, no
     extra = []
     if not older:
         try:
-            extra = collect_extra(json.loads((root / "docs" / "data" / "actors.json").read_text()), 14, 60)
+            extra = collect_extra(actors_list, 14, 60)
         except Exception as e:
             print("  threat map: extra feeds failed (%s)" % type(e).__name__)
     from feeds_extra import EXTRA

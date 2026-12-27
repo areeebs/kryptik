@@ -1022,7 +1022,7 @@ def main():
         ransommod.placeholder(ROOT)
     try:
         srcs = {x["id"]: (x["name"], x["group"]) for x in newsmod.SOURCES}
-        summary["exports"].update(tmmod.run(ROOT, news_items, {k["id"] for k in kev}, srcs))
+        summary["exports"].update(tmmod.run(ROOT, news_items, {k["id"] for k in kev}, srcs, actors_list=actors))
     except Exception as e:  # noqa: BLE001
         print(f"  threat map failed: {type(e).__name__}: {e}", file=sys.stderr)
     try:

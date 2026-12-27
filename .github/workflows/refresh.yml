@@ -45,7 +45,7 @@ jobs:
 
       - name: Pull feeds and build data
         env:
-          RANSOMWARE_LIVE_API_KEY: ${{ secrets.RANSOMWARE_LIVE_API_KEY }}
+          RANSOMWARE_LIVE_API_KEY: ${{ secrets.RANSOMWARE_LIVE_TOKEN || secrets.RANSOMWARE_LIVE_API_KEY }}
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           PROJECT_CONTACT_EMAIL: ${{ vars.PROJECT_CONTACT_EMAIL }}
