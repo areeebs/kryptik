@@ -48,7 +48,7 @@ jobs:
           RANSOMWARE_LIVE_API_KEY: ${{ secrets.RANSOMWARE_LIVE_TOKEN || secrets.RANSOMWARE_LIVE_API_KEY }}
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          PROJECT_CONTACT_EMAIL: ${{ vars.PROJECT_CONTACT_EMAIL }}
+          PROJECT_CONTACT_EMAIL: ${{ secrets.PROJECT_CONTACT_EMAIL }}
           CLOUDFLARE_RADAR_TOKEN: ${{ secrets.CLOUDFLARE_RADAR_TOKEN }}
           ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
         run: python pipeline/build.py
