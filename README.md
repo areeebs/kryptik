@@ -92,6 +92,36 @@ It is a **static website**: no server, no database, no account to make and nothi
 | **Cyber war** | Lines from the attacker's home country (from MITRE ATT&CK) to the target. Attacks with no known origin are drawn from an icon instead of guessing. |
 | **Early warning** | A threat level from KRYPTIK's own written rule, the exploited flaws most likely to be used next (FIRST EPSS), and a to-do list. It does not predict who will be hit, because that was tested and is not reliable. |
 
+<div align="center">
+<img src="docs/assets/screenshots/live-map.jpg" alt="KRYPTIK live threat map" width="95%"/>
+<br/><sub><b>Map:</b> reported incidents by country, with attack lines and layers for AI agent attacks, ransomware, supplier breaches, DDoS and regulator filings.</sub>
+</div>
+
+<br/>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/screenshots/cyber-war.jpg" alt="Cyber war view"/>
+<p align="center"><b>Cyber war</b><br/><sub>Lines from a group's home country to its target. Open one for the report behind it.</sub></p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/screenshots/ai-agent-attacks.jpg" alt="AI agent attacks"/>
+<p align="center"><b>AI agent attacks</b><br/><sub>Reports of attackers using AI tools, each with who says so and a link.</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/screenshots/report-popup.jpg" alt="A report with its source"/>
+<p align="center"><b>Every report</b><br/><sub>Who published it, how sure it is, what it names, and where to check it.</sub></p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/screenshots/early-warning.jpg" alt="Early warning"/>
+<p align="center"><b>Early warning</b><br/><sub>A threat level from a written rule, and the exploited flaws most likely to be used next.</sub></p>
+</td>
+</tr>
+</table>
+
 **Where the reports come from.** 106 news and advisory feeds (60 on the main feed plus 46 more for the map, many of them Australian and regional), California Attorney General breach notices, SEC 8-K Item 1.05 filings, CISA, FIRST EPSS, NVD, Cloudflare Radar (DDoS by target country) and Ransomware.live (claim counts only). The first build reads back 90 days of feed pages.
 
 **How it stays honest.**
