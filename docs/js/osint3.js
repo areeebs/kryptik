@@ -414,10 +414,10 @@
         var cats = {}; more.forEach(function (s) { cats[s.c] = (cats[s.c] || 0) + 1; });
         var catKeys = Object.keys(cats).filter(function (c) { return !/nsfw/i.test(c); }).sort(function (a, b) { return cats[b] - cats[a]; });
         var hasAdult = Object.keys(cats).some(function (c) { return /nsfw/i.test(c); });
-        var row = function (s) { return '<div class="rule"><b>' + esc(s.n) + '</b><span class="muted">' + esc(catLabel(s.c)) + '</span><a class="btn" href="' + esc(window.safeUrl(fill(s.u))) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; };
+        var row = function (s) { return '<div class="rule"><b>' + esc(String(s.n).replace(/^(Mastodon)[-_]/, "$1 ").replace(/_/g, " ")) + '</b><span class="muted">' + esc(catLabel(s.c)) + '</span><a class="btn" href="' + esc(window.safeUrl(fill(s.u))) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; };
         var ucountry = body.querySelector("#uc") ? body.querySelector("#uc").value : "";
         rest.innerHTML = regionCard(ucountry, v, "") + '<div class="card mt"><header><h2>The biggest sites</h2><span class="muted">open each one to look</span></header>' + pop.map(row).join("") + '<p class="muted" style="margin-top:8px">These open the profile page for this name. If the person is not there, the site will say so.</p></div>' +
-          '<div class="card mt"><header><h2 id="un-h"></h2><span class="muted">checked lists, by topic</span></header>' +
+          '<div class="card mt"><header><h2 id="un-h"></h2><span class="muted">links only: not checked for this name, open one to see</span></header>' +
           '<div class="tags" id="un-cats"></div><div class="filters"><input id="un-q" placeholder="Search by site name" aria-label="Search by site name" style="flex:1">' + (hasAdult ? '<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="un-a"> include adult sites</label>' : "") + '</div>' +
           '<div style="display:flex;gap:10px;margin:10px 0"><button class="btn" id="un-copy" type="button">Copy links</button><button class="btn" id="un-dl" type="button">Download list</button></div><div id="un-list"></div>' +
           '<p class="muted" style="margin-top:10px">Site list by <a href="https://github.com/WebBreacher/WhatsMyName" target="_blank" rel="noopener noreferrer">WhatsMyName</a>, licensed CC BY-SA 4.0. Each site was opened with a known account, and dead addresses were removed.</p></div>';

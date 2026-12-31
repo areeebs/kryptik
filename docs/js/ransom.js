@@ -13,10 +13,11 @@
     var mx = Math.max.apply(null, rows.map(function (r) { return r.count; }).concat([1]));
     return rows.map(function (r) { return '<div class="cbar"><span>' + esc(r[key]) + '</span><i><u style="width:' + (r.count / mx * 100).toFixed(1) + '%"></u></i><b>' + r.count.toLocaleString() + "</b></div>"; }).join("");
   }
-  function card(d) {
+  function card(d, o) {
+    o = o || {};
     var months = d.months.slice(-6).map(function (m) { return { month: m.month, count: m.count }; });
     return '<div class="card mt"><header><h2>Ransomware activity</h2><span class="muted">' + d.victims.toLocaleString() + " victims listed, " + d.groups.toLocaleString() + ' groups tracked</span></header>' +
-      '<div class="grid g2"><div><h4 style="margin:0 0 8px">Victims listed per month</h4>' + bars(months, "month") + '</div><div><h4 style="margin:0 0 8px">Most active groups, last 6 months</h4>' + bars(d.top_groups, "name") + "</div></div>" +
+      '<div class="grid g2">' + (o.noMonths ? "" : '<div><h4 style="margin:0 0 8px">Victims listed per month</h4>' + bars(months, "month") + "</div>") + '<div><h4 style="margin:0 0 8px">Most active groups, last 6 months</h4>' + bars(d.top_groups, "name") + "</div></div>" +
       '<div class="grid g2" style="margin-top:14px"><div><h4 style="margin:0 0 8px">Sectors hit most</h4>' + bars(d.sectors, "name") + '</div><div><h4 style="margin:0 0 8px">Countries hit most</h4>' + bars(d.countries, "name") + "</div></div>" + credit + "</div>";
   }
   function forActor(a, d) {

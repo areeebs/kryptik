@@ -249,10 +249,10 @@
     }
 
     function draw() {
-      ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>How hot the threat world is today, where it is hitting, what to expect next, and which groups matter.</p></div>' + pressureCard() + '<div id="rk-ransom"></div><div id="rk-heat">' + heatCard() + '</div><div id="rk-focus">' + focusCard() + '</div><div id="fc" class="mt">' + forecastCard() + "</div>" + riskCard() + constellationCard();
+      ctx.view.innerHTML = '<div class="ph"><h1>Forecast and risk</h1><p>How hot the threat world is today, where it is hitting, what to expect next, and which groups matter.</p><p class="muted" style="font-size:13.5px;max-width:760px">This page is an early warning, not a prediction. The numbers marked CISA and FIRST are published by them. The forecast and the adversary scores are our own reading of that public data, with the method written next to each. They show what is likely, not what will happen.</p></div>' + pressureCard() + '<div id="rk-ransom"></div><div id="rk-heat">' + heatCard() + '</div><div id="rk-focus">' + focusCard() + '</div><div id="fc" class="mt">' + forecastCard() + "</div>" + riskCard() + constellationCard();
     }
     draw();
-    if (window.Ransom) Ransom.load().then(function (d) { var el = document.getElementById("rk-ransom"); if (d && el) el.innerHTML = Ransom.card(d); });
+    if (window.Ransom) Ransom.load().then(function (d) { var el = document.getElementById("rk-ransom"); if (d && el) el.innerHTML = Ransom.card(d, { noMonths: true }); });
     function redrawFocus() { document.getElementById("rk-heat").innerHTML = heatCard(); document.getElementById("rk-focus").innerHTML = focusCard(); }
     ctx.view.onclick = function (e) {
       var b = e.target.closest("[data-h]"); if (b) { st.h = +b.getAttribute("data-h"); st.sel = null; document.getElementById("fc").innerHTML = forecastCard(); return; }
