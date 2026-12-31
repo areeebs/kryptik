@@ -54,19 +54,19 @@ It is a **static website**: no server, no database, no account to make and nothi
 |---|---|
 | **Outages** | Live status of the services most of us depend on (OpenAI, Anthropic, Azure, Google Cloud, AWS, Cloudflare, GitHub and more), read from each provider's own feed, with the real incident timeline. |
 | **See it live** | A world map of reported incidents from the last 90 days: AI agent attacks, ransomware claims, supplier breaches, DDoS, fraud and regulator filings. Every report links to its source. |
-| **Know the threat** | Read one stream from 60 security sources. Browse 176 threat actors with their tools, techniques and CVEs. Check the 1,867 flaws CISA says are exploited, each with a priority score, a fix plan, its CVSS score, the software packages it affects and a dated timeline. Open 1,000+ reported breaches, newest first, and see ransomware totals. |
+| **Know the threat** | Read one stream from 60 security sources, or switch to reported incidents by country, with date and status filters and a plain explanation behind every story. Browse 176 threat actors with their tools, techniques and CVEs. Check the 1,883 flaws CISA says are exploited, each with a priority score, a fix plan, its CVSS score, the software packages it affects and a dated timeline. Open 1,000+ reported breaches, newest first, and see ransomware totals. |
 | **Detect** | Search 16,800+ free detection rules. Use starter hunts for KQL and YARA-L. Import your own rules and see which attacker techniques they miss, ranked for your industry, country and systems. Look up about 6,000 scored indicators that fade with age. |
 | **Investigate** | Go dark for 35 OSINT tools that run in your browser: find a person or company, check an IP, a domain, an email, a link, a file or a software package, decode a payload, or see what a website used to look like. |
 | **Make it yours** | Recheck your own domains each time you open the site, build your own boards, and read it in 11 languages, including Arabic with right to left layout. A free browser extension checks anything you right click. |
-| **Trust it** | A data health page shows when every feed last worked, and each page names its sources. |
+| **Trust it** | A data health page shows when every feed last worked, a separate check runs every 30 minutes and flags stale data, and each page names its sources. |
 
 <div align="center">
 
 | 🕳️ Exploited vulnerabilities | 🎯 Threat actors | 🧪 Scored indicators | 🛡️ Detection rules | 🏢 Breaches | 📰 News sources | 🗺️ Map feeds | 🔎 OSINT tools |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1,867** | **176** | **6,000** | **16,811** | **1,044** | **60** | **106** | **35** |
+| **1,883** | **176** | **6,000** | **16,823** | **1,047** | **60** | **106** | **35** |
 
-<sub>Figures from 27 December 2026. They change with every update.</sub>
+<sub>Figures from 1 January 2027. They change with every update.</sub>
 
 </div>
 
@@ -192,7 +192,7 @@ It is a **static website**: no server, no database, no account to make and nothi
 **ATT&CK matrix**
 <img src="docs/assets/screenshots/attack-matrix.jpg" alt="ATT&CK matrix"/>
 
-**Forecast and risk:** a pressure gauge, a forecast of exploited vulnerabilities and which groups to watch first
+**Forecast and risk:** an early warning, not a prediction. Verified CISA and FIRST numbers, a forecast of exploited vulnerabilities with its error shown, and which groups to watch first
 <img src="docs/assets/screenshots/forecast-risk.jpg" alt="Forecast and risk"/>
 
 **Ransomware activity:** totals from Ransomware.live, with the credit shown
