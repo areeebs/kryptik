@@ -80,17 +80,18 @@
   function fetchAll() { return Promise.all(live().map(fetchOne)).then(paint); }
   function snapFor(s) { var n = s.name; var x = SNAP.filter(function (y) { return y.name === n; })[0]; return x ? { state: x.state, inc: (x.incidents || []).map(function (i) { return { t: i.t, since: i.since }; }), hist: x.history || [], at: new Date(x.asof).getTime(), snap: x.asof, page: x.page } : { state: "na", inc: [], at: 0 }; }
   function dOf(s) { return s.k === "snap" ? snapFor(s) : (DATA[s.id] || { state: "na", inc: [], at: 0 }); }
-  var FILT = "all", GRP = "";
+  var FILT = "all", GRP = "", SHOWALL = false;
   function tile(s) {
     var d = dOf(s), n = d.inc.length, line = d.state === "ok" ? "Operational" : d.state === "na" ? "Not readable right now" : n + (n === 1 ? " open incident" : " open incidents");
-    return '<div class="otile ' + d.state + '" role="button" tabindex="0" data-o="' + s.id + '" title="' + esc(d.inc[0] ? d.inc[0].t : s.name) + '"><div class="ot-n"><span class="od ' + d.state + '"></span>' + esc(s.name) + '</div><div class="ot-s">' + esc(line) + '</div><div class="ot-t" data-at="' + (d.at || 0) + '" data-snap="' + esc(d.snap || "") + '">' + stamp(d) + "</div></div>";
+    return '<div class="otile ' + d.state + '" role="button" tabindex="0" data-o="' + s.id + '" title="' + esc(d.inc[0] ? d.inc[0].t : s.name) + '"><div class="ot-n"><span class="od ' + d.state + '"></span>' + esc(s.name) + '</div><div class="ot-s">' + esc(line) + '</div><div class="ot-t">' + esc(s.g) + "</div></div>";
   }
-  function stamp(d) { return d.snap ? "hourly check, " + ago(d.snap) : d.at ? Math.max(0, Math.round((Date.now() - d.at) / 1000)) + " s ago" : "waiting"; }
   function paint() {
     var g = document.getElementById("o-grid"); if (!g) return;
     var ql = q.trim().toLowerCase();
-    var list = ALL.filter(function (s) { var d = dOf(s); return (!ql || (s.name + " " + s.g).toLowerCase().indexOf(ql) >= 0) && (!GRP || s.g === GRP) && (FILT === "all" || (FILT === "ok" ? d.state === "ok" : d.state !== "ok")); });
+    var narrow = !ql && !GRP && FILT === "all" && !SHOWALL;
+    var list = (narrow ? ALL.slice(0, 6) : ALL).filter(function (s) { var d = dOf(s); return (!ql || (s.name + " " + s.g).toLowerCase().indexOf(ql) >= 0) && (!GRP || s.g === GRP) && (FILT === "all" || (FILT === "ok" ? d.state === "ok" : d.state !== "ok")); });
     g.innerHTML = list.map(tile).join("") || '<div class="empty" style="grid-column:1/-1">No service matches. Try another name or filter.</div>';
+    var mb = document.getElementById("o-all"); if (mb) mb.innerHTML = narrow ? '<button class="btn" data-all="1">Show all ' + ALL.length + " services</button>" : "";
     var c = { ok: 0, warn: 0, bad: 0, na: 0 }; ALL.forEach(function (s) { c[dOf(s).state]++; });
     var sum = document.getElementById("o-sum"); if (sum) sum.innerHTML = '<button class="pill' + (FILT === "all" ? " on" : "") + '" data-f="all">All ' + ALL.length + '</button><button class="pill' + (FILT === "ok" ? " on" : "") + '" data-f="ok"><span class="od ok"></span>' + c.ok + ' operational</button><button class="pill' + (FILT === "bad" ? " on" : "") + '" data-f="bad"><span class="od warn"></span>' + (c.warn + c.bad) + ' with incidents</button>' + (c.na ? '<span class="muted" style="margin-left:8px">' + c.na + " not readable</span>" : "");
   }
@@ -102,7 +103,7 @@
     var el = function () { return document.getElementById("o-tl"); };
     function timeline(items) { if (el()) el().innerHTML = items || '<p class="muted">The provider lists no recent incidents.</p>'; }
     function inc(title, st, start, end, updates, impact) {
-      return '<div class="otl"><h4>' + esc(title) + '</h4><div class="muted">' + esc(when(start)) + (end ? " to " + esc(when(end)) + " (" + esc(dur(start, end)) + ")" : " &middot; ongoing") + (impact ? " &middot; " + esc(impact) : "") + (st ? ' &middot; <b>' + esc(st) + "</b>" : "") + '</div><ol class="otu">' + (updates || []).map(function (u) { return "<li><b>" + esc(u.s || "") + '</b> <span class="muted">' + esc(when(u.t)) + "</span><p>" + esc(String(u.b || "").slice(0, 600)) + "</p></li>"; }).join("") + "</ol></div>";
+      return '<div class="otl"><h4>' + esc(title) + '</h4><div class="muted">' + esc(when(start)) + (end ? " to " + esc(when(end)) + " (" + esc(dur(start, end)) + ")" : end === null ? "" : " &middot; ongoing") + (impact ? " &middot; " + esc(impact) : "") + (st ? ' &middot; <b>' + esc(st) + "</b>" : "") + '</div><ol class="otu">' + (updates || []).map(function (u) { return "<li><b>" + esc(u.s || "") + '</b> <span class="muted">' + esc(when(u.t)) + "</span><p>" + esc(String(u.b || "").slice(0, 600)) + "</p></li>"; }).join("") + "</ol></div>";
     }
     if (s.k === SP) {
       fetch(s.base + "/api/v2/incidents.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
@@ -114,28 +115,28 @@
     } else if (s.k === "gcp") {
       var arr = (DATA[s.id] || {}).hist || []; timeline('<div class="mini2">Recent incidents</div>' + arr.slice(0, 6).map(function (i) { return inc((i.service_name || "") + ": " + String(i.external_desc || "").slice(0, 120), i.status_impact || i.severity, i.begin, i.end, (i.updates || []).slice().reverse().map(function (u) { return { s: u.status, t: u.created, b: u.text }; }), i.severity); }).join(""));
     } else if (s.k === "aws") {
-      var hs = (DATA[s.id] || {}).hist || []; timeline('<div class="mini2">Latest events from the AWS Health feed</div>' + hs.slice(0, 8).map(function (x) { return inc(x.t, "", new Date(x.d).toISOString(), "", [{ s: "", t: new Date(x.d).toISOString(), b: x.b }]); }).join(""));
+      var cut2 = Date.now() - 30 * 864e5, hs = ((DATA[s.id] || {}).hist || []).filter(function (x) { return new Date(x.d).getTime() > cut2; }); timeline(hs.length ? '<div class="mini2">Events in the AWS Health feed, last 30 days</div>' + hs.slice(0, 8).map(function (x) { return inc(x.t, "", new Date(x.d).toISOString(), null, [{ s: "", t: new Date(x.d).toISOString(), b: x.b }]); }).join("") : "<p>AWS lists no events in its public health feed for the last 30 days.</p>");
     } else {
-      var sn = snapFor(s); timeline('<div class="mini2">Latest from the provider (checked ' + esc(ago(sn.snap || "")) + ")</div>" + (sn.hist || []).slice(0, 6).map(function (i) { return inc(i.t, i.st, i.start, i.end, i.updates); }).join(""));
+      var sn = snapFor(s); timeline((sn.hist || []).length ? '<div class="mini2">Recent incidents</div>' + sn.hist.slice(0, 6).map(function (i) { return inc(i.t, i.st, i.start, i.end, i.updates); }).join("") : '<p>' + esc(s.name) + ' reports no incidents in its public feed right now.</p>');
     }
   }
   var rr = 0;
   function render(ctx) {
     var view = ctx.view; clearInterval(timer); clearInterval(tick);
     var groups = []; ALL.forEach(function (s) { if (groups.indexOf(s.g) < 0) groups.push(s.g); }); groups.sort();
-    view.innerHTML = '<div class="ph"><h1>Outages</h1><p>Live status for the services most of us depend on, read straight from each provider\'s own feed. One service is re-checked every second, so each tile is under a minute old. An outage is not proof of an attack. <span id="o-ago" class="muted"></span></p></div><div class="filters mt"><input type="search" id="o-q" placeholder="Search a service, for example Slack, Zoom or Stripe" aria-label="Search a service"><select id="o-g" aria-label="Kind of service"><option value="">All kinds</option>' + groups.map(function (g) { return "<option>" + esc(g) + "</option>"; }).join("") + '</select><span id="o-sum" class="osum"></span></div><div class="ogrid" id="o-grid"></div><p class="muted" style="font-size:13px;margin-top:16px">Microsoft 365 has no public status feed (its admin center needs a sign in), so it is not listed. Azure and Cloudflare are read hourly by our job because their feeds cannot be read directly from a browser.</p>';
-    fetch("data/threatmap.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (tm) { SNAP = tm.status || []; paint(); }).catch(function () { });
+    view.innerHTML = '<div class="ph"><h1>Outages</h1><p>Live status for the services most of us depend on, read straight from each provider\'s own feed. Each service is re-checked in turn, one every second. An outage is not proof of an attack. <span id="o-ago" class="muted"></span></p></div><div class="filters mt"><input type="search" id="o-q" placeholder="Search a service, for example Slack, Zoom or Stripe" aria-label="Search a service"><select id="o-g" aria-label="Kind of service"><option value="">All categories</option>' + groups.map(function (g) { return "<option>" + esc(g) + " (" + ALL.filter(function (s) { return s.g === g; }).length + ")</option>"; }).join("") + '</select><span id="o-sum" class="osum"></span></div><div class="ogrid" id="o-grid"></div><p id="o-all" style="margin-top:14px"></p><p class="muted" style="font-size:13px;margin-top:16px">Microsoft 365 has no public status feed (its admin center needs a sign in), so it is not listed. Azure and Cloudflare are read hourly by our job because their feeds cannot be read directly from a browser.</p>';
+    function snap() { return fetch("https://raw.githubusercontent.com/areeebs/kryptik/live/status.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("data/threatmap.json", { cache: "no-cache" }).then(function (r) { return r.json(); }); }).then(function (j) { SNAP = j.status || SNAP; paint(); }).catch(function () { }); }
+    snap(); var st2 = setInterval(function () { if (!document.getElementById("o-grid")) { clearInterval(st2); return; } snap(); }, 60000);
     paint();
     view.oninput = function (e) { if (e.target.id === "o-q") { q = e.target.value; paint(); } };
-    view.onchange = function (e) { if (e.target.id === "o-g") { GRP = e.target.value; paint(); } };
-    view.onclick = function (e) { var f = e.target.closest("[data-f]"); if (f) { FILT = f.dataset.f; paint(); return; } var c = e.target.closest("[data-o]"); if (c) { var s = ALL.filter(function (x) { return x.id === c.dataset.o; })[0]; if (s) drawer(s, ctx.drawer); } };
+    view.onchange = function (e) { if (e.target.id === "o-g") { GRP = e.target.value.replace(/ \(\d+\)$/, ""); paint(); } };
+    view.onclick = function (e) { var f = e.target.closest("[data-f]"); if (e.target.closest("[data-all]")) { SHOWALL = true; paint(); return; } if (f) { FILT = f.dataset.f; paint(); return; } var c = e.target.closest("[data-o]"); if (c) { var s = ALL.filter(function (x) { return x.id === c.dataset.o; })[0]; if (s) drawer(s, ctx.drawer); } };
     view.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { var c = e.target.closest("[data-o]"); if (c) { e.preventDefault(); c.click(); } } };
     fetchAll();
     timer = setInterval(function () { if (document.hidden) return; var l = live(); rr = (rr + 1) % l.length; fetchOne(l[rr]).then(function () { paintOne(l[rr]); }); }, 1000);
     tick = setInterval(function () {
       var el = document.getElementById("o-ago"); if (!el) { clearInterval(timer); clearInterval(tick); return; }
-      el.textContent = last ? "Live. The newest check finished " + Math.max(0, Math.round((Date.now() - last) / 1000)) + " s ago." : "Checking now.";
-      [].forEach.call(document.querySelectorAll(".ot-t"), function (x) { var at = +x.getAttribute("data-at"); if (at && !x.getAttribute("data-snap")) x.textContent = Math.max(0, Math.round((Date.now() - at) / 1000)) + " s ago"; });
+      el.textContent = last ? "Live." : "Checking now.";
     }, 1000);
   }
   G.Outages = { render: render };

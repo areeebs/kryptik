@@ -943,3 +943,9 @@ html[dir=rtl] body.mini .collapse{transform:scaleX(-1) rotate(180deg)}
 .ot-n{font:700 17px var(--disp);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ot-s{font-size:13px;color:var(--dim)}.ot-t{font:500 11.5px 'JetBrains Mono',ui-monospace,monospace;color:var(--mute)}
 .od{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7a6a70;margin-right:8px}.od.ok{background:#3ddc97}.od.warn{background:#ffb347}.od.bad{background:#ff2e3f}
 .osum{display:inline-flex;gap:8px;align-items:center;margin-left:auto}
+
+/* detail panels open as a centred popup, not a side sheet */
+.drawer .sheet{position:absolute;left:50%;top:50%;right:auto;bottom:auto;width:min(840px,calc(100% - 32px));max-height:88vh;transform:translate(-50%,-50%);border:1px solid var(--line2);border-top:2px solid var(--y);border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.7);animation:popin .22s ease}
+@keyframes popin{from{opacity:0;transform:translate(-50%,-47%)}}
+
+.osum{flex-wrap:wrap;max-width:100%}@media(max-width:700px){.osum{margin-left:0;width:100%}.osum .pill{flex:0 0 auto}.filters #o-g{max-width:100%}}

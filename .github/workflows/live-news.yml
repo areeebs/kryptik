@@ -30,10 +30,12 @@ jobs:
           for i in 1 2 3; do
             python pipeline/live_news.py || echo "round $i failed, keeping the last file"
             python pipeline/live_alerts.py || echo "alerts round $i failed, keeping the last file"
+            python pipeline/live_status.py || echo "status round $i failed, keeping the last file"
             if [ -f live/news.json ]; then
               rm -rf /tmp/live && mkdir /tmp/live
               cp live/news.json /tmp/live/news.json
               if [ -f live/alerts.json ]; then cp live/alerts.json /tmp/live/alerts.json; fi
+              if [ -f live/status.json ]; then cp live/status.json /tmp/live/status.json; fi
               (cd /tmp/live && git init -q -b live && git config user.name "kryptik[bot]" && git config user.email "kryptik@users.noreply.github.com" && git add -A && git commit -q -m "Live news $(date -u +%Y-%m-%dT%H:%MZ)" && git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live)
             fi
             if [ "$i" -lt 3 ]; then sleep 60; fi
