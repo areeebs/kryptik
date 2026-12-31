@@ -443,23 +443,21 @@
     var u = U();
     body.innerHTML = '<div class="card"><form id="pf" autocomplete="off"><div class="pgrid">' +
       '<label class="sr" for="pn">Full name</label><input id="pn" placeholder="Full name">' +
-      '<label class="sr" for="pu">Username</label><input id="pu" placeholder="Username, like johndoe">' +
-      '<label class="sr" for="pe">Email</label><input id="pe" placeholder="Email address">' +
       '<label class="sr" for="pp">Phone</label><input id="pp" placeholder="Phone with + and country code">' +
       '<label class="sr" for="pco">Country</label><select id="pco">' + countryOptions() + '</select>' +
       '<label class="sr" for="pci">City</label><input id="pci" placeholder="City (optional)"></div>' +
       '<div style="margin-top:12px"><button class="btn pri" type="submit">Find this person</button></div></form>' +
-      '<p class="muted">Fill in whatever you know, even just one box. The more you give, the narrower the results. A country or city makes the searches local. Real found or not found answers are given where a site allows it. Everything else is a ready search that opens in a new tab when you click it. Only look up people you have a right to look up.</p></div>';
+      '<p class="muted">Fill in whatever you know, even just a name. The more you give, the narrower the results. A country or city makes the searches local. Each result is a ready search that opens in a new tab when you click it. Only look up people you have a right to look up.</p><p class="muted">Know a username or an email address instead? Use <a href="#/osint/username">Username search</a> or the <a href="#/osint/email">Email checker</a>.</p></div>';
     var CATS = ["All", "Professional", "Social", "Code", "Video", "Messaging", "Web"], cat = "All";
     function go() {
-      var nm = body.querySelector("#pn").value.trim().replace(/\s+/g, " "), un = body.querySelector("#pu").value.trim().replace(/^@/, ""), em = body.querySelector("#pe").value.trim().toLowerCase(),
+      var nm = body.querySelector("#pn").value.trim().replace(/\s+/g, " "), un = "", em = "",
         phRaw = body.querySelector("#pp").value.trim(), city = body.querySelector("#pci").value.trim(), country = body.querySelector("#pco").value;
       var digits = phRaw.replace(/\D/g, ""), phOk = phRaw && (phRaw.charAt(0) === "+" || phRaw.slice(0, 2) === "00") && digits.length >= 8 && digits.length <= 15;
       if (phRaw.slice(0, 2) === "00") digits = digits.slice(2);
       var pc = phOk ? G.Osint2.phoneCountry(digits) : null;
       if (!country && pc) { var guess = COUNTRIES.filter(function (c) { return pc.country.indexOf(c) === 0; })[0]; if (guess) { country = guess; body.querySelector("#pco").value = guess; } }
       var emOk = /^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(em), unOk = un && validUser(un);
-      if (!nm && !un && !em && !phRaw) return out.innerHTML = u.card("Person", '<div class="empty">Fill in at least one box: a name, a username, an email or a phone number.</div>');
+      if (!nm && !un && !em && !phRaw) return out.innerHTML = u.card("Person", '<div class="empty">Fill in at least one box: a name or a phone number.</div>');
       var problems = []; if (un && !unOk) problems.push("The username needs 2 to 40 letters, numbers, dots, dashes or underscores."); if (em && !emOk) problems.push("That email address does not look right."); if (phRaw && !phOk) problems.push("Start the phone number with + and the country code, such as +94 for Sri Lanka.");
       var q = encodeURIComponent, g = function (t) { return "https://www.google.com/search?q=" + q(t); }, where = [city, country].filter(Boolean).join(" ");
       var lines = [nm && "name " + nm, unOk && "username @" + un, emOk && "email " + em, phOk && "phone +" + digits, where && "place " + where].filter(Boolean);
@@ -482,7 +480,7 @@
         ];
         groups.forEach(function (g1) { html += '<div class="card mt" data-cat="' + g1[0] + '"><header><h2>' + esc(g1[0] === "Web" ? "The wider web" : g1[0] === "Code" ? "Code sites" : g1[0] === "Social" ? "Social media" : g1[0] === "Video" ? "Video and creators" : g1[0]) + '</h2><span class="muted">searches for ' + esc(nm + (where ? ", " + where : "")) + "</span></header>" + g1[1].map(function (l) { return '<div class="rule"><b>' + esc(l[0]) + '</b><a class="btn" href="' + esc(window.safeUrl(l[1])) + '" target="_blank" rel="noopener noreferrer">Open</a></div>'; }).join("") + "</div>"; });
       }
-      html += regionCard(country, unOk ? un : "", nm) + '<div class="card mt" data-keep="1"><header><h2>What to do next</h2></header><p class="muted" style="margin:0">If a search shows a likely profile, copy its username from the address and put it in the Username box above. Names you find can be searched again with a city to narrow them down.</p></div></div>';
+      html += regionCard(country, unOk ? un : "", nm) + '<div class="card mt" data-keep="1"><header><h2>What to do next</h2></header><p class="muted" style="margin:0">If a search shows a likely profile, copy its username from the address and check it in <a href="#/osint/username">Username search</a>. Names you find can be searched again with a city to narrow them down.</p></div></div>';
       out.innerHTML = html;
       if (unOk) runLive(out.querySelector("#p-live"), encodeURIComponent(un));
       if (emOk) G.Osint2.publicTraces(em, out.querySelector("#p-mail"));
@@ -494,7 +492,7 @@
       drawCats();
     }
     body.querySelector("#pf").onsubmit = function (e) { e.preventDefault(); go(); };
-    if (pre) { var pv = decodeURIComponent(pre); if (/^[^\s@]+@/.test(pv)) body.querySelector("#pe").value = pv; else if (/^\+?\d[\d\s]{6,}$/.test(pv)) body.querySelector("#pp").value = pv; else body.querySelector("#pn").value = pv; go(); }
+    if (pre) { var pv = decodeURIComponent(pre); if (/^[^\s@]+@/.test(pv)) { location.replace("#/osint/email/" + encodeURIComponent(pv)); return; } else if (/^\+?\d[\d\s]{6,}$/.test(pv)) body.querySelector("#pp").value = pv; else body.querySelector("#pn").value = pv; go(); }
   };
 
   /* Find a company or brand: ready searches and quick checks from a name or a website. */

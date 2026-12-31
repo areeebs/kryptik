@@ -65,7 +65,7 @@
     var O = G.Osint, host = document.getElementById("nav3"); if (!O || !host || host.getAttribute("data-built")) return;
     var order = ["network", "domains", "people", "files", "breach", "brand", "research", "search"], html = "";
     order.forEach(function (g) {
-      var list = O.tools.filter(function (t) { return t[2] === g; }), nm = cap(O.groupNames[g] || g);
+      var list = O.tools.filter(function (t) { return t[2] === g && !t[3]; }), nm = cap(O.groupNames[g] || g);
       html += '<details data-g="' + g + '"><summary title="' + nm + '"><i class="gi">' + (GI[g] || "•") + '</i><span class="gl">' + nm + "</span></summary>";
       list.forEach(function (t) { html += '<a href="#/osint/' + t[0] + '" data-tool="' + t[0] + '">' + t[1] + "</a>"; });
       html += "</details>";
@@ -91,7 +91,7 @@
     if (G.Settings) Settings.apply();
     var lg = document.getElementById("leavedark"); if (lg) lg.hidden = !want;
     if (want) {
-      fx(["> entering dark mode", "> loading the OSINT toolkit", "> " + (window.Osint && Osint.tools ? Osint.tools.length : 32) + " tools online", "> welcome, operator"], 1500);
+      fx(["> entering dark mode", "> loading the OSINT toolkit", "> " + (window.Osint && Osint.tools ? Osint.tools.filter(function (t) { return !t[3]; }).length : 32) + " tools online", "> welcome, operator"], 1500);
       buildNav(); startRain();
     } else {
       fx(["> leaving dark mode", "> clearing the trail", "> back to the surface"], 1200, true);
