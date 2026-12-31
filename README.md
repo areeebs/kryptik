@@ -192,6 +192,9 @@ It is a **static website**: no server, no database, no account to make and nothi
 **ATT&CK matrix**
 <img src="docs/assets/screenshots/attack-matrix.jpg" alt="ATT&CK matrix"/>
 
+**Outages:** live status of 39 services, read from each provider's own feed
+<img src="docs/assets/screenshots/outages.jpg" alt="Outages"/>
+
 **Forecast and risk:** an early warning, not a prediction. Verified CISA and FIRST numbers, a forecast of exploited vulnerabilities with its error shown, and which groups to watch first
 <img src="docs/assets/screenshots/forecast-risk.jpg" alt="Forecast and risk"/>
 
