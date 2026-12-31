@@ -148,10 +148,10 @@
       var q = st.rq.toLowerCase().trim();
       var l = scored.filter(function (s) { var a = s.a; return (!q || (a.name + " " + (a.aliases || []).join(" ")).toLowerCase().indexOf(q) >= 0) && (!st.ro || a.origin === st.ro) && (!st.ri || (a.industries || []).some(function (x) { return x[0] === st.ri; })); });
       var show = l.slice(0, st.rn);
-      return '<p class="muted" style="margin:0 0 8px">' + l.length + " of " + scored.length + " groups</p>" + (show.length ? show.map(function (s, i) {
+      return '<p class="muted" style="margin:0 0 8px">' + l.length + " of " + scored.length + " groups</p>" + (show.length ? '<div class="grid g3">' + show.map(function (s, i) {
         var bar = s.f.map(function (v, k) { return '<span title="' + RN[k] + " " + v + " of " + [3.5, 3.5, 3][k] + '" style="display:inline-block;height:100%;width:' + (v / 10 * 100) + "%;background:" + RC[k] + '"></span>'; }).join("");
-        return '<a class="rule" href="#/actors/' + esc(s.a.id) + '" style="text-decoration:none;color:inherit"><span class="mono" style="width:26px;color:var(--mute)">' + (i + 1) + '</span><b style="min-width:150px">' + esc(s.a.name) + '</b><span style="flex:1;min-width:160px;height:12px;background:rgba(255,255,255,.06);display:flex">' + bar + '</span><b style="width:44px;text-align:right">' + s.total.toFixed(1) + '</b><span class="muted" style="flex:1 1 100%;order:9;font-weight:400;font-size:13px;margin-left:26px">' + esc(s.a.origin || "Unknown origin") + ". " + esc(s.why.join(". ")) + ".</span></a>";
-      }).join("") : '<div class="empty">No group matches those filters.</div>') + (l.length > st.rn ? '<button class="btn" data-more type="button" style="margin-top:10px">Show 15 more</button>' : "");
+        return '<a class="actor" href="#/actors/' + esc(s.a.id) + '" data-from="risk"><h3>' + (i + 1) + ". " + esc(s.a.name) + '</h3><div class="al">' + esc(s.a.origin || "Unknown origin") + '</div><div style="display:flex;align-items:center;gap:10px"><span style="flex:1;height:12px;background:rgba(255,255,255,.06);display:flex">' + bar + '</span><b style="font-size:20px">' + s.total.toFixed(1) + "</b></div><p>" + esc(s.why.join(". ")) + ".</p></a>";
+      }).join("") + "</div>" : '<div class="empty">No group matches those filters.</div>') + (l.length > st.rn ? '<button class="btn" data-more type="button" style="margin-top:10px">Show 15 more</button>' : "");
     }
     function riskCard() {
       var origins = {}, inds = {}; scored.forEach(function (s) { if (s.a.origin) origins[s.a.origin] = 1; (s.a.industries || []).forEach(function (x) { inds[x[0]] = (inds[x[0]] || 0) + 1; }); });
@@ -189,9 +189,14 @@
       return s + '<text x="' + cx + '" y="' + (cy - 38) + '" text-anchor="middle" fill="#fff" font-size="44" font-weight="800">' + p.tot + "</text></svg>";
     }
     function pressureCard() {
-      var p = pressure();
-      return '<div class="card"><header><h2>Threat pressure today</h2><span class="muted">our own index, 0 to 100</span></header><div class="det"><div style="text-align:center;flex:0 0 auto">' + gauge(p) + '<div style="font:800 22px var(--disp);letter-spacing:.1em;text-transform:uppercase">' + p.lab + "</div></div><div style=\"flex:1;min-width:260px\">" +
-        p.comps.map(function (c) { return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><b>' + c[0] + '</b><span class="muted">' + Math.round(c[1]) + '</span></div><div style="height:8px;background:rgba(255,255,255,.07)"><div style="height:100%;width:' + c[1] + '%;background:#ff2e3f"></div></div><div class="muted" style="font-size:13px;margin-top:3px">' + esc(c[2]) + "</div></div>"; }).join("") + '<p class="muted">Pressure is the average of three signals: how fast CISA is adding exploited bugs against the usual pace, how many of them are tied to ransomware, and how busy the news is. It describes the world today, not your own network. It is recalculated whenever new data arrives, a few minutes for news and every hour for exploited vulnerabilities, so it moves through the day.</p></div></div></div>';
+      var kev = D.kev.filter(function (k) { return k.days != null; }), a7 = kev.filter(function (k) { return k.days <= 7; }).length, a30 = kev.filter(function (k) { return k.days <= 30; }), y = kev.filter(function (k) { return k.days <= 365; }).length / 12;
+      var rs = a30.filter(function (k) { return k.ransom; }).length, hot = a30.slice().sort(function (p, q) { return (q.epss || 0) - (p.epss || 0); })[0], adv = news.filter(function (n) { return n.s === "cisa" && now - Date.parse(n.d) < 7 * 864e5; }).length;
+      function tile(v, l, sub) { return '<div style="border:1px solid var(--line2);padding:12px 14px;background:rgba(16,7,11,.7)"><div style="font:800 30px var(--disp)">' + v + '</div><div><b>' + l + '</b></div><div class="muted" style="font-size:13px;margin-top:3px">' + sub + "</div></div>"; }
+      return '<div class="card"><header><h2>Verified signals today</h2><span class="muted">straight from CISA and FIRST, no KRYPTIK score</span></header><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:6px">' +
+        tile(a7, "exploited flaws added in 7 days", "CISA Known Exploited Vulnerabilities. The 12 month average is " + y.toFixed(1) + " a month.") +
+        tile(a30.length, "added in 30 days", rs + " of them have known ransomware use, as CISA records it.") +
+        tile(hot ? esc(hot.id) : "none", "most likely to be exploited next", hot ? "FIRST EPSS probability " + Math.round((hot.epss || 0) * 1000) / 10 + " percent, " + esc(hot.vendor + " " + hot.product) : "No recent additions") +
+        tile(adv, "CISA advisories in 7 days", "Published by CISA and read from its own feed.") + '</div><p class="muted" style="margin:10px 0 0;font-size:13px">Sources: <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV catalog</a> and <a href="https://www.first.org/epss" target="_blank" rel="noopener noreferrer">FIRST EPSS</a>. Updated every hour.</p></div>';
     }
 
     /* Adversary map: groups sorted into four boxes by how active and how capable they are. Names stay readable. */
@@ -251,6 +256,7 @@
     function redrawFocus() { document.getElementById("rk-heat").innerHTML = heatCard(); document.getElementById("rk-focus").innerHTML = focusCard(); }
     ctx.view.onclick = function (e) {
       var b = e.target.closest("[data-h]"); if (b) { st.h = +b.getAttribute("data-h"); st.sel = null; document.getElementById("fc").innerHTML = forecastCard(); return; }
+      var fr = e.target.closest("[data-from]"); if (fr) { try { sessionStorage.setItem("kryptik_from", "risk"); } catch (x) { } }
       var m = e.target.closest("[data-mi]"); if (m) { st.sel = +m.getAttribute("data-mi"); document.getElementById("fc-detail").innerHTML = monthDetail(); return; }
       var p = e.target.closest("[data-pick]"); if (p) { var k = p.getAttribute("data-pick") === "co" ? "co" : "in", v = p.getAttribute("data-v"); st[k] = st[k] === v ? "" : v; redrawFocus(); return; }
       if (e.target.closest("[data-more]")) { st.rn += 15; document.getElementById("rk-list").innerHTML = riskRows(); }

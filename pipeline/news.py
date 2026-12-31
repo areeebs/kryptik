@@ -13,6 +13,7 @@ import html
 import re
 import urllib.request
 import xml.etree.ElementTree as ET
+import geo
 
 UA = "Mozilla/5.0 (compatible; kryptik-feed/1.0; +https://github.com/areeebs/kryptik)"
 MS = "https://www.microsoft.com/en-us/security/blog"
@@ -210,6 +211,10 @@ _IN = {k: re.compile(v, re.I) for k, v in INDUSTRIES.items()}
 
 def tag_geo_sector(text):
     co = [k for k, r in _CO.items() if r.search(text)]
+    for iso in geo.geo_names(text) + geo.geo_extra(text):  # every country, not only the first few hundred stories' worth
+        name = geo.ISO2NAME.get(iso)
+        if name and name not in co:
+            co.append(name)
     ind = [k for k, r in _IN.items() if r.search(text)]
     return co[:4], ind[:3]
 
@@ -252,7 +257,7 @@ def collect(actors, now=None, sources=None, max_age_days=None, per_source=None, 
                     "id": hashlib.sha1(key.encode()).hexdigest()[:10], "s": src["id"],
                     "t": clean_text(p["title"], 200), "u": p["link"],
                     "d": p["date"].replace(microsecond=0).isoformat(),
-                    "x": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 210)), "xl": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 650)), "c": cves, "a": actors_found[:3], "co": tag_geo_sector(p["title"] + ". " + p["summary"])[0], "in": tag_geo_sector(p["title"] + ". " + p["summary"])[1],
+                    "x": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 480)), "xl": ("" if clean_text(p["summary"], 210) in ("Comments", "Article URL") else clean_text(p["summary"], 650)), "c": cves, "a": actors_found[:3], "co": tag_geo_sector(p["title"] + ". " + p["summary"])[0], "in": tag_geo_sector(p["title"] + ". " + p["summary"])[1],
                 })
                 kept += 1
             entry.update(ok=True, count=kept)

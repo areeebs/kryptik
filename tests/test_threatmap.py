@@ -63,6 +63,44 @@ class Dedupe(unittest.TestCase):
         self.assertEqual(list(out.values())[0]["al"], ["News A"])
 
 
+class Geo(unittest.TestCase):
+    def test_adjective_gives_country(self):
+        self.assertEqual(tm.geo_extra("Indian bank hit by cyberattack"), ["IN"])
+        self.assertEqual(tm.geo_extra("UK retailer confirms breach"), ["GB"])
+
+    def test_two_countries_or_none_gives_nothing(self):
+        self.assertEqual(tm.geo_extra("Chinese hackers target Indian bank"), [])
+        self.assertEqual(tm.geo_extra("Hackers hit a bank"), [])
+
+    def test_violence_is_not_cyber(self):
+        item = {"t": "Two guards hacked to death in attack", "u": "https://x.example/a", "d": "2026-12-30T00:00:00", "s": "gn", "sn": "X", "g": "News"}
+        self.assertIsNone(tm.classify(item, {}, {}))
+
+
+class Filters(unittest.TestCase):
+    def item(self, title, x=""):
+        return {"t": title, "u": "https://x.example/a", "d": "2026-12-30T00:00:00", "s": "bn", "sn": "x.example", "g": "News", "x": x}
+
+    def test_policy_and_advice_are_dropped(self):
+        self.assertIsNone(tm.classify(self.item("Government reveals new cyber rules for banks after attack fears"), {}, {}))
+        self.assertIsNone(tm.classify(self.item("How to protect your business from ransomware: 10 tips"), {}, {}))
+
+    def test_real_incidents_kept_with_kinds(self):
+        r = tm.classify(self.item("Bank of Valletta data breach hits customers"), {}, {})
+        self.assertIsNotNone(r)
+        self.assertIn("breach", r["k"])
+        o = tm.classify(self.item("AWS outage takes down services across Europe"), {}, {})
+        self.assertIn("outage", o["k"])
+
+    def test_two_part_label(self):
+        r = tm.classify(self.item("BOAD confirms ransomware attack", "LockBit claimed to have taken 257 GB. BOAD has not confirmed the claim."), {}, {})
+        self.assertIn("claim is unverified", r["st"][1])
+
+    def test_article_country_needs_a_clear_winner(self):
+        self.assertEqual(tm.country_from_article("Sri Lanka's bank said. Across Sri Lanka many. Also India once."), "LK")
+        self.assertEqual(tm.country_from_article("India and Pakistan and China were named once each."), "")
+
+
 class History(unittest.TestCase):
     def test_old_reports_are_dropped_and_new_replace_same_id(self):
         now = dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc)

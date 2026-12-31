@@ -168,7 +168,7 @@
       root.querySelector("#bz-ft").onclick = function () { root.querySelector("#bz-side").classList.toggle("open"); };
       view.onclick = function (e) {
         var b = e.target.closest("button"); if (!b) return;
-        if (b.dataset.open !== undefined) { var art = b.closest("article"), old = art.querySelector(".bz-d"); if (old) { old.remove(); b.setAttribute("aria-expanded", "false"); } else { art.insertAdjacentHTML("beforeend", detail(R[+b.dataset.open])); b.setAttribute("aria-expanded", "true"); } return; }
+        if (b.dataset.open !== undefined) { var rr = R[+b.dataset.open]; if (ctx.drawer) { ctx.drawer('<h2>' + esc(rr.t) + '</h2><p>' + badge(rr) + '</p>' + detail(rr)); } else { var art = b.closest("article"), old = art.querySelector(".bz-d"); if (old) { old.remove(); b.setAttribute("aria-expanded", "false"); } else { art.insertAdjacentHTML("beforeend", detail(rr)); b.setAttribute("aria-expanded", "true"); } } return; }
         if (b.dataset.ex) { st.q = b.dataset.ex; qEl.value = st.q; st.n = 25; draw(); return; }
         if (b.dataset.more) { st.more[b.dataset.more] = !st.more[b.dataset.more]; draw(); return; }
         if (b.id === "bz-sm") { st.n += 25; draw(); return; }

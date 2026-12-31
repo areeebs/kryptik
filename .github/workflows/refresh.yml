@@ -41,6 +41,7 @@ jobs:
           git show origin/data:threatmap_history.json > data/threatmap_history.json 2>/dev/null || echo '{}' > data/threatmap_history.json
           git show origin/data:threatmap_ransom.json > data/threatmap_ransom.json 2>/dev/null || echo '{}' > data/threatmap_ransom.json
           git show origin/data:threatmap_radar.json > data/threatmap_radar.json 2>/dev/null || echo '{}' > data/threatmap_radar.json
+          git show origin/data:threatmap_articles.json > data/threatmap_articles.json 2>/dev/null || echo '{}' > data/threatmap_articles.json
           git show origin/data:threatmap_backfill.json > data/threatmap_backfill.json 2>/dev/null || rm -f data/threatmap_backfill.json
 
       - name: Pull feeds and build data
@@ -72,12 +73,13 @@ jobs:
           cp data/threatmap_history.json /tmp/hist/threatmap_history.json
           cp data/threatmap_ransom.json /tmp/hist/threatmap_ransom.json
           cp data/threatmap_radar.json /tmp/hist/threatmap_radar.json
+          cp data/threatmap_articles.json /tmp/hist/threatmap_articles.json
           if [ -f data/threatmap_backfill.json ]; then cp data/threatmap_backfill.json /tmp/hist/threatmap_backfill.json; fi
           cd /tmp/hist
           git init -q -b data
           git config user.name "kryptik[bot]"
           git config user.email "kryptik@users.noreply.github.com"
-          git add history.json state.json threatmap_history.json threatmap_ransom.json threatmap_radar.json
+          git add history.json state.json threatmap_history.json threatmap_ransom.json threatmap_radar.json threatmap_articles.json
           if [ -f threatmap_backfill.json ]; then git add threatmap_backfill.json; fi
           git commit -q -m "Indicator history $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data

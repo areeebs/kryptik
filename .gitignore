@@ -15,3 +15,4 @@ data/threatmap_ransom.json
 .local/
 data/threatmap_backfill.json
 data/threatmap_radar.json
+data/threatmap_articles.json

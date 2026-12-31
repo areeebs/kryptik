@@ -224,7 +224,8 @@
     view.innerHTML = ""; view.classList.remove("fade"); void view.offsetWidth; view.classList.add("fade");
     view.onclick = view.onchange = view.oninput = view.onmousemove = view.ondragover = view.ondragleave = view.ondrop = null; // a page never inherits the last page's handlers
     fn(arg); window.scrollTo(0, 0);
-    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", breaches: "Breached companies", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", map: "Live threat map", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method", health: "Data health" }[v] || "Live threat intelligence");
+    if (arg && v !== "feed" && v !== "osint") { var bb = document.createElement("button"); bb.type = "button"; bb.className = "backbtn"; bb.innerHTML = "&larr; Back"; bb.onclick = function () { if (history.length > 1) history.back(); else location.hash = "#/" + v; }; view.insertBefore(bb, view.firstChild); }
+    document.title = "KRYPTIK | " + ({ overview: "Overview", feed: "Threat feed", actors: "Threat actors", breaches: "Breached companies", vulns: "Vulnerabilities", iocs: "Indicators", matrix: "ATT&CK matrix", hunts: "Hunt library", coverage: "My coverage", lookup: "Lookup", rules: "Detection rules", risk: "Forecast and risk", map: "Live threat map", outages: "Outages", osint: "OSINT", myfeed: "My feed", integrate: "Integrations", about: "Sources and method", health: "Data health" }[v] || "Live threat intelligence");
   }
   /* Collapsed menu: the icons alone say little, so hovering or focusing one names it. */
   (function () {
@@ -264,12 +265,27 @@
     if (ta) lede.push(esc(ta.name) + " is the most discussed actor in the last two weeks.");
     if (tc) lede.push(esc(tc.id) + (tc.name ? " (" + esc(tc.name) + ")" : "") + " is the most mentioned CVE" + (tc.kev ? " and is on the CISA exploited list." : "."));
     lede.push(fmt(ransom30) + " of the " + fmt(fresh30.length) + " vulnerabilities added in 30 days are tied to ransomware.");
+    var facts = [lede.join(" ")];
+    (function () {
+      function topOf(list, key, days) { var c = {}; list.filter(function (n) { return now - new Date(n.d) < days * 864e5; }).forEach(function (n) { (n[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); var k = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0]; return k ? [k, c[k]] : null; }
+      var ac = topOf(items, "a", 1) || topOf(items, "a", 3), cv = topOf(items, "c", 1) || topOf(items, "c", 3), co = topOf(items, "co", 7), ind = topOf(items, "in", 3);
+      if (ac && IDX.actor[ac[0]]) facts.push(esc(IDX.actor[ac[0]].name) + " appears in " + ac[1] + (ac[1] === 1 ? " story" : " stories") + " over the last day or two.");
+      if (cv) facts.push(esc(cv[0]) + " is the most mentioned CVE in the newest stories (" + cv[1] + " mentions)" + (IDX.kev[cv[0]] ? ", and CISA lists it as exploited." : "."));
+      var nk = D.kev.filter(function (k) { return k.days != null; }).sort(function (a, b) { return a.days - b.days; })[0];
+      if (nk) facts.push("The newest entry on CISA's exploited list is " + esc(nk.id) + " (" + esc(nk.vendor + " " + nk.product) + "), added " + (nk.days === 0 ? "today" : nk.days + (nk.days === 1 ? " day" : " days") + " ago") + ".");
+      if (co) facts.push(esc(co[0]) + " is named in the most stories this week (" + co[1] + ").");
+      if (ind) facts.push(esc(ind[0]) + " is the industry most named in stories over the last three days.");
+      facts.push(fmt(n24) + (n24 === 1 ? " story was" : " stories were") + " published in the last 24 hours across " + ((s.news_sources || []).filter(function (x) { return x.ok; }).length || "our") + " sources.");
+    })();
     var date = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
     var blips = [];
     items.slice(0, 40).forEach(function (n, i) { var h = hash(n.id); blips.push({ a: h * 6.283, r: Math.min(1, .3 * hash(n.id + "r") + .7 * (now - new Date(n.d)) / (7 * 864e5)), color: GCOL[(IDX.src[n.s] || {}).group] || "#ff2e3f", tip: n.t + " (" + ((IDX.src[n.s] || {}).name || n.s) + ")", n: n }); });
     D.kev.filter(function (k) { return k.days != null && k.days <= 14; }).slice(0, 36).forEach(function (k) { blips.push({ a: hash(k.id) * 6.283, r: Math.min(1, .3 * hash(k.id + "r") + .7 * k.days / 14), color: k.ransom ? "#ff2e3f" : "#ff7ab6", tip: k.id + ": " + (k.name || k.vendor) + " (exploited, added " + k.added + ")", k: k }); });
 
+    if (window.__ledeT) clearInterval(window.__ledeT);
+    var li = Math.floor(Date.now() / 6e4) % facts.length;
+    window.__ledeT = setInterval(function () { var el = document.getElementById("lede"); if (!el) { clearInterval(window.__ledeT); return; } li = (li + 1) % facts.length; el.style.opacity = 0; setTimeout(function () { el.innerHTML = facts[li]; el.style.opacity = 1; }, 350); }, 9000);
     var spark = (s.kev_by_month || []).map(function (m) { return m[1]; });
     var npd = (s.news_per_day || []).map(function (m) { return m[1]; });
     var cov = Math.round(100 * s.counts.techniques_with_hunt / s.counts.techniques);
@@ -278,7 +294,7 @@
     view.innerHTML =
       '<section class="hero"><div>' +
       "<h1><em>" + fmt(fresh7) + "</em> newly exploited " + (fresh7 === 1 ? "vulnerability" : "vulnerabilities") + " this week, and " + fmt(n24) + " stories in the last day.</h1>" +
-      '<p class="lede">' + lede.join(" ") + '</p><div class="row"><a class="btn pri" href="#/feed">Open the threat feed</a><a class="btn" href="#/vulns">See what to patch first</a><a class="btn" href="#/actors">Browse threat actors</a></div><div class="ticker" id="ticker"></div></div>' +
+      '<p class="lede" id="lede">' + facts[Math.floor(Date.now() / 6e4) % facts.length] + '</p><div class="row"><a class="btn pri" href="#/feed">Open the threat feed</a><a class="btn" href="#/vulns">See what to patch first</a><a class="btn" href="#/actors">Browse threat actors</a></div><div class="ticker" id="ticker"></div></div>' +
       '<div class="radar-wrap"><canvas id="radar" aria-label="Radar of the newest stories and exploited vulnerabilities. Click a dot to open it."></canvas><div class="radar-cap">Last 7 days. Closer to the centre is newer. Click a dot to open it.</div></div></section>' +
 
       '<div class="kpis">' +
@@ -343,46 +359,116 @@
   function wlSet(a) { try { localStorage.setItem("kryptik_names", JSON.stringify(a.slice(0, 30))); } catch (e) { } }
   function wlHit(text, terms) { var t = String(text || "").toLowerCase(); for (var i = 0; i < terms.length; i++) if (t.indexOf(terms[i].toLowerCase()) >= 0) return terms[i]; return ""; }
   function wlStory(n, terms) { return wlHit((n.t || "") + " " + (n.x || "") + " " + (n.c || []).join(" ") + " " + (n.a || []).join(" "), terms); }
-  function watchCard() {
-    var terms = wlGet();
-    var m = terms.length ? ((D.news && D.news.items) || []).filter(function (n) { return wlStory(n, terms); }) : [];
-    return '<div class="card" id="wl"><header><h2>Your watchlist</h2><span class="muted">stays in this browser</span></header>' +
-      '<form class="filters" id="wl-form"><input type="text" id="wl-in" maxlength="40" placeholder="Add a name to watch: an actor, vendor, product or CVE" aria-label="Add a name to watch"><button class="btn" type="submit">Watch</button></form>' +
-      '<div class="tags" id="wl-tags">' + (terms.length ? terms.map(function (t, i) { return '<button class="pill on" type="button" data-rm="' + i + '" title="Stop watching">' + esc(t) + " ×</button>"; }).join("") : '<span class="muted">Nothing yet. Add a name and KRYPTIK tells you when a new story or exploited vulnerability mentions it, even while you read something else.</span>') + "</div>" +
-      (terms.length ? '<p class="muted" style="margin-top:8px">' + m.length + (m.length === 1 ? " story mentions" : " stories mention") + " your list right now.</p>" + m.slice(0, 3).map(function (n) { return '<div class="rule"><b><a href="' + esc(safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a></b><small>' + esc(wlStory(n, terms)) + "</small></div>"; }).join("") : "") + "</div>";
+
+  /* ---------- REPORTED INCIDENTS: the live ledger, kept in the Threat feed so there is one list ---------- */
+  function feedTabs(on) { return '<div class="feedtabs"><a href="#/feed" class="' + (on === "feed" ? "on" : "") + '">Stories</a><a href="#/feed/incidents" class="' + (on === "inc" ? "on" : "") + '">Reported incidents</a></div>'; }
+  var INC_ST = [["all", "All"], ["victim", "Confirmed by the victim"], ["agency", "Published by an agency or regulator"], ["claim", "Claimed, not confirmed"], ["press", "Reported by the press or a security firm"]];
+  function incKey(r) { var t = (r.st && r.st[1]) || ""; if (r.st[0] === "cl") return "claim"; if ((r.k || []).indexOf("filing") >= 0 || /agency|regulator/i.test(t) || r.by === "Governments") return "agency"; if (/confirmed by the victim/i.test(t)) return "victim"; return "press"; }
+  function incAgo(iso) { var t = new Date(iso).getTime(); if (isNaN(t)) return ""; var m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 60 ? Math.max(1, m) + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
+  function incidents() {
+    var st = { s: "all", cc: "", k: "", q: "", n: 40 }, KL = { ransom: "Ransomware", supplier: "Supplier breach", ddos: "Denial of service", skim: "Web skimming", phish: "Phishing", ai: "AI-agent attack", filing: "Breach notice", breach: "Data breach or leak", malware: "Malware", outage: "Outage", hacktivism: "Hacktivism", aisys: "Attack on an AI system", state: "State-linked activity", attack: "Cyber attack" };
+    var cn = function (c) { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(c); } catch (e) { return c; } };
+    view.innerHTML = feedTabs("inc") + '<div class="ph"><h1>Reported incidents</h1><p>Breaches, attacks and outages reported worldwide, newest first. Every one says who reported it, how sure it is, and links to its source. This is what is reported, not everything that happens. <a href="#/map">See them on the map</a>.</p></div><div class="filters mt"><input type="search" id="i-q" placeholder="Filter incidents"><select id="i-cc"><option value="">Any country</option></select><select id="i-k"><option value="">Any kind</option></select></div><div id="i-p" class="pills"></div><div id="i-l"><p class="muted">Loading the incidents.</p></div><button class="btn" id="i-more" style="display:none">Show more</button>';
+    fetch("data/threatmap.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (tm) {
+      var all = (tm.reports || []).slice().sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); }), ccs = {}, ks = {};
+      all.forEach(function (r) { (r.cc || []).forEach(function (c) { ccs[c] = 1; }); (r.k || []).forEach(function (k) { if (KL[k]) ks[k] = 1; }); });
+      $("#i-cc").innerHTML += Object.keys(ccs).sort(function (a, b) { return cn(a).localeCompare(cn(b)); }).map(function (c) { return '<option value="' + c + '">' + esc(cn(c)) + "</option>"; }).join("");
+      $("#i-k").innerHTML += Object.keys(ks).map(function (k) { return '<option value="' + k + '">' + esc(KL[k]) + "</option>"; }).join("");
+      function base() { var q = st.q.toLowerCase(); return all.filter(function (r) { return (!st.cc || (r.cc || []).indexOf(st.cc) >= 0) && (!st.k || (r.k || []).indexOf(st.k) >= 0) && (!q || (r.t + " " + r.s).toLowerCase().indexOf(q) >= 0); }); }
+      function draw() {
+        var b = base(), cnt = { all: b.length, victim: 0, agency: 0, claim: 0, press: 0 }; b.forEach(function (r) { cnt[incKey(r)]++; });
+        var l = st.s === "all" ? b : b.filter(function (r) { return incKey(r) === st.s; });
+        $("#i-p").innerHTML = INC_ST.map(function (s) { return '<button class="pill' + (st.s === s[0] ? " on" : "") + '" data-is="' + s[0] + '">' + s[1] + " " + fmt(cnt[s[0]]) + "</button>"; }).join("");
+        $("#i-l").innerHTML = l.slice(0, st.n).map(function (r) {
+          var k = (r.k || []).filter(function (x) { return KL[x]; })[0], c = (r.cc || [])[0], outs = 1 + (r.al || []).length;
+          return '<a class="inc" href="' + esc(/^https?:/.test(r.u) ? r.u : "#") + '" target="_blank" rel="noopener noreferrer"><span class="t">' + esc(incAgo(r.d)) + '</span><span class="cn">' + esc(c ? cn(c) : (r.rg ? "Region: " + r.rg : "Country not stated")) + '</span><span class="m"><b>' + esc(r.t) + "</b><small>" + esc((k ? KL[k] + " . " : "") + r.ind) + (r.x ? " . " + esc(r.x.slice(0, 160)) : "") + '</small></span><span class="s"><span class="pill ' + (r.st[0] === "cl" ? "amb" : r.st[0] === "ok" ? "grn" : "") + '">' + esc(r.st[1]) + "</span>" + (outs >= 3 ? ' <span class="pill grn">&#10003; ' + outs + " outlets</span>" : "") + '</span><span class="src">' + esc(r.s) + "</span></a>";
+        }).join("") || '<div class="empty">No incidents match. Clear a filter.</div>';
+        $("#i-more").style.display = l.length > st.n ? "" : "none";
+      }
+      draw();
+      $("#i-q").oninput = function () { st.q = this.value; st.n = 40; draw(); };
+      $("#i-cc").onchange = function () { st.cc = this.value; st.n = 40; draw(); };
+      $("#i-k").onchange = function () { st.k = this.value; st.n = 40; draw(); };
+      $("#i-more").onclick = function () { st.n += 40; draw(); };
+      view.onclick = function (e) { var b = e.target.closest("[data-is]"); if (b) { st.s = b.dataset.is; st.n = 40; draw(); } };
+      var m = /cc=([A-Z]{2})/.exec(location.hash); if (m) { st.cc = m[1]; $("#i-cc").value = m[1]; draw(); }
+    }).catch(function () { $("#i-l").innerHTML = '<div class="empty">The incident list could not be loaded.</div>'; });
   }
-  function watchBind() {
-    var f = $("#wl-form"); if (!f) return;
-    f.onsubmit = function (e) { e.preventDefault(); var v = $("#wl-in").value.trim().slice(0, 40), t = wlGet(); if (v && t.map(function (x) { return x.toLowerCase(); }).indexOf(v.toLowerCase()) < 0) { t.push(v); wlSet(t); } var host = $("#wl"); host.outerHTML = watchCard(); watchBind(); };
-    $("#wl-tags").onclick = function (e) { var b = e.target.closest("[data-rm]"); if (!b) return; var t = wlGet(); t.splice(+b.getAttribute("data-rm"), 1); wlSet(t); $("#wl").outerHTML = watchCard(); watchBind(); };
+
+  function dtOk(n, dt) {
+    if (dt === "all") return true;
+    var t = new Date(n.d).getTime(), d0 = new Date(), day = 864e5; d0.setHours(0, 0, 0, 0); d0 = d0.getTime();
+    return dt === "0" ? t >= d0 : dt === "1" ? t >= d0 - day && t < d0 : dt === "2" ? t >= d0 - 2 * day && t < d0 - day : t >= Date.now() - 7 * day;
   }
+  function fcard(n) {
+    var m = IDX.src[n.s] || {}, chips = [(n.co || [])[0], (n["in"] || [])[0], topicsOf(n)[0]].filter(Boolean).map(function (x) { return '<span class="pill">' + esc(x) + "</span>"; }).join("") + n.c.slice(0, 2).map(function (c) { return '<span class="pill red">' + esc(c) + "</span>"; }).join("");
+    return '<div class="actor fcard" role="button" tabindex="0" data-fn="' + esc(n.id) + '"><div class="fm">' + srcBadge(n.s) + '<span class="fsrc">' + esc(m.name || n.s) + "</span></div><h3>" + esc(n.t) + "</h3>" + (n.x ? "<p>" + esc(n.x) + "</p>" : "") + '<div class="tags">' + chips + '</div><div class="ftime" data-ago="' + esc(n.d) + '">' + ago(n.d) + "</div></div>";
+  }
+  var TMC = null;
+  var TOPIC_HELP = {
+    "Vulnerabilities": ["A flaw in software that attackers can use. The risk is highest when it is already being exploited or is reachable from the internet.", "Check whether you run the affected product and version. Apply the vendor's fix or mitigation, put the service behind a VPN or allow list if you cannot patch, and look in your logs for the exploit pattern."],
+    "Malware": ["Malicious software that steals data, gives attackers remote control, or damages systems.", "Block the file types and sites involved, keep endpoint protection and patches current, and hunt for the indicators named by the researchers. If a machine is infected, isolate it and change the passwords used on it."],
+    "Ransomware": ["Attackers encrypt systems or steal data and demand payment, often threatening to publish what they took.", "Keep offline, tested backups, require multi-factor sign-in on remote access, patch internet-facing systems first, and rehearse who decides what in an incident. Do not pay before getting advice."],
+    "Phishing and fraud": ["Messages, sites or calls that trick people into giving up passwords, money or access.", "Use phishing-resistant sign-in (passkeys or security keys), filter and report suspicious messages, and check for new mailbox rules and unusual sign-ins after a click."],
+    "Data breaches": ["Personal or company data was exposed or stolen. People can then face fraud, phishing and account takeover.", "If you are affected: change reused passwords, turn on multi-factor sign-in, watch bank and email activity, and read the organisation's notice for what was taken. If you run systems: encrypt and limit stored data, and review who can export it."],
+    "State backed attacks": ["Activity linked to a government or its contractors, usually quiet, patient and aimed at secrets, infrastructure or influence.", "Patch exposed devices first, segment critical networks, keep long log history, and compare your logs with the techniques listed for the group."],
+    "Supply chain": ["An attack through a supplier, package or software update that many organisations trust.", "List the suppliers and packages you rely on, pin versions, verify updates, rotate shared keys and secrets, and review recent installs or updates from the named source."]
+  };
+  function feedDrawer(n) {
+    var m = IDX.src[n.s] || {}, srcName = m.name || n.s, topics = topicsOf(n);
+    var chips = [].concat(n.co || [], n["in"] || [], topics).map(function (x) { return '<span class="pill">' + esc(x) + "</span>"; }).join("");
+    var h = "<h2>" + esc(n.t) + '</h2><p class="muted">' + esc(srcName) + " &middot; " + esc(new Date(n.d).toLocaleString()) + " &middot; <span data-ago=\"" + esc(n.d) + '">' + ago(n.d) + '</span></p><div class="tags" style="margin:8px 0">' + chips + "</div>";
+    h += '<div class="mini2">What is happening</div>' + (n.x ? "<p>" + esc(n.x) + "</p>" : '<p class="muted">The feed gave no summary for this story. The headline above is what was reported.</p>');
+    var tp = (topics[0] && TOPIC_HELP[topics[0]]) || ["A security story from " + srcName + ". It did not match one of our topics, so read the full story for what happened and who is affected.", "As a baseline: apply updates quickly, use multi-factor sign-in, keep tested offline backups, and check the vendor or organisation named for its own notice."];
+    if (tp) h += '<div class="mini2">Why it matters</div><p>' + esc(tp[0]) + '</p><div class="mini2">What to do</div><p>' + esc(tp[1]) + '</p><p class="muted" style="font-size:12.5px">General guidance for this kind of story. It is not taken from this report.</p>';
+    n.c.forEach(function (c) {
+      var k = IDX.kev[c];
+      h += '<div class="mini2">' + esc(c) + "</div>" + (k ? "<p><b>" + esc(k.vendor + " " + k.product) + ".</b> " + esc(k.name || "") + ". On CISA's exploited list since " + esc(k.added) + (k.ransom ? ", with known ransomware use" : "") + ".</p><p><b>CISA's required action:</b> " + esc(k.action || "") + '</p><p><a href="#/vulns/' + esc(c) + '">Open the full fix plan and timeline</a></p>' : '<p class="muted">Not on CISA\'s exploited list at the time of the last build.</p><p><a href="#/vulns/' + esc(c) + '">Open the vulnerability page</a></p>');
+    });
+    n.a.forEach(function (a) { var ac = IDX.actor[a]; if (ac) h += '<div class="mini2">' + esc(ac.name) + "</div><p>" + esc(String(ac.desc || "").replace(/^"/, "").slice(0, 380)) + (String(ac.desc || "").length > 380 ? "&hellip;" : "") + '</p><p><a href="#/actors/' + esc(a) + '">Open the full threat report</a></p>'; });
+    var rel = ((D.news && D.news.items) || []).filter(function (x) { return x.id !== n.id && (now0() - new Date(x.d)) < 7 * 864e5 && (x.c.some(function (c) { return n.c.indexOf(c) >= 0; }) || x.a.some(function (a) { return n.a.indexOf(a) >= 0; }) || (topics[0] && (n.co || [])[0] && topicsOf(x)[0] === topics[0] && (x.co || [])[0] === (n.co || [])[0])); }).slice(0, 4);
+    if (rel.length) h += '<div class="mini2">Related stories this week</div><div class="rules">' + rel.map(function (x) { return '<button class="rule" type="button" data-fn="' + esc(x.id) + '" style="text-align:left;width:100%"><b>' + esc(x.t) + '</b><span class="muted">' + esc((IDX.src[x.s] || {}).name || x.s) + " &middot; " + ago(x.d) + "</span></button>"; }).join("") + "</div>";
+    h += '<div id="fd-more"></div><p style="margin-top:16px"><a class="btn pri" href="' + esc(safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer">Read the full story at ' + esc(srcName) + "</a></p>";
+    openDrawer(h);
+    $("#drawer-body").onclick = function (e) { var c = e.target.closest("[data-fn]"); if (!c) return; var x = ((D.news && D.news.items) || []).filter(function (i) { return i.id === c.dataset.fn; })[0]; if (x) feedDrawer(x); };
+    (TMC ? Promise.resolve(TMC) : fetch("data/threatmap.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (j) { return (TMC = j); })).then(function (tm) {
+      var key = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60); }, r = (tm.reports || []).filter(function (x) { return x.u === n.u || key(x.t) === key(n.t); })[0], el = $("#fd-more");
+      if (!r || !el) return;
+      var out = '<div class="mini2">How KRYPTIK reads it</div><p><span class="pill ' + (r.st[0] === "cl" ? "amb" : r.st[0] === "ok" ? "grn" : "") + '">' + esc(r.st[1]) + "</span>" + (((r.al || []).length >= 2) ? ' <span class="pill grn">&#10003; Reported by ' + (1 + r.al.length) + " outlets</span>" : "") + "</p>";
+      if (r.x && r.x.length > (n.x || "").length) out += '<div class="mini2">What the article says</div><p>' + esc(r.x) + "</p>";
+      if ((r.al || []).length) out += '<p class="muted">Also reported by ' + esc(r.al.join(", ")) + ".</p>";
+      el.innerHTML = out;
+    }).catch(function () { });
+  }
+  function now0() { return Date.now(); }
   function feed() {
-    var items = D.news.items || [], st = { g: "all", s: "all", q: "", n: 40, co: "", ind: "", tp: "" };
+    var items = D.news.items || [], st = { g: "all", dt: "all", s: "all", q: "", n: 40, co: "", ind: "", tp: "" };
     function topicOpts() { var c = {}; items.forEach(function (n) { topicsOf(n).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return TOPICS.filter(function (t) { return c[t[0]]; }).map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[0]) + " (" + c[t[0]] + ")</option>"; }).join(""); }
     function opts(key) { var c = {}; items.forEach(function (n) { (n[key] || []).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); }); return Object.keys(c).sort(function (x, y) { return c[y] - c[x]; }).map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + " (" + c[x] + ")</option>"; }).join(""); }
-    view.innerHTML = '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every hour.</p></div>' + watchCard() +
-      '<div class="filters mt"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><select id="f-tp" aria-label="Topic"><option value="">Any topic</option>' + topicOpts() + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="card" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
+    view.innerHTML = feedTabs("feed") + '<div class="ph"><h1>Threat feed</h1><p>One stream from news sites, vendor research and government advisories. Headlines and short excerpts only. Every story opens at its publisher. Refreshed every hour.</p></div>' +
+      '<div class="filters mt"><input type="search" id="f-q" placeholder="Filter stories"><select id="f-co"><option value="">Any country</option>' + opts("co") + '</select><select id="f-in"><option value="">Any industry</option>' + opts("in") + '</select><select id="f-tp" aria-label="Topic"><option value="">Any topic</option>' + topicOpts() + '</select><span id="f-g" class="tags"></span></div><div class="tags" id="f-s" style="margin-bottom:14px"></div><div class="grid g3" id="f-list"></div><div class="pager"><button class="btn" id="f-more">Show more</button></div>';
     function draw() {
-      var groups = ["all", "News", "Threat intel", "Advisories"];
-      $("#f-g").innerHTML = groups.map(function (g) { return '<button class="pill' + (st.g === g ? " on" : "") + '" data-g="' + g + '">' + (g === "all" ? "Everything" : g) + "</button>"; }).join("");
+      var DT = [["all", "All dates"], ["0", "Today"], ["1", "Yesterday"], ["2", "2 days ago"], ["7", "Last 7 days"]];
+      $("#f-g").innerHTML = DT.map(function (g) { return '<button class="pill' + (st.dt === g[0] ? " on" : "") + '" data-dt="' + g[0] + '">' + g[1] + "</button>"; }).join("");
       var srcs = (D.news.sources || []).filter(function (s) { return s.count && (st.g === "all" || s.group === st.g); });
       var main = srcs.filter(function (x) { return MAIN_SRC.indexOf(x.id) >= 0; }), rest = srcs.filter(function (x) { return MAIN_SRC.indexOf(x.id) < 0; }), inRest = rest.some(function (x) { return x.id === st.s; });
       var byG = {}; rest.forEach(function (x) { (byG[x.group || "Other"] = byG[x.group || "Other"] || []).push(x); });
       $("#f-s").innerHTML = '<button class="pill' + (st.s === "all" ? " on" : "") + '" data-s="all">All sources</button>' + main.map(function (x) { return '<button class="pill' + (st.s === x.id ? " on" : "") + '" data-s="' + x.id + '">' + esc(x.name) + " " + x.count + "</button>"; }).join("") +
         (rest.length ? '<select id="f-more-src" class="pill' + (inRest ? " on" : "") + '" aria-label="More sources"><option value="">More sources (' + rest.length + ")</option>" + Object.keys(byG).map(function (g) { return '<optgroup label="' + esc(g) + '">' + byG[g].map(function (x) { return '<option value="' + x.id + '"' + (st.s === x.id ? " selected" : "") + ">" + esc(x.name) + " (" + x.count + ")</option>"; }).join("") + "</optgroup>"; }).join("") + "</select>" : "");
       var q = st.q.toLowerCase();
-      var list = items.filter(function (n) { var m = IDX.src[n.s] || {}; return (st.g === "all" || m.group === st.g) && (st.s === "all" || n.s === st.s) && (!st.co || (n.co || []).indexOf(st.co) >= 0) && (!st.ind || (n["in"] || []).indexOf(st.ind) >= 0) && (!st.tp || topicsOf(n).indexOf(st.tp) >= 0) && (!q || (n.t + " " + n.x + " " + n.c.join(" ")).toLowerCase().indexOf(q) >= 0); });
-      $("#f-list").innerHTML = list.slice(0, st.n).map(function (n) { return story(n, { full: true }); }).join("") || '<div class="empty">No stories match. Clear the filter to see everything.</div>';
+      var list = items.filter(function (n) { var m = IDX.src[n.s] || {}; return dtOk(n, st.dt) && (st.s === "all" || n.s === st.s) && (!st.co || (n.co || []).indexOf(st.co) >= 0) && (!st.ind || (n["in"] || []).indexOf(st.ind) >= 0) && (!st.tp || topicsOf(n).indexOf(st.tp) >= 0) && (!q || (n.t + " " + n.x + " " + n.c.join(" ")).toLowerCase().indexOf(q) >= 0); });
+      $("#f-list").innerHTML = list.slice(0, st.n).map(fcard).join("") || '<div class="empty">No stories match. Clear the filter to see everything.</div>';
       $("#f-more").style.display = list.length > st.n ? "" : "none";
     }
-    draw(); watchBind();
+    draw();
     $("#f-q").oninput = function () { st.q = this.value; st.n = 40; draw(); };
     $("#f-co").onchange = function () { st.co = this.value; st.n = 40; draw(); };
     $("#f-in").onchange = function () { st.ind = this.value; st.n = 40; draw(); };
     $("#f-tp").onchange = function () { st.tp = this.value; st.n = 40; draw(); };
     view.onchange = function (e) { if (e.target.id === "f-more-src") { st.s = e.target.value || "all"; st.n = 40; draw(); } };
     $("#f-more").onclick = function () { st.n += 40; draw(); };
-    view.onclick = function (e) { var b = e.target.closest("[data-g],[data-s]"); if (!b) return; if (b.dataset.g) { st.g = b.dataset.g; st.s = "all"; } else st.s = b.dataset.s; st.n = 40; draw(); };
+    view.onclick = function (e) { var c = e.target.closest("[data-fn]"); if (c) { var n = items.filter(function (x) { return x.id === c.dataset.fn; })[0]; if (n) feedDrawer(n); return; } var b = e.target.closest("[data-dt],[data-s]"); if (!b) return; if (b.dataset.dt !== undefined) st.dt = b.dataset.dt; else st.s = b.dataset.s; st.n = 40; draw(); };
+    view.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { var c = e.target.closest("[data-fn]"); if (c) { e.preventDefault(); c.click(); } } };
   }
 
   /* ---------- ACTORS ---------- */
@@ -728,10 +814,11 @@
   }
 
   var VIEWS = {
+    outages: function () { Outages.render({ view: view, drawer: openDrawer }); },
     map: function () { view.innerHTML = '<iframe class="mapframe" src="map.html?embed=1" title="Live threat map" loading="eager"></iframe>'; var fr = view.querySelector(".mapframe"); fr.onload = function () { fr.classList.add("ready"); }; },
-    overview: overview, feed: feed, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about, health: health,
+    overview: overview, feed: function (a) { return a && a.indexOf("incidents") === 0 ? incidents() : feed(); }, actors: function (a) { return a ? actorPage(a) : actors(); }, vulns: vulns, iocs: iocs, matrix: matrix, hunts: hunts, about: about, health: health,
     osint: function (arg) { Osint.render(arg, { D: D, view: view }); },
-    breaches: function (arg) { Breaches.render({ D: D, view: view, arg: arg }); },
+    breaches: function (arg) { Breaches.render({ D: D, view: view, arg: arg, drawer: openDrawer }); },
     rules: function (arg) { Rules.render({ D: D, view: view, arg: arg }); },
     myfeed: function () { MyFeed.render({ D: D, view: view }); },
     risk: function () { Risk.render({ D: D, IDX: IDX, view: view }); },

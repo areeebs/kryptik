@@ -52,11 +52,12 @@ It is a **static website**: no server, no database, no account to make and nothi
 
 | Area | What you can do |
 |---|---|
+| **Outages** | Live status of the services most of us depend on (OpenAI, Anthropic, Azure, Google Cloud, AWS, Cloudflare, GitHub and more), read from each provider's own feed, with the real incident timeline. |
 | **See it live** | A world map of reported incidents from the last 90 days: AI agent attacks, ransomware claims, supplier breaches, DDoS, fraud and regulator filings. Every report links to its source. |
 | **Know the threat** | Read one stream from 60 security sources. Browse 176 threat actors with their tools, techniques and CVEs. Check the 1,867 flaws CISA says are exploited, each with a priority score, a fix plan, its CVSS score, the software packages it affects and a dated timeline. Open 1,000+ reported breaches, newest first, and see ransomware totals. |
 | **Detect** | Search 16,800+ free detection rules. Use starter hunts for KQL and YARA-L. Import your own rules and see which attacker techniques they miss, ranked for your industry, country and systems. Look up about 6,000 scored indicators that fade with age. |
 | **Investigate** | Go dark for 35 OSINT tools that run in your browser: find a person or company, check an IP, a domain, an email, a link, a file or a software package, decode a payload, or see what a website used to look like. |
-| **Make it yours** | Watch the names you care about, recheck your own domains each time you open the site, build your own boards, and read it in 11 languages, including Arabic with right to left layout. A free browser extension checks anything you right click. |
+| **Make it yours** | Recheck your own domains each time you open the site, build your own boards, and read it in 11 languages, including Arabic with right to left layout. A free browser extension checks anything you right click. |
 | **Trust it** | A data health page shows when every feed last worked, and each page names its sources. |
 
 <div align="center">
@@ -170,7 +171,7 @@ It is a **static website**: no server, no database, no account to make and nothi
 
 <br/>
 
-**Threat feed:** one stream from 60 sources, with filters and a watchlist
+**Threat feed:** one stream from 60 sources as blocks. Filter by date (today, yesterday, 2 days ago, 7 days), country, industry and topic, and click a block for the story and where it came from. A second tab lists reported incidents with an honest status for each.
 <img src="docs/assets/screenshots/threat-feed.jpg" alt="Threat feed"/>
 
 **Threat actors**
@@ -553,7 +554,6 @@ node tests/payload.test.js
 - **Website:** open <https://areeebs.github.io/kryptik/> and press **Enter KRYPTIK**. Press `/` to search anything.
 - **Install as an app:** in Chrome, Edge or Brave use the install icon in the address bar, or the profile menu.
 - **Threat feed filters:** six main news sources sit on top and the other 50 or so are in a **More sources** drop down, grouped by type. An **Any topic** filter narrows the stream.
-- **Your watchlist:** on **Threat feed**, add the names you care about (an actor, a vendor, a product, a CVE). KRYPTIK shows the stories that mention them and tells you when a new story or exploited vulnerability does. The list stays in your browser.
 - **Your own boards:** open **My feed** to build pages from widgets, or choose the SOC wall and press TV mode for a big screen.
 - **Languages:** 11, including Arabic with right to left layout. The menus, page headings, buttons, filters, tool names, country and industry names and the main page descriptions are translated. News stories, rule text and CVE descriptions stay in their original language, because they are other people's writing. Long help notes inside some tools, and the newest lines, are still English. Your browser's own Translate can handle those.
 

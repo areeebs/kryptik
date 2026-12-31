@@ -30,15 +30,7 @@ KEEP_DAYS = 400
 MAX_REPORTS = 1500
 
 # ISO alpha-2 for the country names the news tagger produces
-NAME2ISO = {"United States": "US", "Australia": "AU", "United Kingdom": "GB", "Germany": "DE", "France": "FR", "Italy": "IT", "Spain": "ES",
-            "Canada": "CA", "Japan": "JP", "China": "CN", "India": "IN", "Russia": "RU", "Ukraine": "UA", "Israel": "IL", "Iran": "IR",
-            "Brazil": "BR", "Netherlands": "NL", "Poland": "PL", "Singapore": "SG", "South Korea": "KR", "North Korea": "KP", "Ireland": "IE",
-            "Turkey": "TR", "Mexico": "MX", "Taiwan": "TW", "Sweden": "SE", "Switzerland": "CH", "Belgium": "BE", "Norway": "NO", "Denmark": "DK",
-            "Finland": "FI", "New Zealand": "NZ", "South Africa": "ZA", "Indonesia": "ID", "Philippines": "PH", "Vietnam": "VN", "Thailand": "TH",
-            "Malaysia": "MY", "Pakistan": "PK", "Saudi Arabia": "SA", "United Arab Emirates": "AE", "Egypt": "EG", "Nigeria": "NG", "Argentina": "AR",
-            "Colombia": "CO", "Chile": "CL", "Austria": "AT", "Czech Republic": "CZ", "Czechia": "CZ", "Romania": "RO", "Hungary": "HU", "Greece": "GR",
-            "Portugal": "PT", "Hong Kong": "HK", "Belarus": "BY", "Kuwait": "KW", "Jordan": "JO", "Cyprus": "CY", "Lithuania": "LT", "Latvia": "LV",
-            "Estonia": "EE", "Bangladesh": "BD", "Kenya": "KE", "Qatar": "QA", "Lebanon": "LB", "Iraq": "IQ", "Syria": "SY"}
+from geo import NAME2ISO, GEO_RX, geo_names, geo_extra  # noqa: E402
 
 INCIDENT = re.compile(r"\b(breach\w*|ransomware|data leak\w*|leaks?|leaked|hacked|hackers?|cyber ?attack\w*|cyber ?incident|ddos|denial[- ]of[- ]service|"
                       r"skimm\w*|extort\w*|compromis\w*|stolen|intrusion|attack(?:s|ed)? (?:on|against|hits?)|outage|exposed)\b", re.I)
@@ -51,7 +43,16 @@ KINDS = [
     ("ddos", re.compile(r"\bddos\b|denial[- ]of[- ]service", re.I)),
     ("skim", re.compile(r"skimm|magecart|checkout (?:page|script)", re.I)),
     ("phish", re.compile(r"phish|smish|vish|social engineering|fake (?:it )?support", re.I)),
+    ("breach", re.compile(r"data breach|breach(?:ed)?|data leak|leaked|exposed (?:data|records|database)|stolen data|records (?:stolen|exposed)|customer data|personal (?:data|information)|passport|credentials (?:stolen|leaked)", re.I)),
+    ("malware", re.compile(r"malware|trojan|backdoor|botnet|infostealer|info-stealer|spyware|wiper|rootkit|loader|stealer", re.I)),
+    ("outage", re.compile(r"outage|went down|services? (?:down|disrupted)|disruption", re.I)),
+    ("hacktivism", re.compile(r"hacktivis\w*|defac\w+|pro-(?:russian|ukrainian|palestinian|israeli)|noname057|killnet|anonymous sudan", re.I)),
+    ("aisys", re.compile(r"(?:gemini|chatgpt|openai|anthropic|copilot|llm|ai model|ai platform|mcp server|ai agent)s?\b.{0,60}(?:attack|breach|leak|compromis|hijack|jailbreak|prompt injection|vulnerab)|(?:attack|breach|leak|compromis|hijack|prompt injection).{0,60}(?:gemini|chatgpt|openai|anthropic|copilot|llm|ai model|ai platform|mcp server)", re.I)),
+    ("attack", re.compile(r"cyber ?-?attack|hacked|hackers?|intrusion|compromis\w+|unauthori[sz]ed access|breach", re.I)),
+    ("state", re.compile(r"nation[- ]state|state[- ]sponsored|state[- ]backed|\bAPT\d+|cyber ?war|cyber espionage|critical infrastructure|scada|\bICS\b|sabotage", re.I)),
 ]
+OPINION = re.compile(r"\b(opinion|editorial|op-ed|podcast|webinar|survey|predictions?|trends? (?:for|in) 20|top \d+|explained|what is|what to know|how to|tips|guide|checklist|rules|regulations?|policy|bill|lawmakers|conference|summit|awards?|appoints?|hires|funding|raises|acquires?|acquisition|partnership|launches|unveils|market (?:size|report)|stock|shares)\b", re.I)
+STRONG = re.compile(r"data breach|breached|ransomware|hacked|data leak|leaked|compromis\w+|exposed|stolen|outage|ddos|malware|cyber ?attack|intrusion|extort", re.I)
 AI_TOOL = re.compile(r"\bAI[- ](?:powered|driven|enabled|agent\w*|tools?)|agentic|\bLLM[- ]|ARTEX|HexStrike|PentAGI|Cairn|Cyber Strike AI|AI-assisted", re.I)
 ATTACKER = re.compile(r"\b(attackers?|threat actors?|hackers?|cyber ?criminals?|intruders?|adversar\w+|criminals|attacks? (?:tools?|framework))\b", re.I)
 
@@ -64,6 +65,53 @@ DEFENCE = re.compile(r"attack (?:testing|simulation|surface|path)|AI[- ]powered 
 
 PAGED = [("securityweek", "https://www.securityweek.com/feed/?paged=%d", 60, 1, 1), ("secaffairs", "https://securityaffairs.com/feed?paged=%d", 60, 1, 1),
          ("thn", "https://thehackernews.com/feeds/posts/default?alt=rss&start-index=%d&max-results=25", 26, 25, 1), ("cluley", "https://grahamcluley.com/feed/?paged=%d", 12, 1, 1), ("acsm", "https://australiancybersecuritymagazine.com.au/feed/?paged=%d", 9, 1, 1)]
+NONCYBER = re.compile(r"hacked to death|hacked down|machete|massacre|gunmen|armed (?:attackers|men)|shot dead|stabbed|beheaded|\bbandits?\b|\bkilled\b", re.I)
+GN_EN = {"AU", "BD", "CA", "GH", "IN", "ID", "IE", "IL", "KE", "MY", "NZ", "NG", "PK", "PH", "SG", "ZA", "GB", "US"}  # countries with their own English Google News edition
+
+
+def country_news(budget: int = 100) -> list:
+    """Recent incident headlines per country from Bing News search feeds. Each item links straight to its publisher.
+    The country is read from the headline or article by classify and apply_articles, never assumed from the search."""
+    import time
+    import urllib.parse
+    import concurrent.futures as cf
+    import news
+    deadline = time.monotonic() + budget
+    jobs = [(name, v) for name, _ in sorted(set(NAME2ISO.items())) for v in (0, 1)]
+    terms = ['("data breach" OR cyberattack OR ransomware OR "data leak")', '(hacked OR outage OR malware OR "cyber attack" OR DDoS)']
+
+    def one(job):
+        name, v = job
+        if time.monotonic() > deadline:
+            return []
+        url = "https://www.bing.com/news/search?q=%s&format=rss&setlang=en&qft=interval%%3d%%228%%22" % urllib.parse.quote(terms[v] + ' "' + name + '"')
+        try:
+            rows = news.parse_feed(http(url, 15, 2_000_000, {"Accept": "application/rss+xml"}))
+        except Exception:
+            return []
+        out = []
+        for p in rows[:25]:
+            link = str(p.get("link", ""))
+            real = urllib.parse.parse_qs(urllib.parse.urlparse(link).query).get("url", [link])[0]
+            host = urllib.parse.urlparse(real).netloc.lower().removeprefix("www.")
+            title = str(p.get("title", "")).strip()
+            d = p.get("date")
+            out.append({"t": title, "u": real, "d": d.replace(microsecond=0).isoformat() if d else "", "x": news.clean_text(str(p.get("summary", "")), 400), "sn": host or "News",
+                        "g": "News", "s": "bn", "co": news.tag_geo_sector(title + ". " + str(p.get("summary", "")))[0], "in": news.tag_geo_sector(title)[1],
+                        "c": sorted({c.upper() for c in news.CVE_RE.findall(title)})[:6], "a": []})
+        return out
+    got = []
+    with cf.ThreadPoolExecutor(8) as ex:
+        for part in ex.map(one, jobs):
+            got += part
+    seen, uniq = set(), []
+    for i in got:
+        if i["u"].startswith("http") and i["u"] not in seen:
+            seen.add(i["u"]); uniq.append(i)
+    print("  threat map: country searches gave %d items for %d countries" % (len(uniq), len(jobs) // 2))
+    return uniq
+
+
 HOME = {"itnews": "AU", "acsm": "AU", "mandarin": "AU"}  # an incident story from an Australian outlet with no other country named is placed in Australia
 
 
@@ -200,11 +248,17 @@ def classify(item: dict, srcs: dict | None = None, actors: dict | None = None):
     url = str(item.get("u", ""))
     text = f'{title} {item.get("x", "")}'
     ai_title = ai_used(title)
-    if not url.startswith(("http://", "https://")) or HOWTO.search(title) or not (INCIDENT.search(title) or ai_title):
+    if not url.startswith(("http://", "https://")) or HOWTO.search(title) or NONCYBER.search(title) or not (INCIDENT.search(title) or ai_title):
         return None
     if re.search(r"\bCVE-\d{4}-\d+", title, re.I) and not re.search(r"breach|ransomware|hacked|attack", title, re.I):
         return None
+    if OPINION.search(title) and not STRONG.search(title):
+        return None
     cos = [NAME2ISO[c] for c in (item.get("co") or []) if c in NAME2ISO][:2]
+    if not cos:
+        cos = geo_names(title)
+    if not cos:
+        cos = geo_extra(title)
     if not cos and item.get("s") in HOME:
         cos = [HOME[item["s"]]]
     kinds = [k for k, rx in KINDS if rx.search(text)]
@@ -217,7 +271,7 @@ def classify(item: dict, srcs: dict | None = None, actors: dict | None = None):
     elif CLAIM.search(title):
         st = ["cl", "Claim, not confirmed"]
     elif CONFIRM.search(title):
-        st = ["ok", "Confirmed by the victim, as reported"]
+        st = ["ok", "Attack confirmed by the victim; the attackers' claim is unverified" if CLAIM.search(f"{title} {item.get('xl') or item.get('x', '')}") else "Confirmed by the victim, as reported"]
     elif group == "Threat intel":
         st = ["rp", "Reported by a security firm"]
     else:
@@ -230,6 +284,108 @@ def classify(item: dict, srcs: dict | None = None, actors: dict | None = None):
 
 def title_key(t: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(t).lower()).strip()[:60]
+
+
+REGIONS = [("West Africa", r"West(?:ern)? Africa\w*|WAEMU|ECOWAS"), ("East Africa", r"East(?:ern)? Africa\w*"), ("Southeast Asia", r"South-?east Asia\w*|ASEAN"), ("Middle East", r"Middle East\w*|Gulf states|\bGCC\b"),
+           ("Latin America", r"Latin America\w*"), ("Europe", r"European Union|\bEU\b|Europe\b"), ("Africa", r"\bAfrica\b")]
+
+
+def country_from_article(text: str) -> str:
+    """The country an article is about, only when one country clearly dominates its opening text."""
+    counts: dict = {}
+    for m in GEO_RX.finditer(text[:2500]):
+        iso = NAME2ISO[m.group(1)]
+        counts[iso] = counts.get(iso, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
+    if ranked and ranked[0][1] >= 2 and (len(ranked) == 1 or ranked[0][1] >= 2 * ranked[1][1]):
+        return ranked[0][0]
+    return ""
+
+
+def region_of(text: str) -> str:
+    for name, rx in REGIONS:
+        if re.search(rx, text):
+            return name
+    return ""
+
+
+def apply_articles(store: dict, root: Path, now: dt.datetime, budget: int = 240, cap: int = 140) -> int:
+    """Fill each report from the article itself: a real excerpt, the publisher's link, and a country when the text is clear.
+    New articles are read a few at a time each hour. What was learned is cached, so a report keeps it from then on."""
+    import threading
+    import concurrent.futures as cf
+    import articles
+    path = root / "data" / "threatmap_articles.json"
+    cache = articles.load(path)
+    now_ts = time.time()
+
+    def fill(r, c):
+        if c.get("x") and len(c["x"]) > len(r.get("x", "")):
+            r["x"] = c["x"]
+        if c.get("u"):
+            r["u"] = c["u"]
+        if not r.get("cc") and c.get("cc"):
+            r["cc"], r["g"] = [c["cc"]], "a"
+        if not r.get("cc") and c.get("rg"):
+            r["rg"] = c["rg"]
+        for k, rx in KINDS:
+            if k not in r["k"] and rx.search(r["t"] + " " + r.get("x", "")):
+                r["k"] = list(r["k"]) + [k]
+        if r["st"][1].startswith("Confirmed by the victim") and CLAIM.search(r.get("x", "")):
+            r["st"] = ["ok", "Attack confirmed by the victim; the attackers' claim is unverified"]
+
+    for r in store.values():
+        c = cache.get(r["id"])
+        if c and c.get("ok"):
+            fill(r, c)
+    todo = [r for r in store.values() if (not r.get("cc") or len(r.get("x", "")) < 250) and not (cache.get(r["id"]) and now_ts - cache[r["id"]].get("t", 0) < (RETRY_DAYS_OK if cache[r["id"]].get("ok") else articles.RETRY_DAYS * 86400))]
+    todo.sort(key=lambda r: r["d"], reverse=True)
+    todo = todo[:cap]
+    deadline = time.monotonic() + budget
+    lock, state = threading.Lock(), {"last": 0.0, "blocked": False}
+
+    def one(r):
+        if time.monotonic() > deadline or state["blocked"]:
+            return r, None
+        try:
+            if "news.google.com" in r["u"]:
+                with lock:  # Google asks for about one request a second
+                    wait = 1.1 - (time.monotonic() - state["last"])
+                    if wait > 0:
+                        time.sleep(wait)
+                    state["last"] = time.monotonic()
+                    real = articles.resolve_google(r["u"])
+            else:
+                real = r["u"]
+            if not real:
+                raise ValueError("link not resolved")
+            if not articles.allowed(real):
+                raise PermissionError("robots.txt")
+            paras = articles.page_text(articles._get(real, 10))
+            if not paras:
+                raise ValueError("no text")
+            text = " ".join(paras)
+            return r, {"t": now_ts, "ok": True, "u": real, "x": articles.excerpt(paras), "cc": country_from_article(text) if not r.get("cc") else "", "rg": region_of(text[:2500])}
+        except Exception as e:
+            if "429" in str(e):
+                state["blocked"] = True
+                return r, None
+            return r, {"t": now_ts, "ok": False}
+    read = 0
+    with cf.ThreadPoolExecutor(8) as ex:
+        for r, c in ex.map(one, todo):
+            if c is None:
+                continue
+            cache[r["id"]] = c
+            if c["ok"]:
+                fill(r, c)
+                read += 1
+    articles.save(path, cache)
+    print("  threat map: read %d articles (%d cached)" % (read, sum(1 for v in cache.values() if v.get("ok"))))
+    return read
+
+
+RETRY_DAYS_OK = 20 * 86400
 
 
 def dedupe(store: dict) -> dict:
@@ -497,6 +653,54 @@ def hibp(now: dt.datetime) -> list:
              "data": [str(x)[:40] for x in (r.get("DataClasses") or [])[:5]], "u": "https://haveibeenpwned.com/PwnedWebsites#" + str(r.get("Name", ""))} for r in rows]
 
 
+def status_snapshot(now: dt.datetime) -> list:
+    """Status and recent incident history of providers whose feeds a browser may not read directly. Taken once an hour and shown with its age."""
+    out = []
+    asof = now.isoformat(timespec="seconds")
+    try:
+        base = "https://www.cloudflarestatus.com"
+        j = json.loads(http(base + "/api/v2/summary.json", 20, 3_000_000))
+        ind = (j.get("status") or {}).get("indicator")
+        inc = [{"t": i.get("name", ""), "since": i.get("created_at", "")} for i in (j.get("incidents") or [])]
+        inc += [{"t": c["name"] + ": " + str(c.get("status", "")).replace("_", " "), "since": c.get("updated_at", "")} for c in (j.get("components") or []) if c.get("status") != "operational" and c.get("name")][:6]
+        hist = []
+        try:
+            for i in (json.loads(http(base + "/api/v2/incidents.json", 20, 3_000_000)).get("incidents") or [])[:6]:
+                hist.append({"t": i.get("name", ""), "st": i.get("status", ""), "start": i.get("created_at", ""), "end": i.get("resolved_at") or "",
+                             "updates": [{"s": u.get("status", ""), "t": u.get("created_at", ""), "b": str(u.get("body", ""))[:600]} for u in reversed(i.get("incident_updates") or [])]})
+        except Exception:
+            pass
+        out.append({"name": "Cloudflare", "page": base, "state": "ok" if ind == "none" and not inc else "warn" if ind in ("none", "minor") else "bad", "incidents": inc[:8], "history": hist, "asof": asof})
+    except Exception:
+        pass
+    try:
+        import news
+        rows = news.parse_feed(http("https://rssfeed.azure.status.microsoft/en-us/status/feed/", 20, 500_000))
+        hist = [{"t": r["title"], "st": "", "start": r["date"].isoformat() if r.get("date") else "", "end": "", "updates": [{"s": "", "t": r["date"].isoformat() if r.get("date") else "", "b": str(r.get("summary", ""))[:600]}]} for r in rows[:6]]
+        inc = [{"t": h["t"], "since": h["start"]} for h in hist]
+        out.append({"name": "Microsoft Azure", "page": "https://azure.status.microsoft", "state": "warn" if inc else "ok", "incidents": inc, "history": hist, "asof": asof})
+    except Exception:
+        pass
+    return out
+
+
+def radar_outages(now: dt.datetime) -> list:
+    """Country level internet outages from Cloudflare Radar, with the cause Cloudflare records. Empty without the token."""
+    token = "".join(os.environ.get("CLOUDFLARE_RADAR_TOKEN", "").split())
+    if not token:
+        return []
+    try:
+        raw = json.loads(http("https://api.cloudflare.com/client/v4/radar/annotations/outages?dateRange=7d&limit=30&format=json", 30, 3_000_000, {"Authorization": "Bearer " + token}))
+        rows = (raw.get("result") or {}).get("annotations") or []
+    except Exception:
+        return []
+    out = []
+    for a in rows:
+        out.append({"cc": (a.get("locations") or [""])[0] if a.get("locations") else "", "cause": str(a.get("outage", {}).get("outageCause", "")).replace("_", " ").title(), "type": str(a.get("outage", {}).get("outageType", "")).title(),
+                    "start": a.get("startDate", ""), "end": a.get("endDate", ""), "desc": str(a.get("description", ""))[:200]})
+    return out
+
+
 def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, now: dt.datetime | None = None, actors_list: list | None = None) -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
     hist_path = root / "data" / "threatmap_history.json"
@@ -528,8 +732,17 @@ def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, no
             print("  threat map: extra feeds failed (%s)" % type(e).__name__)
     from feeds_extra import EXTRA
     srcs = dict(srcs or {}); srcs.update({x["id"]: (x["name"], x["group"]) for x in EXTRA})
-    fresh = [r for r in (classify(i, srcs, actors) for i in list(news_items) + older + extra) if r] + ca_ag() + sec_filings(now)
+    try:
+        gnews = country_news()
+    except Exception as e:
+        gnews = []
+        print("  threat map: country searches failed (%s)" % type(e).__name__)
+    fresh = [r for r in (classify(i, srcs, actors) for i in list(news_items) + older + extra + gnews) if r] + ca_ag() + sec_filings(now)
     store = dedupe(merge_history(old, fresh, now))
+    try:
+        apply_articles(store, root, now)
+    except Exception as e:
+        print("  threat map: article reading skipped (%s)" % type(e).__name__)
     for r in store.values():
         r.setdefault("x", ""); r.setdefault("act", []); r.setdefault("ao", ""); r.setdefault("c", []); r.setdefault("tl", [])
         if r.get("ind") in (None, "", "Not named"):
@@ -539,7 +752,7 @@ def run(root: Path, news_items: list, kev_ids: set, srcs: dict | None = None, no
     hist_path.parent.mkdir(parents=True, exist_ok=True)
     hist_path.write_text(json.dumps(store, separators=(",", ":")))
     out = {"generated": now.isoformat(timespec="seconds"), "reports": sorted(store.values(), key=lambda r: r["d"], reverse=True),
-           "ransom": ransom_counts(root, now), "ddos": radar_ddos(root, now),
+           "ransom": ransom_counts(root, now), "ddos": radar_ddos(root, now), "status": status_snapshot(now), "outages": radar_outages(now),
            "advisories": [{"t": str(i.get("t", ""))[:160], "u": i["u"], "s": (srcs or {}).get(i.get("s"), ("", ""))[0], "d": str(i.get("d", ""))[:10]} for i in sorted(news_items, key=lambda i: str(i.get("d", "")), reverse=True)
                           if (srcs or {}).get(i.get("s"), ("", ""))[1] == "Advisories" and str(i.get("u", "")).startswith("https://") and str(i.get("d", ""))[:10] >= (now - dt.timedelta(days=7)).date().isoformat()][:12], "epss": epss_top(kev_ids, root),
            "sources": [{"n": "Ransomware.live", "u": "https://www.ransomware.live/", "every": "daily, counts only"}, {"n": "CISA Known Exploited Vulnerabilities", "u": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "every": "hourly"},
